@@ -48,7 +48,14 @@ export interface Settings {
   maiaRating: number
 }
 
-/** The default analysis strength's depth. */
+/**
+ * The default analysis strength's depth. Deeper was measured and isn't worth it
+ * (2026-12-19, `npm run bench:depth` and `bench:classify`): depth 18 makes a review
+ * take 2.5-3x as long and 20 about 4-5x, yet 18 matched chess.com's labels no
+ * better than 16 (63% vs 64%). Labels that change with depth are mostly moves on
+ * the edge between two labels: the same depth-22 search with another hash state
+ * changes 19% of them.
+ */
 export const DEFAULT_DEPTH = 16
 /** How much deeper than the review the live engine searches. */
 export const LIVE_EXTRA_DEPTH = 6
