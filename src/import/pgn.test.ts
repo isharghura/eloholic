@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseClocks, pgnHeaders, sanTokens, timeClassFromControl } from './pgn'
+import { parseClocks, pgnDate, pgnHeaders, sanTokens, timeClassFromControl } from './pgn'
 
 const PGN = `[Event "Live Chess"]
 [White "alice"]
@@ -25,5 +25,16 @@ describe('pgn helpers', () => {
     expect(timeClassFromControl('600+0')).toBe('rapid')
     expect(timeClassFromControl('1800+20')).toBe('classical')
     expect(timeClassFromControl('1/86400')).toBe('daily')
+  })
+  it('reads a bare date as that calendar day wherever you are', () => {
+    const d = new Date(pgnDate({ Date: '1858.11.02' })!)
+    expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([1858, 10, 2])
+  })
+  it('uses UTCDate and UTCTime together as an exact moment', () => {
+    expect(pgnDate({ UTCDate: '2026.12.19', UTCTime: '23:30:05', Date: '2026.12.20' })).toBe(Date.UTC(2026, 11, 19, 23, 30, 5))
+  })
+  it('returns nothing for unknown dates', () => {
+    expect(pgnDate({ Date: '????.??.??' })).toBeUndefined()
+    expect(pgnDate({})).toBeUndefined()
   })
 })

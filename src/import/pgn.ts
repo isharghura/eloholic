@@ -67,6 +67,19 @@ function hash(s: string): string {
 }
 
 /** Build a game record from a pasted PGN. Throws if the PGN doesn't parse. */
+/**
+ * When the game was played, in ms. With a UTC time it's that exact moment; a bare date
+ * becomes local midnight, so "1858.11.02" shows as Nov 2 in every time zone (parsing it
+ * as UTC midnight showed Nov 1 west of Greenwich).
+ */
+export function pgnDate(h: Record<string, string | undefined>): number | undefined {
+  const utc = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(h.UTCDate ?? '')
+  const time = /^(\d{2}):(\d{2}):(\d{2})$/.exec(h.UTCTime ?? '')
+  if (utc && time) return Date.UTC(+utc[1], +utc[2] - 1, +utc[3], +time[1], +time[2], +time[3])
+  const d = utc ?? /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(h.Date ?? '')
+  return d ? new Date(+d[1], +d[2] - 1, +d[3]).getTime() : undefined
+}
+
 export function gameFromPgn(pgn: string): GameRecord {
   const chess = new Chess()
   chess.loadPgn(pgn.trim(), { strict: false })
@@ -74,8 +87,7 @@ export function gameFromPgn(pgn: string): GameRecord {
   const sans = chess.history()
   if (sans.length === 0) throw new Error('No moves found in that PGN')
   const result = (['1-0', '0-1', '1/2-1/2'].includes(h.Result) ? h.Result : '*') as GameRecord['result']
-  const dateStr = (h.UTCDate || h.Date || '').replace(/\./g, '-')
-  const date = Date.parse(dateStr) || Date.now()
+  const date = pgnDate(h) ?? Date.now()
   const opening = openingFromSans(sans, h.FEN)
   return {
     id: `pgn:${hash(pgn)}`,
