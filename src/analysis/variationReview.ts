@@ -88,7 +88,7 @@ export function useVariationReview(
     const s = useSettings.getState()
     const settings = {
       engine: getPool().urgentView(),
-      depth: s.reviewDepth,
+      depth: s.analysisDepth,
       useCloud: s.useCloud,
       useTablebase: s.useTablebase,
       signal: ctrl.current.signal,

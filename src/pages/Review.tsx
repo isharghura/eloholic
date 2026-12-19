@@ -2,10 +2,9 @@ import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { applyDeeperEval, parseGame, reviewGame, type ReviewProgress } from '../analysis/reviewGame'
+import { parseGame, reviewGame, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
-import { loadBook } from '../openings/book'
 import type { MoveReview } from '../analysis/types'
 import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, retryVerdict, withoutAnswer } from '../analysis/guided'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
@@ -188,7 +187,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       }
       const result = await reviewGame(
         parsed,
-        { engine, depth: s.reviewDepth, useCloud: s.useCloud, useTablebase: s.useTablebase, concurrency: pool.size },
+        { engine, depth: s.analysisDepth, useCloud: s.useCloud, useTablebase: s.useTablebase, concurrency: pool.size },
         (p, evals) => {
           pending = { p, evals: [...evals] }
           timer ??= setTimeout(flush, PROGRESS_MS)
@@ -199,11 +198,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       await db.analyses.put({
         gameId: game.id,
         engine: engine.flavor,
-        depth: s.reviewDepth,
+        depth: s.analysisDepth,
         createdAt: Date.now(),
         ...result,
       })
-      track('game_reviewed', { platform: game.platform, engine: engine.flavor, depth: s.reviewDepth, moves: parsed.fens.length - 1 })
+      track('game_reviewed', { platform: game.platform, engine: engine.flavor, depth: s.analysisDepth, moves: parsed.fens.length - 1 })
       playSound('notify')
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError((e as Error).message)
@@ -251,22 +250,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // Eval shown on the bar: live engine if running, else stored review eval.
   const storedEval = !variation ? positions[ply] : undefined
   const barScore = live.lines[0] ?? storedEval?.lines[0]
-
-  // When the live engine has searched this position deeper than the review did and
-  // prefers another move, its verdict replaces the saved one for the move played
-  // from here, so the arrow and that move's label always agree.
-  useEffect(() => {
-    if (!savedAnalysis || variation || retry || ply >= parsed.moves.length || live.lines.length === 0) return
-    let cancelled = false
-    loadBook().then(() => {
-      if (cancelled) return
-      const updated = applyDeeperEval(parsed, savedAnalysis.positions, ply, live.lines, savedAnalysis.moves)
-      if (updated) db.analyses.put({ ...savedAnalysis, ...updated })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [savedAnalysis, variation, retry, ply, parsed, live.lines])
 
   // ---- Navigation ----
   const goto = useCallback(
@@ -546,7 +529,10 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const r = parseUci(replyUci)
     shapes.push({ orig: r.from as Key, dest: r.to as Key, brush: 'coach-red' })
   }
-  const arrowSource = live.lines.length ? live.lines : (storedEval?.lines ?? [])
+  // On a reviewed position the arrow is the review's best move, the one the next move's
+  // label was judged against, so the two can't disagree; the live engine's lines below
+  // can still prefer another move. Off the reviewed game, the live engine draws it.
+  const arrowSource = storedEval?.lines[0]?.pv?.[0] ? storedEval.lines : live.lines
   // The coach's drawings replace the engine arrow while they are up.
   if (coachShapes.length && !retry) shapes.push(...coachShapes)
   else if (settings.showBestArrow && !retry && arrowSource[0]?.pv?.[0]) {
@@ -741,7 +727,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </div>
               <LoadingQuip />
               <div className="text-xs text-stone-500">
-                {settings.engine} · depth {settings.reviewDepth} · {settings.useCloud ? 'cloud evals on' : 'local only'}
+                {settings.engine} · depth {settings.analysisDepth} · {settings.useCloud ? 'cloud evals on' : 'local only'}
               </div>
             </div>
           )}
@@ -864,7 +850,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               <HumanMoves
                 fen={fen}
                 ratings={{ w: game.white.rating, b: game.black.rating }}
-                engineBest={live.lines[0]?.pv[0] ?? (!variation ? positions[ply]?.lines[0]?.move : undefined)}
+                engineBest={(!variation ? positions[ply]?.lines[0]?.move : undefined) || live.lines[0]?.pv[0]}
                 nextPlayed={!variation && parsed.moves[ply] ? moveToUci(parsed.moves[ply]) : undefined}
                 last={
                   mainMove

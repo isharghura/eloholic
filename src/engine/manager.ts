@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSettings } from '../settings'
+import { LIVE_EXTRA_DEPTH, useSettings } from '../settings'
 import { Engine } from './engine'
 import type { EngineLine } from './types'
 
@@ -47,7 +47,7 @@ const START_AFTER_ANIMATION_MS = 60
 
 /** Continuously analyse `fen` while `enabled`; lines are from White's point of view. */
 export function useLiveAnalysis(fen: string | null, enabled: boolean) {
-  const liveDepth = useSettings((s) => s.liveDepth)
+  const liveDepth = useSettings((s) => s.analysisDepth + LIVE_EXTRA_DEPTH)
   const liveLines = useSettings((s) => s.liveLines)
   const engineKey = useSettings((s) => `${s.engine}|${s.threads}|${s.hash}`)
   // Lines are kept with the position they belong to: for one render after `fen`

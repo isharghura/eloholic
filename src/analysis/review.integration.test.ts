@@ -5,7 +5,7 @@ import type { PositionEval } from '../engine/types'
 import { parseInfo } from '../engine/uci'
 import { loadBook } from '../openings/book'
 import { OPERA } from './fixtures'
-import { applyDeeperEval, buildReview, movesToRecheck, parseGame, terminalEval } from './reviewGame'
+import { buildReview, movesToRecheck, parseGame, terminalEval } from './reviewGame'
 
 const require = createRequire(import.meta.url)
 
@@ -128,44 +128,5 @@ describe('a sacrifice a shallow search misses', () => {
       { depth: 16, source: 'engine', lines: [{ move: 'h7h6', pv: ['h7h6', 'g5f7', 'd6e7'], cp: 588 }] },
     ]
     expect(buildReview(game, deeper).moves[0].cls).toBe('brilliant')
-
-    // A deeper live search of the position before it overrules the saved verdict too.
-    const updated = applyDeeperEval(game, evals, 0, lines)!
-    expect(updated.moves[0].bestSan).toBe('hxg6')
-    // ...but not when it is barely deeper than the review, or agrees with it.
-    expect(applyDeeperEval(game, evals, 0, lines.map((l) => ({ ...l, depth: 9 })))).toBeNull()
-    expect(applyDeeperEval(game, updated.positions, 0, lines)).toBeNull()
-  })
-})
-
-describe('a deeper live search of the position on screen', () => {
-  it('relabels the next move but not the one just played, unless the position before was searched as deep', async () => {
-    await loadBook()
-    const game = parseGame(
-      '[SetUp "1"]\n[FEN "2r3k1/pb1r2bp/1p1q2p1/n2Pp1NP/2P2p2/1P1BB2Q/P4P2/2R1K1R1 w - - 0 23"]\n[WhiteElo "1791"]\n[BlackElo "1791"]\n\n23. hxg6 hxg6',
-    )
-    const at = (depth: number, move: string, cp: number): PositionEval => ({
-      depth,
-      source: 'engine',
-      lines: [{ move, pv: [move], cp }],
-    })
-    // The review (depth 16) calls the sacrifice 23.hxg6 brilliant and hxg6 the reply it expects.
-    const evals = [at(16, 'h5g6', 300), at(16, 'h7g6', 300), at(16, 'g5f7', 300)]
-    const saved = buildReview(game, evals)
-    expect(saved.moves[0].cls).toBe('brilliant')
-
-    // Standing on the position after 23.hxg6, the live engine reaches depth 20, prefers
-    // another reply and scores it much better for Black.
-    const live = [{ cp: -200, pv: ['d7f7'], depth: 20 }]
-    const updated = applyDeeperEval(game, evals, 1, live, saved.moves)!
-    expect(updated.moves[1].bestUci).toBe('d7f7')
-    // 23.hxg6 keeps its label: its "before" is still the review's depth-16 eval.
-    expect(updated.moves[0]).toBe(saved.moves[0])
-
-    // Once the position before it has been searched as deep, the comparison is fair.
-    const deepBefore = [at(20, 'h5g6', 300), ...evals.slice(1)]
-    const fair = applyDeeperEval(game, deepBefore, 1, live, saved.moves)!
-    expect(fair.moves[0]).not.toBe(saved.moves[0])
-    expect(fair.moves[0].cls).not.toBe('brilliant')
   })
 })
