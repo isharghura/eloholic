@@ -67,26 +67,7 @@ export default function SettingsPage() {
 
       <AccountsSettings />
 
-      <Section title="Engine" note="Stockfish runs entirely in your browser.">
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(Object.keys(ENGINE_INFO) as EngineFlavor[]).map((f) => {
-            const info = ENGINE_INFO[f]
-            const unavailable = info.threads && !threadsOk
-            return (
-              <button
-                key={f}
-                onClick={() => s.set({ engine: f })}
-                className={`rounded-lg p-3 text-left ring-1 ${
-                  s.engine === f ? 'bg-accent/15 ring-accent' : 'ring-black/10 hover:bg-black/5 dark:ring-white/10 dark:hover:bg-white/5'
-                }`}
-              >
-                <div className="text-sm font-semibold">{info.label}</div>
-                <div className="text-xs text-stone-500">{info.detail}</div>
-                {unavailable && <div className="mt-1 text-xs text-amber-600">This page isn't cross-origin isolated: falls back to single thread</div>}
-              </button>
-            )
-          })}
-        </div>
+      <Section title="Review" note="Stockfish runs entirely in your browser.">
         <Row label="Analysis strength" note={`${DEPTHS.find((d) => d.depth === s.analysisDepth)?.note ?? 'Custom depth'}. Reviews search to depth ${s.analysisDepth}, the live engine to ${s.analysisDepth + LIVE_EXTRA_DEPTH}.`}>
           <div className="flex flex-wrap items-center gap-1">
             {DEPTHS.map((d) => (
@@ -98,62 +79,12 @@ export default function SettingsPage() {
                 {d.label} <span className="opacity-70">{d.depth}</span>
               </button>
             ))}
-            <input
-              type="number"
-              min={6}
-              max={40}
-              className="input w-16 px-2 py-1"
-              value={s.analysisDepth}
-              onChange={(e) => s.set({ analysisDepth: Math.max(6, Math.min(40, Number(e.target.value) || DEFAULT_DEPTH)) })}
-            />
           </div>
         </Row>
-        <Row label="Background review depth" note="Used when reviewing many games at once for stats and puzzles">
-          <input
-            type="number"
-            min={8}
-            max={30}
-            className="input w-20 px-2 py-1"
-            value={s.batchDepth}
-            onChange={(e) => s.set({ batchDepth: Math.max(8, Math.min(30, Number(e.target.value) || 12)) })}
-          />
-        </Row>
-        <Row label="Live engine lines" note="MultiPV">
-          <select className="input" value={s.liveLines} onChange={(e) => s.set({ liveLines: Number(e.target.value) })}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </Row>
-        <Row label="Threads" note={threadsOk ? `${cores} logical cores available` : 'Multi-threading unavailable on this page'}>
-          <input
-            type="range"
-            min={1}
-            max={Math.max(1, cores)}
-            value={s.threads}
-            disabled={!threadsOk}
-            onChange={(e) => s.set({ threads: Number(e.target.value) })}
-          />
-          <span className="ml-2 text-sm tabular-nums">{s.threads}</span>
-        </Row>
-        <Row label="Hash" note="Engine memory per worker">
-          <select className="input" value={s.hash} onChange={(e) => s.set({ hash: Number(e.target.value) })}>
-            {[16, 32, 64, 128, 256].map((n) => (
-              <option key={n} value={n}>
-                {n} MB
-              </option>
-            ))}
-          </select>
-        </Row>
-        <Row label="Lichess cloud evals" note="Instant deep evals for common opening positions (sends positions to lichess.org)">
-          <input type="checkbox" checked={s.useCloud} onChange={(e) => s.set({ useCloud: e.target.checked })} />
-        </Row>
-        <Row label="Endgame tablebase" note="Perfect evals with 7 or fewer pieces (lichess tablebase)">
-          <input type="checkbox" checked={s.useTablebase} onChange={(e) => s.set({ useTablebase: e.target.checked })} />
+        <Row label="Human moves (Maia)" note="Show what players of a given rating would play here, under the engine lines">
+          <input type="checkbox" checked={s.humanMoves} onChange={(e) => s.set({ humanMoves: e.target.checked })} />
         </Row>
       </Section>
-
-      <HumanMovesSettings />
 
       <Section title="Board">
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -238,29 +169,6 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Data" note="Everything is stored locally in this browser. Export a backup to move it to another device.">
-        <Row label="Games to import per account" note="Newest first; 0 = all games">
-          <input
-            type="number"
-            min={0}
-            step={500}
-            className="input w-24 px-2 py-1"
-            value={s.importLimit}
-            onChange={(e) => s.set({ importLimit: Math.max(0, Number(e.target.value) || 0) })}
-          />
-        </Row>
-        <Row
-          label="lichess API token (optional)"
-          note="Only needed if lichess refuses anonymous game downloads. Create one with no scopes at lichess.org/account/oauth/token. Stored in this browser only."
-        >
-          <input
-            type="password"
-            className="input w-56 px-2 py-1"
-            placeholder="lip_…"
-            value={s.lichessToken}
-            onChange={(e) => s.set({ lichessToken: e.target.value.trim() })}
-            autoComplete="off"
-          />
-        </Row>
         <div className="flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={doExport}>
             Export backup
@@ -301,6 +209,117 @@ export default function SettingsPage() {
         </div>
         {dataMsg && <div className="text-sm text-stone-500">{dataMsg}</div>}
       </Section>
+
+      <details className="card group p-5" open={window.location.hash === '#advanced'}>
+        <summary className="cursor-pointer select-none">
+          <h2 className="inline font-semibold">Advanced</h2>
+          <span className="ml-2 text-sm font-normal text-stone-500">Engine, analysis depth, human-move model, imports</span>
+        </summary>
+        <div className="mt-5 space-y-6">
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold">Engine</h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(Object.keys(ENGINE_INFO) as EngineFlavor[]).map((f) => {
+                const info = ENGINE_INFO[f]
+                const unavailable = info.threads && !threadsOk
+                return (
+                  <button
+                    key={f}
+                    onClick={() => s.set({ engine: f })}
+                    className={`rounded-lg p-3 text-left ring-1 ${
+                      s.engine === f ? 'bg-accent/15 ring-accent' : 'ring-black/10 hover:bg-black/5 dark:ring-white/10 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    <div className="text-sm font-semibold">{info.label}</div>
+                    <div className="text-xs text-stone-500">{info.detail}</div>
+                    {unavailable && <div className="mt-1 text-xs text-amber-600">This page isn't cross-origin isolated: falls back to single thread</div>}
+                  </button>
+                )
+              })}
+            </div>
+            <Row label="Custom analysis depth" note="Overrides the strength presets above">
+              <input
+                type="number"
+                min={6}
+                max={40}
+                className="input w-16 px-2 py-1"
+                value={s.analysisDepth}
+                onChange={(e) => s.set({ analysisDepth: Math.max(6, Math.min(40, Number(e.target.value) || DEFAULT_DEPTH)) })}
+              />
+            </Row>
+            <Row label="Background review depth" note="Used when reviewing many games at once for stats and puzzles">
+              <input
+                type="number"
+                min={8}
+                max={30}
+                className="input w-20 px-2 py-1"
+                value={s.batchDepth}
+                onChange={(e) => s.set({ batchDepth: Math.max(8, Math.min(30, Number(e.target.value) || 12)) })}
+              />
+            </Row>
+            <Row label="Live engine lines" note="MultiPV">
+              <select className="input" value={s.liveLines} onChange={(e) => s.set({ liveLines: Number(e.target.value) })}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </Row>
+            <Row label="Threads" note={threadsOk ? `${cores} logical cores available` : 'Multi-threading unavailable on this page'}>
+              <input
+                type="range"
+                min={1}
+                max={Math.max(1, cores)}
+                value={s.threads}
+                disabled={!threadsOk}
+                onChange={(e) => s.set({ threads: Number(e.target.value) })}
+              />
+              <span className="ml-2 text-sm tabular-nums">{s.threads}</span>
+            </Row>
+            <Row label="Hash" note="Engine memory per worker">
+              <select className="input" value={s.hash} onChange={(e) => s.set({ hash: Number(e.target.value) })}>
+                {[16, 32, 64, 128, 256].map((n) => (
+                  <option key={n} value={n}>
+                    {n} MB
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label="Lichess cloud evals" note="Instant deep evals for common opening positions (sends positions to lichess.org)">
+              <input type="checkbox" checked={s.useCloud} onChange={(e) => s.set({ useCloud: e.target.checked })} />
+            </Row>
+            <Row label="Endgame tablebase" note="Perfect evals with 7 or fewer pieces (lichess tablebase)">
+              <input type="checkbox" checked={s.useTablebase} onChange={(e) => s.set({ useTablebase: e.target.checked })} />
+            </Row>
+          </div>
+          <HumanMovesSettings />
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold">Imports</h3>
+            <Row label="Games to import per account" note="Newest first; 0 = all games">
+              <input
+                type="number"
+                min={0}
+                step={500}
+                className="input w-24 px-2 py-1"
+                value={s.importLimit}
+                onChange={(e) => s.set({ importLimit: Math.max(0, Number(e.target.value) || 0) })}
+              />
+            </Row>
+            <Row
+              label="lichess API token (optional)"
+              note="Only needed if lichess refuses anonymous game downloads. Create one with no scopes at lichess.org/account/oauth/token. Stored in this browser only."
+            >
+              <input
+                type="password"
+                className="input w-56 px-2 py-1"
+                placeholder="lip_…"
+                value={s.lichessToken}
+                onChange={(e) => s.set({ lichessToken: e.target.value.trim() })}
+                autoComplete="off"
+              />
+            </Row>
+          </div>
+        </div>
+      </details>
     </div>
   )
 }
@@ -398,10 +417,11 @@ function HumanMovesSettings() {
     refresh()
   }, [status.status])
   return (
-    <Section
-      title="Human moves (Maia-3)"
-      note="Maia predicts what players of a given rating actually play, not the best move. The model is downloaded once, then runs in your browser."
-    >
+    <div className="space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold">Human moves (Maia-3)</h3>
+        <p className="text-sm text-stone-500">Maia predicts what players of a given rating actually play, not the best move. The model is downloaded once, then runs in your browser.</p>
+      </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {(Object.keys(MAIA_MODELS) as MaiaModel[]).map((m) => (
           <button
@@ -417,9 +437,6 @@ function HumanMovesSettings() {
           </button>
         ))}
       </div>
-      <Row label="Show on the review page">
-        <input type="checkbox" checked={s.humanMoves} onChange={(e) => s.set({ humanMoves: e.target.checked })} />
-      </Row>
       <Row label="Default rating" note="Used when a game has no ratings">
         <input
           type="number"
@@ -444,6 +461,6 @@ function HumanMovesSettings() {
         </button>
         {status.error && <span className="text-sm text-red-500">{status.error}</span>}
       </div>
-    </Section>
+    </div>
   )
 }
