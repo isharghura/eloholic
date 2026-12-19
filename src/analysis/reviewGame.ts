@@ -252,54 +252,6 @@ export function movesToRecheck(evals: PositionEval[], moves: MoveReview[]): numb
   return out
 }
 
-/** A line from a live search, scored from White's point of view. */
-export interface DeeperLine {
-  cp?: number
-  mate?: number
-  pv: string[]
-  depth: number
-}
-
-/**
- * Fold a deeper live search of the position before move `index` into a saved
- * review, so the best-move arrow and the move's label can't disagree. The move
- * into that position keeps its label unless the position before it was searched
- * as deep (see below). Returns the
- * rebuilt review, or null when the live search isn't deep enough to overrule the
- * saved eval or already agrees with it. Needs the opening book loaded.
- */
-export function applyDeeperEval(
-  game: ParsedGame,
-  positions: PositionEval[],
-  index: number,
-  live: DeeperLine[],
-  /** The saved review's moves: only the moves this position touches are classified again. */
-  moves?: MoveReview[],
-): { positions: PositionEval[]; moves: MoveReview[]; summary: ReviewSummary } | null {
-  const stored = positions[index]
-  if (!stored || index >= game.moves.length || stored.source === 'terminal' || stored.source === 'tablebase') return null
-  if (live.length === 0 || !live[0].pv[0]) return null
-  // MultiPV lines arrive one at a time, so they can be a depth apart: go by the shallowest.
-  const depth = Math.min(...live.map((l) => l.depth))
-  if (depth < stored.depth + RECHECK_EXTRA_DEPTH || live[0].pv[0] === stored.lines[0]?.move) return null
-  const next = [...positions]
-  next[index] = {
-    depth,
-    source: 'engine',
-    lines: live.map((l) => ({ move: l.pv[0], pv: l.pv, cp: l.cp, mate: l.mate })),
-  }
-  // This position is the one before move index; the move after that reads how much
-  // move index lost (a miss answers the opponent's mistake).
-  const redo = new Set([index, index + 1])
-  // It is also the one after move index-1, the move on screen, whose label compares
-  // the eval before it with this one. A deep "after" against the review's shallower
-  // "before" isn't a fair test and can flip that label while it's being looked at, so
-  // it's relabelled only when the position before it was searched deeper too.
-  const prev = positions[index - 1]
-  if (prev && (prev.source === 'tablebase' || prev.depth >= stored.depth + RECHECK_EXTRA_DEPTH)) redo.add(index - 1)
-  return { positions: next, ...buildReview(game, next, moves && moves.length === game.moves.length ? { moves, redo } : undefined) }
-}
-
 export interface ReviewProgress {
   done: number
   total: number

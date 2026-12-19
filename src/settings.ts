@@ -14,10 +14,14 @@ export interface Settings {
   /** Friends whose games are imported for the Compare page (kept apart from yours). */
   friends: Account[]
   engine: EngineFlavor
-  reviewDepth: number
+  /**
+   * Analysis strength: the depth a game review searches every position to. The live
+   * engine goes LIVE_EXTRA_DEPTH further; it only shows lines, it never relabels a
+   * reviewed move.
+   */
+  analysisDepth: number
   /** Depth for background reviews of many games (stats & puzzles). */
   batchDepth: number
-  liveDepth: number
   liveLines: number
   threads: number
   hash: number
@@ -44,15 +48,19 @@ export interface Settings {
   maiaRating: number
 }
 
+/** The default analysis strength's depth. */
+export const DEFAULT_DEPTH = 16
+/** How much deeper than the review the live engine searches. */
+export const LIVE_EXTRA_DEPTH = 6
+
 const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2
 
 export const DEFAULT_SETTINGS: Settings = {
   accounts: [],
   friends: [],
   engine: 'lite',
-  reviewDepth: 16,
+  analysisDepth: DEFAULT_DEPTH,
   batchDepth: 12,
-  liveDepth: 22,
   liveLines: 3,
   threads: Math.max(1, Math.min(8, cores - 1)),
   hash: 64,
@@ -104,12 +112,16 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: 'chess-analysis-settings',
-      version: 8,
+      version: 9,
       // v2 added `friends`. v6 removed sound: drop the old sound settings.
       // v7 removed achievements: drop the pop-up setting.
       // v8 brought sound back (Eloholic's own set), on by default.
+      // v9 merged review and live depth into one analysis strength, kept from the review depth.
       migrate: (state) => {
         const s = { ...(state as Record<string, unknown>) }
+        s.analysisDepth ??= s.reviewDepth ?? DEFAULT_SETTINGS.analysisDepth
+        delete s.reviewDepth
+        delete s.liveDepth
         s.friends ??= []
         delete s.soundSet
         s.sound ??= DEFAULT_SETTINGS.sound

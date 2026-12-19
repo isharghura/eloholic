@@ -7,7 +7,7 @@ import { useImport } from '../import/importStore'
 import { playSound } from '../theme/sound'
 import { ownerKey } from '../import/owner'
 import { BOARD_THEMES, PIECE_SETS, boardSvg } from '../theme/boards'
-import { DEFAULT_SETTINGS, accountKey, otherPlatform, siteName, useSettings, type Account } from '../settings'
+import { DEFAULT_DEPTH, DEFAULT_SETTINGS, LIVE_EXTRA_DEPTH, accountKey, otherPlatform, siteName, useSettings, type Account } from '../settings'
 import { AccountForm } from '../components/AccountForm'
 import { track } from '../lib/analytics'
 import { Plus } from 'lucide-react'
@@ -15,10 +15,10 @@ import { deleteMaiaModels, isMaiaCached, useMaiaStatus } from '../maia/client'
 import { MAIA_MODELS, type MaiaModel } from '../maia/models'
 
 const DEPTHS = [
-  { depth: 12, label: 'Fast', note: '~2× faster, fine for quick checks' },
-  { depth: 16, label: 'Balanced', note: 'Recommended for reviews' },
-  { depth: 20, label: 'Deep', note: 'Slower, more reliable in sharp games' },
-  { depth: 24, label: 'Max', note: 'Slow; best with the full engine' },
+  { depth: 12, label: 'Fast', note: 'Quicker reviews, fine for a fast check' },
+  { depth: 16, label: 'Balanced', note: 'Recommended' },
+  { depth: 20, label: 'Deep', note: 'Reviews take about 4× as long' },
+  { depth: 24, label: 'Max', note: 'Reviews take over 10× as long; best with the full engine' },
 ]
 
 function Section(props: { title: string; children: React.ReactNode; note?: string }) {
@@ -87,13 +87,13 @@ export default function SettingsPage() {
             )
           })}
         </div>
-        <Row label="Review depth" note={DEPTHS.find((d) => d.depth === s.reviewDepth)?.note ?? 'Custom depth'}>
+        <Row label="Analysis strength" note={`${DEPTHS.find((d) => d.depth === s.analysisDepth)?.note ?? 'Custom depth'}. Reviews search to depth ${s.analysisDepth}, the live engine to ${s.analysisDepth + LIVE_EXTRA_DEPTH}.`}>
           <div className="flex flex-wrap items-center gap-1">
             {DEPTHS.map((d) => (
               <button
                 key={d.depth}
-                onClick={() => s.set({ reviewDepth: d.depth })}
-                className={`btn px-2.5 ${s.reviewDepth === d.depth ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`}
+                onClick={() => s.set({ analysisDepth: d.depth })}
+                className={`btn px-2.5 ${s.analysisDepth === d.depth ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`}
               >
                 {d.label} <span className="opacity-70">{d.depth}</span>
               </button>
@@ -103,8 +103,8 @@ export default function SettingsPage() {
               min={6}
               max={40}
               className="input w-16 px-2 py-1"
-              value={s.reviewDepth}
-              onChange={(e) => s.set({ reviewDepth: Math.max(6, Math.min(40, Number(e.target.value) || 16)) })}
+              value={s.analysisDepth}
+              onChange={(e) => s.set({ analysisDepth: Math.max(6, Math.min(40, Number(e.target.value) || DEFAULT_DEPTH)) })}
             />
           </div>
         </Row>
@@ -116,16 +116,6 @@ export default function SettingsPage() {
             className="input w-20 px-2 py-1"
             value={s.batchDepth}
             onChange={(e) => s.set({ batchDepth: Math.max(8, Math.min(30, Number(e.target.value) || 12)) })}
-          />
-        </Row>
-        <Row label="Live analysis depth">
-          <input
-            type="number"
-            min={10}
-            max={60}
-            className="input w-20 px-2 py-1"
-            value={s.liveDepth}
-            onChange={(e) => s.set({ liveDepth: Math.max(10, Math.min(60, Number(e.target.value) || 22)) })}
           />
         </Row>
         <Row label="Live engine lines" note="MultiPV">
