@@ -11,6 +11,20 @@ npm run dev      # http://localhost:5173
 
 Node 24 (see `.node-version`).
 
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `src/engine/` | UCI wrapper around the Stockfish web worker, lichess cloud eval and tablebase clients |
+| `src/analysis/` | Win%, accuracy, classification (`thresholds.ts` holds every tunable number), sacrifice detection, coach text, review pipeline, background batch reviews |
+| `src/maia/` | Maia-3 input/output encoding, onnxruntime-web worker, model download and cache |
+| `src/import/` | chess.com and lichess importers, PGN helpers |
+| `src/stats/` | Pure stats functions |
+| `src/play/` | The Maia bot: move sampling, think time, results and saved games |
+| `src/puzzles/` | Puzzle generation from your games, lichess opening puzzles |
+| `src/db/` | Dexie (IndexedDB) schema, export and import |
+| `src/coach/`, `coach/` | Coach client and board tools in the app; the local bridge and MCP server that run Claude Code |
+
 ## Before you open a pull request
 
 ```bash
