@@ -114,7 +114,7 @@ export async function importLichess(
     throw new Error(
       opts.token
         ? "lichess's game export returned 404 even with your token. It may be temporarily down; try again later."
-        : "lichess's game export is refusing anonymous requests right now (404). Add a lichess API token in Settings → Data and try again, or try later.",
+        : "lichess's game export is refusing anonymous requests right now (404). Add a lichess API token in Settings → Advanced and try again, or try later.",
     )
   }
   if (res.status === 401) throw new Error('lichess rejected the API token in Settings')
