@@ -7,6 +7,7 @@ import { WeeklyReportCard } from '../components/WeeklyReport'
 import { db, type GameRecord } from '../db/db'
 import { useImport } from '../import/importStore'
 import { gameFromPgn } from '../import/pgn'
+import { SAMPLE_PGN } from '../import/sample'
 import { loadBook } from '../openings/book'
 import { accountKey, otherPlatform, useSettings, type Account } from '../settings'
 import { isFriendGame, ownerKey } from '../import/owner'
@@ -43,21 +44,45 @@ function Welcome() {
       <div className="space-y-2 text-center">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Free game review for everyone</h1>
         <p className="text-stone-500">
-          Import your games from chess.com or lichess, see where you went wrong, and train on your own mistakes. Runs Stockfish in your
-          browser. Nothing to install, nothing to pay.
+          Import your games from chess.com or lichess, see where you went wrong, and train on your own mistakes. Stockfish runs in your
+          browser, so there's no account, no daily limit and nothing to pay.
         </p>
       </div>
       <AccountForm />
       {pgnOpen ? (
         <PgnForm />
       ) : (
-        <div className="text-center">
-          <button type="button" className="text-sm text-stone-500 underline" onClick={() => setPgnOpen(true)}>
+        <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-stone-500">
+          <button type="button" className="underline" onClick={() => setPgnOpen(true)}>
             Paste a PGN instead
           </button>
+          <SampleGameButton />
         </div>
       )}
     </div>
+  )
+}
+
+/** Try the review on a famous game, no username needed. */
+function SampleGameButton() {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className="underline disabled:opacity-60"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true)
+        await loadBook()
+        const g = gameFromPgn(SAMPLE_PGN)
+        await db.games.put(g)
+        track('sample_game_opened')
+        navigate(`/review/${encodeURIComponent(g.id)}`)
+      }}
+    >
+      Or try it on Morphy's Opera Game
+    </button>
   )
 }
 
