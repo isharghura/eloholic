@@ -36,3 +36,6 @@ src/openings/book.json
 # Classification benchmark: downloaded data and cached evals
 .bench-cache/
 __pycache__/
+
+# Local Cloudflare dev state (wrangler pages dev)
+.wrangler/
