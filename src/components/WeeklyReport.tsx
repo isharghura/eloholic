@@ -5,6 +5,7 @@ import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
 import { MiniBoard, WdlDonut } from './statsVisuals'
 import { Card } from './statsUi'
+import { ShareWeekButton } from './ShareWeek'
 
 const pct = (v: number | null) => (v === null ? '–' : `${v.toFixed(0)}%`)
 function Delta({ now, before, suffix = '' }: { now: number | null; before: number | null; suffix?: string }) {
@@ -29,6 +30,7 @@ export function WeeklyReportCard({ r, onPrev, onNext, canNext }: { r: WeekReport
       note={`${fmt(r.start)} – ${fmt(r.end - 1)}`}
       action={
         <div className="flex gap-1 text-sm">
+          {r.games > 0 && <ShareWeekButton r={r} />}
           <button className="btn-ghost !px-2 !py-1" onClick={onPrev} aria-label="Previous week">
             ←
           </button>

@@ -33,4 +33,4 @@ The live site (https://eloholic.pages.dev) is deployed this way: the headers are
 
 **Full engine:** the ~94 MB Full NNUE wasm is too large for most static hosts, so it streams from unpkg when you select it.
 
-**lichess import:** when this was written, lichess's per-user game export (`/api/games/user/…`) was returning 404 to anonymous requests. You can add a personal lichess API token in Settings → Data; no scopes are needed.
+**lichess import:** when this was written, lichess's per-user game export (`/api/games/user/…`) was returning 404 to anonymous requests. You can add a personal lichess API token in Settings → Advanced; no scopes are needed.
