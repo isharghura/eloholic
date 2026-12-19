@@ -70,7 +70,10 @@ export default function Stats() {
   return (
     <div className="mx-auto max-w-6xl space-y-8 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-bold">Stats</h1>
+        <h1 className="text-2xl font-bold">Stats</h1>
+        <Link to="/compare" className="mr-auto ml-2 text-sm text-stone-500 underline hover:text-stone-900 dark:hover:text-stone-100">
+          Compare with a friend
+        </Link>
         <select className="input" value={account} onChange={(e) => setAccount(e.target.value)}>
           <option value="all">All accounts</option>
           {accounts.map((a) => (

@@ -1,4 +1,4 @@
-import { Bot, ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon, Users } from 'lucide-react'
+import { Bot, ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
 import { useBatch } from './analysis/batch'
@@ -27,7 +27,6 @@ const NAV = [
   { to: '/stats', label: 'Stats', icon: ChartColumn, tab: true },
   { to: '/puzzles', label: 'Puzzles', icon: Puzzle, tab: true },
   { to: '/analysis', label: 'Analysis', icon: Microscope, tab: false },
-  { to: '/compare', label: 'Compare', icon: Users, tab: false },
   { to: '/settings', label: 'Settings', icon: SettingsIcon, tab: false },
 ]
 
@@ -42,7 +41,7 @@ function GitHubMark({ className }: { className?: string }) {
   )
 }
 
-/** Phones: the main pages as a tab bar at the bottom, within thumb reach. Compare and Settings stay up top. */
+/** Phones: the main pages as a tab bar at the bottom, within thumb reach. Analysis and Settings stay up top. */
 function BottomNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-stone-100/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-white/5 dark:bg-[#1f1e1c]/95">
@@ -83,7 +82,7 @@ function Header() {
             <span className="hidden text-[10px] font-medium text-stone-500 sm:block">one more game, then review it</span>
           </span>
         </NavLink>
-        {/* Phones: just Analysis, Compare and Settings, on the right; the rest are in the bottom bar. */}
+        {/* Phones: just Analysis and Settings, on the right; the rest are in the bottom bar. */}
         <nav className="order-last flex gap-0.5 overflow-x-auto md:order-none">
           {NAV.slice(1).map((n) => (
             <NavLink
