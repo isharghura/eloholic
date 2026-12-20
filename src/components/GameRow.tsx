@@ -5,9 +5,9 @@ import { ClassIcon } from './ClassIcon'
 import { formatDate, pct } from '../lib/format'
 
 const RESULT_STYLE = {
-  win: 'bg-[#81b64c] text-white',
-  loss: 'bg-[#ca3431] text-white',
-  draw: 'bg-stone-400 text-white',
+  win: 'bg-[var(--chip-win-bg)] text-[var(--chip-win-ink)]',
+  loss: 'bg-[var(--chip-loss-bg)] text-[var(--chip-loss-ink)]',
+  draw: 'bg-[var(--chip-draw-bg)] text-[var(--chip-draw-ink)]',
 }
 
 /** The errors a row counts, worst first. */

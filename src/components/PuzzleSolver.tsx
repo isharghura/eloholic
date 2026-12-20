@@ -217,9 +217,9 @@ export function PuzzleSolver(props: {
           </div>
         </div>
         {props.context}
-        {status === 'wrong' && <div className="rounded-md bg-[#ca3431]/10 p-2 text-sm text-[#ca3431]">That's not it. Try again.</div>}
+        {status === 'wrong' && <div className="rounded-md bg-[var(--chip-loss-bg)] p-2 text-sm text-[var(--chip-loss-ink)]">That's not it. Try again.</div>}
         {status === 'solved' && (
-          <div className="rounded-md bg-[#81b64c]/15 p-2 text-sm font-medium text-[#81b64c]">
+          <div className="rounded-md bg-[var(--chip-win-bg)] p-2 text-sm font-medium text-[var(--chip-win-ink)]">
             {reported.current ? 'Nice work.' : 'Correct.'}
           </div>
         )}

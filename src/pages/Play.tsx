@@ -406,7 +406,7 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
           ))}
         </div>
       </div>
-      <button className="btn-primary flex items-center justify-center gap-2 py-3 text-base shadow-[0_4px_0_#5d8a34]" onClick={props.onStart} disabled={props.loading}>
+      <button className="btn-primary flex items-center justify-center gap-2 py-3 text-base shadow-[0_4px_0_var(--accent-ledge)]" onClick={props.onStart} disabled={props.loading}>
         {props.loading ? <Loader2 size={18} className="animate-spin" /> : <PlayIcon size={18} />}
         {props.loading ? 'Loading the bot…' : 'Play'}
       </button>
@@ -444,7 +444,7 @@ function ResultCard({ game, onReview }: { game: Game; onReview: () => void }) {
         {o.result} · by {o.termination}
       </div>
       {game.savedId && (
-        <button className="btn-primary flex w-full items-center justify-center gap-2 shadow-[0_4px_0_#5d8a34]" onClick={onReview}>
+        <button className="btn-primary flex w-full items-center justify-center gap-2 shadow-[0_4px_0_var(--accent-ledge)]" onClick={onReview}>
           <Search size={16} /> Review this game
         </button>
       )}

@@ -127,7 +127,7 @@ export function ReviewSummary(props: {
       <WorkOnInGame game={game} onJump={props.onKeyMoment} />
 
       <div className="space-y-2">
-        <button className="btn-primary w-full py-3 text-base font-bold shadow-[0_4px_0_#5d8a34]" onClick={props.onStart}>
+        <button className="btn-primary w-full py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={props.onStart}>
           Start review
         </button>
         {props.retryCount > 0 && (
