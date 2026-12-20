@@ -23,6 +23,8 @@ import { ReviewSummary } from '../components/ReviewSummary'
 import { LoadingQuip } from '../components/LoadingQuip'
 import { CoachCard, SHOW_BETTER, VERDICT } from '../components/CoachCard'
 import { NavButton } from '../components/NavButton'
+import { PlayerAvatar } from '../components/PlayerAvatar'
+import { profilePlatform, usePlayerProfile } from '../import/useProfile'
 import { CoachPanel } from '../components/CoachPanel'
 import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
 import { gamePrompt } from '../coach/prompt'
@@ -32,7 +34,6 @@ import { useLiveAnalysis } from '../engine/manager'
 import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
 import type { PositionEval } from '../engine/types'
 import { parseClocks } from '../import/pgn'
-import { playerProfile, type PlayerProfile } from '../import/profiles'
 import { colorName, legalDests, moveToUci, parseUci, uciLineToSan } from '../lib/chess'
 import { formatEval, pct } from '../lib/format'
 import { useSwipe } from '../lib/swipe'
@@ -731,7 +732,16 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               }}
               className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold capitalize ${tab === t ? 'border-b-2 border-accent' : 'text-stone-500'}`}
             >
-              {t === 'review' ? 'Game Review' : t === 'moves' ? 'Moves' : 'Coach'}
+              {t === 'review' ? (
+                <>
+                  <span className="sm:hidden">Review</span>
+                  <span className="hidden whitespace-nowrap sm:inline">Game Review</span>
+                </>
+              ) : t === 'moves' ? (
+                'Moves'
+              ) : (
+                'Coach'
+              )}
             </button>
           ))}
           <ShareButton game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
@@ -809,22 +819,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                   summary={summary}
                   moves={savedAnalysis?.moves ?? []}
                   onKeyMoment={goto}
-                  onStart={startWalk}
-                  onRetry={startDrill}
-                  retryCount={retryQueue.length}
                 />
-              )}
-              {tab === 'review' && summary && (ply > 0 || variation) && (
-                <div className="flex gap-2">
-                  <button className="btn-ghost flex-1" onClick={() => goto(0)}>
-                    Summary
-                  </button>
-                  {retryQueue.length > 0 && (
-                    <button className="btn-ghost flex-1" onClick={startDrill}>
-                      Retry mistakes ({retryQueue.length})
-                    </button>
-                  )}
-                </div>
               )}
             </>
           )}
@@ -873,7 +868,28 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           )}
         </div>
 
-        {/* Engine panel */}
+        {/* Game Review keeps its buttons in reach however far the summary scrolls. */}
+        {tab === 'review' && summary && !guidePanel && (
+          <div className="flex gap-2 border-t border-black/5 p-3 dark:border-white/5">
+            {ply === 0 && !variation ? (
+              <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk}>
+                Start review
+              </button>
+            ) : (
+              <button className="btn-ghost flex-1" onClick={() => goto(0)}>
+                Summary
+              </button>
+            )}
+            {retryQueue.length > 0 && (
+              <button className="btn-ghost flex-1" onClick={startDrill}>
+                Retry mistakes ({retryQueue.length})
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Engine lines and human moves: for free analysis on the Moves tab, not in the way of the review. */}
+        {tab === 'moves' && (
         <div className="border-t border-black/5 p-3 dark:border-white/5">
           <div className="mb-1 flex items-center justify-between">
             <label className="flex items-center gap-2 text-xs font-medium">
@@ -920,6 +936,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             </div>
           )}
         </div>
+        )}
         </>
         )}
       </div>
@@ -935,42 +952,16 @@ function formatClock(s: number) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}${tenths}`
 }
 
-function usePlayerProfile(platform: GameRecord['platform'], name: string): PlayerProfile {
-  const [profile, setProfile] = useState<{ key: string; profile: PlayerProfile } | null>(null)
-  const key = `${platform}:${name}`
-  useEffect(() => {
-    let live = true
-    playerProfile(platform, name).then((p) => live && setProfile({ key, profile: p }))
-    return () => {
-      live = false
-    }
-  }, [platform, name, key])
-  return profile?.key === key ? profile.profile : {}
-}
-
 function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | null; accuracy?: number | null }) {
   const p = props.color === 'w' ? props.game.white : props.game.black
   const isUser = props.game.userColor === colorName(props.color)
   // Only with a listed rating: without one it's a range too wide for this bar (the summary has it).
   const rating = props.accuracy != null && p.rating ? gameRating(props.accuracy, p.rating) : null
-  const profile = usePlayerProfile(props.game.platform, p.name)
-  const [failedAvatar, setFailedAvatar] = useState<string>()
-  const swatch = props.color === 'w' ? 'bg-white' : 'bg-stone-800'
+  const profile = usePlayerProfile(profilePlatform(props.game), p.name)
   return (
     <div className="flex items-center justify-between gap-2 px-1 text-sm">
       <div className="flex min-w-0 items-center gap-2">
-        {/* Same size with or without a picture, so the bar doesn't jump when the profile arrives. */}
-        {profile.avatar && profile.avatar !== failedAvatar ? (
-          <img
-            src={profile.avatar}
-            alt=""
-            crossOrigin="anonymous"
-            className={`h-7 w-7 shrink-0 rounded-md object-cover ring-1 ring-black/20 ${swatch}`}
-            onError={() => setFailedAvatar(profile.avatar)}
-          />
-        ) : (
-          <span className={`h-7 w-7 shrink-0 rounded-md ring-1 ring-black/20 ${swatch}`} />
-        )}
+        <PlayerAvatar src={profile.avatar} name={p.name} side={props.color} className="h-7 w-7 rounded-md" />
         <span className={`truncate font-semibold ${isUser ? 'text-accent' : ''}`}>{p.name}</span>
         {profile.flag && (
           <img
@@ -995,9 +986,19 @@ function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | 
   )
 }
 
+/**
+ * One click puts a link to this review on the clipboard. The game and its evals
+ * travel in the link itself. If the browser blocks the clipboard, the link is
+ * shown to copy by hand.
+ */
 function ShareButton(props: { game: GameRecord; analysis: AnalysisRecord | null; ply: number; orientation: 'white' | 'black' }) {
-  const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null)
-  const share = async () => {
+  const [state, setState] = useState<'idle' | 'copied' | { url: string }>('idle')
+  useEffect(() => {
+    if (state !== 'copied') return
+    const t = setTimeout(() => setState('idle'), 2000)
+    return () => clearTimeout(t)
+  }, [state])
+  const copy = async () => {
     const { game, analysis } = props
     const fragment = await encodeShare({
       pgn: game.pgn,
@@ -1007,49 +1008,41 @@ function ShareButton(props: { game: GameRecord; analysis: AnalysisRecord | null;
       orientation: props.orientation,
     })
     const url = shareUrl(window.location.origin, fragment)
-    // Phones: the system share sheet (Messages, WhatsApp, …). Desktop browsers mostly fall through to the copy box.
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      try {
-        await navigator.share({ url, title: `${game.white.name} vs ${game.black.name} · Eloholic review` })
-        return
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return
-      }
-    }
-    let copied = false
+    track('share_link_copied', { reviewed: !!analysis })
     try {
       await navigator.clipboard.writeText(url)
-      copied = true
+      setState('copied')
     } catch {
-      // Clipboard blocked (permissions, insecure context): the link is shown below to copy by hand.
+      // Clipboard blocked (permissions, insecure context): show the link to copy by hand.
+      setState({ url })
     }
-    setLink({ url, copied })
   }
   return (
     <div className="relative">
-      <button className="h-full px-3 text-sm font-semibold text-stone-500 hover:text-stone-900 dark:hover:text-stone-100" onClick={share} title="Share this review">
-        Share
+      <button
+        className="h-full min-w-[5.75rem] whitespace-nowrap px-3 text-sm font-semibold text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+        onClick={copy}
+        title={props.analysis ? 'Copy a link to this review' : 'Copy a link to this game (the review is still running)'}
+        aria-live="polite"
+      >
+        {state === 'copied' ? 'Copied' : 'Copy link'}
       </button>
-      {link && (
+      {typeof state === 'object' && (
         <div className="absolute right-2 top-full z-20 mt-1 w-[min(20rem,calc(100vw-1.5rem))] space-y-2 rounded-lg bg-white p-3 text-sm shadow-lg ring-1 ring-black/10 dark:bg-[#2b2926] dark:ring-white/10">
           <div className="flex items-center justify-between">
-            <span className="font-semibold">{link.copied ? 'Link copied' : 'Share link'}</span>
-            <button className="text-stone-500" onClick={() => setLink(null)} aria-label="Close">
+            <span className="font-semibold">Copy this link</span>
+            <button className="text-stone-500" onClick={() => setState('idle')} aria-label="Close">
               ✕
             </button>
           </div>
           <input
             className="input w-full font-mono text-xs"
             readOnly
-            value={link.url}
+            value={state.url}
             data-testid="share-url"
+            autoFocus
             onFocus={(e) => e.currentTarget.select()}
           />
-          <p className="text-xs text-stone-500">
-            {props.analysis
-              ? 'The game and its review are inside the link. Nothing is uploaded anywhere.'
-              : 'The review is still running, so this link has the game only. The recipient’s browser will analyse it.'}
-          </p>
         </div>
       )}
     </div>

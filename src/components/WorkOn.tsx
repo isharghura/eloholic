@@ -71,33 +71,37 @@ export function WorkOnInGame({ game, onJump }: { game: GameRecord; onJump: (ply:
   const w = useWorkOn()
   if (!w || w.items.length === 0 || myGames([game], accounts).length === 0) return null
   return (
-    <div>
-      <div className="mb-1.5 text-sm font-semibold">Things to work on</div>
-      <ul className="space-y-1.5 text-sm">
+    <section className="border-t border-black/10 pt-3 dark:border-white/10">
+      <div className="mb-1 flex items-baseline justify-between gap-x-3 pl-1">
+        <h3 className="text-sm font-semibold">Things to work on</h3>
+        <span className="text-xs text-stone-500">Last {w.games} games</span>
+      </div>
+      <ul>
         {w.items.map((it) => {
           const here = it.byGame[game.id]
           return (
-            <li key={it.theme} className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <li key={it.theme} className="flex min-h-9 items-center justify-between gap-x-3 px-1 py-1 text-sm">
               <span className="font-medium">{it.title}</span>
               {here ? (
                 <button
-                  className="text-accent hover:underline"
+                  className="shrink-0 rounded-full bg-black/5 px-2.5 py-1 text-xs font-medium hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
+                  title="Jump to the move in this game"
                   onClick={() => {
                     track('work_on_opened', { theme: it.theme, to: 'this-game' })
                     onJump(here.ply)
                   }}
                 >
-                  In this game: {moveLabel(here.ply, here.san)}
+                  This game: {moveLabel(here.ply, here.san)}
                 </button>
               ) : (
-                <span className="text-xs text-stone-500">
-                  {it.count} of {w.games} games
+                <span className="shrink-0 text-xs tabular-nums text-stone-500">
+                  {it.count} of {w.games}
                 </span>
               )}
             </li>
           )
         })}
       </ul>
-    </div>
+    </section>
   )
 }

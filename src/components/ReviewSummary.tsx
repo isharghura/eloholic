@@ -6,6 +6,8 @@ import { PHASES, type Phase } from '../lib/chess'
 import { formatDate } from '../lib/format'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
+import { profilePlatform, usePlayerProfile } from '../import/useProfile'
+import { PlayerAvatar } from './PlayerAvatar'
 import { WorkOnInGame } from './WorkOn'
 
 /** Shared by the class table and the rating/phase rows so the columns line up. */
@@ -18,9 +20,6 @@ export function ReviewSummary(props: {
   summary: Summary
   moves: MoveReview[]
   onKeyMoment: (ply: number) => void
-  onStart: () => void
-  onRetry: () => void
-  retryCount: number
 }) {
   const { summary, game, moves } = props
   const [showAll, setShowAll] = useState(false)
@@ -29,6 +28,12 @@ export function ReviewSummary(props: {
   const used = CLASS_ORDER.filter((c) => (summary.counts.white[c] ?? 0) + (summary.counts.black[c] ?? 0) > 0)
   const rows = showAll ? CLASS_ORDER : used
   const hidden = CLASS_ORDER.length - used.length
+  const myColor = game.userColor === 'white' ? 'w' : game.userColor === 'black' ? 'b' : null
+  // Your moments first, each side's in the order they were played.
+  const moments = summary.keyMoments
+    .map((p) => moves[p - 1])
+    .filter((m): m is MoveReview => !!m)
+    .sort((a, b) => Number(b.color === myColor) - Number(a.color === myColor) || a.ply - b.ply)
 
   return (
     <div className="space-y-4">
@@ -39,16 +44,16 @@ export function ReviewSummary(props: {
 
       {/* Players and accuracy */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-y-3">
-        <PlayerHead player={game.white} side="w" you={game.userColor === 'white'} />
+        <PlayerHead game={game} side="w" />
         <div />
-        <PlayerHead player={game.black} side="b" you={game.userColor === 'black'} />
+        <PlayerHead game={game} side="b" />
         <AccuracyRing value={summary.accuracy.white} side="w" />
         <div className="text-center text-xs text-stone-500">Accuracy</div>
         <AccuracyRing value={summary.accuracy.black} side="b" />
       </div>
 
       {/* Move classes */}
-      <div className="rounded-xl bg-black/[0.03] p-2 dark:bg-white/[0.03]">
+      <div className={RULE}>
         {rows.map((c) => {
           const w = summary.counts.white[c] ?? 0
           const b = summary.counts.black[c] ?? 0
@@ -83,7 +88,7 @@ export function ReviewSummary(props: {
       </div>
 
       {/* Game rating and phases */}
-      <div className="space-y-1.5 rounded-xl bg-black/[0.03] p-2 dark:bg-white/[0.03]">
+      <div className={`space-y-1.5 ${RULE}`}>
         <div className={`${COLS} text-sm`}>
           <span className="pl-1 font-medium" title="A rough guide to how this game was played, not an official rating">
             Game rating
@@ -102,55 +107,51 @@ export function ReviewSummary(props: {
         ))}
       </div>
 
-      {summary.keyMoments.length > 0 && (
-        <div>
-          <div className="mb-1.5 text-sm font-semibold">Key moments</div>
-          <div className="flex flex-wrap gap-1.5">
-            {summary.keyMoments.map((p) => {
-              const m = moves[p - 1]
-              return (
+      {moments.length > 0 && (
+        <section className={RULE}>
+          <h3 className="mb-1 pl-1 text-sm font-semibold">Key moments</h3>
+          <ul>
+            {moments.map((m) => (
+              <li key={m.ply}>
                 <button
-                  key={p}
-                  className="flex items-center gap-1.5 rounded-full bg-black/5 py-1 pl-1 pr-2.5 text-xs font-medium hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10"
-                  onClick={() => props.onKeyMoment(p)}
+                  className="grid w-full grid-cols-[1.375rem_4.25rem_1fr] items-center gap-x-2 rounded-md px-1 py-1.5 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5"
+                  onClick={() => props.onKeyMoment(m.ply)}
                 >
-                  {m && <ClassIcon cls={m.cls} size={18} />}
-                  {Math.ceil(p / 2)}
-                  {p % 2 === 1 ? '.' : '…'} {m?.san}
+                  <ClassIcon cls={m.cls} size={22} />
+                  <span className="font-semibold tabular-nums">{moveLabel(m.ply, m.san)}</span>
+                  <span className="text-stone-500">{momentText(m, myColor)}</span>
                 </button>
-              )
-            })}
-          </div>
-        </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <WorkOnInGame game={game} onJump={props.onKeyMoment} />
-
-      <div className="space-y-2">
-        <button className="btn-primary w-full py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={props.onStart}>
-          Start review
-        </button>
-        {props.retryCount > 0 && (
-          <button className="btn-ghost w-full" onClick={props.onRetry}>
-            Retry your mistakes ({props.retryCount})
-          </button>
-        )}
-      </div>
     </div>
   )
 }
 
-function PlayerHead({ player, side, you }: { player: Player; side: 'w' | 'b'; you: boolean }) {
+/** Separates the summary's sections: a hairline rule, as on the Stats page, rather than boxes. */
+const RULE = 'border-t border-black/10 pt-3 dark:border-white/10'
+
+const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'} ${san}`
+
+/** "Your blunder · Qd8 was best", "Opponent's great move", "White's miss · Nd5 was best". */
+function momentText(m: MoveReview, myColor: 'w' | 'b' | null): string {
+  const who = myColor ? (m.color === myColor ? 'Your' : 'Opponent’s') : m.color === 'w' ? 'White’s' : 'Black’s'
+  const good = m.cls === 'brilliant' || m.cls === 'great'
+  const what = `${who} ${CLASS_META[m.cls].label.toLowerCase()}${good ? ' move' : ''}`
+  return !good && m.bestSan && m.bestSan !== m.san ? `${what} · ${m.bestSan} was best` : what
+}
+
+function PlayerHead({ game, side }: { game: GameRecord; side: 'w' | 'b' }) {
+  const player: Player = side === 'w' ? game.white : game.black
+  const you = game.userColor === (side === 'w' ? 'white' : 'black')
+  const profile = usePlayerProfile(profilePlatform(game), player.name)
   return (
     <div className="flex min-w-0 flex-col items-center gap-1">
-      <div
-        className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg font-bold ring-2 ${
-          side === 'w' ? 'bg-white text-stone-900 ring-black/10' : 'bg-stone-800 text-white ring-white/10'
-        }`}
-        aria-hidden
-      >
-        {player.name.slice(0, 1).toUpperCase()}
-      </div>
+      <PlayerAvatar src={profile.avatar} name={player.name} side={side} initial className="h-14 w-14 rounded-xl text-xl" />
       <div className="max-w-full truncate text-sm font-semibold" title={player.name}>
         {player.name}
       </div>
