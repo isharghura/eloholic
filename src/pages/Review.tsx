@@ -152,17 +152,22 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const reviews: MoveReview[] | undefined = savedAnalysis?.moves
   const positions: PositionEval[] = savedAnalysis?.positions ?? partial
   const reviewing = progress !== null && !savedAnalysis
+  // A background review (batch depth) opens at once, then gets redone at full strength.
+  const refining = progress !== null && !!savedAnalysis
+  /** A finished refinement, held until saving it won't relabel moves under the user. */
+  const refined = useRef<AnalysisRecord | null>(null)
   const myColor = game.userColor ? (game.userColor === 'white' ? 'w' : 'b') : null
   // A review runs for a minute or more; don't let the phone dim and sleep through it.
   useWakeLock(reviewing)
 
   // ---- Run the review ----
-  const startReview = useCallback(async () => {
+  const startReview = useCallback(async (refine = false) => {
     abort.current?.abort()
     const ctrl = new AbortController()
     abort.current = ctrl
     setError(null)
     setPartial([])
+    refined.current = null
     setProgress({ done: 0, total: parsed.fens.length })
     try {
       const s = useSettings.getState()
@@ -195,17 +200,17 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         ctrl.signal,
       ).finally(() => clearTimeout(timer))
       if (ctrl.signal.aborted) return
-      await db.analyses.put({
-        gameId: game.id,
-        engine: engine.flavor,
-        depth: s.analysisDepth,
-        createdAt: Date.now(),
-        ...result,
-      })
-      track('game_reviewed', { platform: game.platform, engine: engine.flavor, depth: s.analysisDepth, moves: parsed.fens.length - 1 })
-      playSound('notify')
+      const record: AnalysisRecord = { gameId: game.id, engine: engine.flavor, depth: s.analysisDepth, createdAt: Date.now(), ...result }
+      track('game_reviewed', { platform: game.platform, engine: engine.flavor, depth: s.analysisDepth, moves: parsed.fens.length - 1, refine })
+      if (refine) {
+        refined.current = record
+      } else {
+        await db.analyses.put(record)
+        playSound('notify')
+      }
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setError((e as Error).message)
+      // A failed refinement leaves the background review in place: nothing to report.
+      if ((e as Error).name !== 'AbortError' && !refine) setError((e as Error).message)
     } finally {
       // Unless a new review has taken over the full pool, give its memory back.
       if (abort.current === ctrl) {
@@ -217,7 +222,12 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   useEffect(() => {
     if (!savedAnalysis) startReview()
-    return () => abort.current?.abort()
+    else if (savedAnalysis.depth < useSettings.getState().analysisDepth) startReview(true)
+    return () => {
+      abort.current?.abort()
+      // Leaving mid-walk: the refinement finished but wasn't shown yet. Keep it for next time.
+      if (refined.current) db.analyses.put(refined.current)
+    }
     // Start once per game; re-running is explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.id])
@@ -557,6 +567,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   // ---- Guided review panel ----
   const summary = savedAnalysis?.summary
+
+  // Swap in the refined review only from the summary, so labels never change under a move being looked at.
+  const atSummary = ply === 0 && !variation && retry === null && !walk?.playing
+  useEffect(() => {
+    if (refining || !atSummary || !refined.current) return
+    const record = refined.current
+    refined.current = null
+    db.analyses.put(record)
+  }, [refining, atSummary])
   let guideView: GuideView | null = null
   if (retry && retryTarget) {
     if (retry.shown) guideView = { kind: 'shown', target: retryTarget }
@@ -731,10 +750,29 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </div>
             </div>
           )}
+          {refining && progress && (
+            <div
+              className="space-y-1"
+              title={`This game was first reviewed quickly in the background (depth ${savedAnalysis?.depth}). It's being checked again at depth ${settings.analysisDepth}; the labels update when you're back on the summary.`}
+            >
+              <div className="flex justify-between text-xs text-stone-500">
+                <span>Refining review…</span>
+                <span className="tabular-nums">
+                  {progress.done}/{progress.total}
+                </span>
+              </div>
+              <div className="h-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                <div
+                  className="h-full origin-left bg-accent/70 transition-transform"
+                  style={{ transform: `scaleX(${progress.done / progress.total})` }}
+                />
+              </div>
+            </div>
+          )}
           {error && (
             <div className="rounded-md bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400">
               {error}{' '}
-              <button className="underline" onClick={startReview}>
+              <button className="underline" onClick={() => startReview()}>
                 Retry
               </button>
             </div>
@@ -817,7 +855,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             />
           )}
           {tab === 'review' && !summary && !reviewing && !error && (
-            <button className="btn-primary w-full" onClick={startReview}>
+            <button className="btn-primary w-full" onClick={() => startReview()}>
               Start review
             </button>
           )}
