@@ -94,6 +94,16 @@ describe('classification', () => {
     expect(lossBand(0.25)).toBe('mistake')
     expect(lossBand(0.4)).toBe('blunder')
   })
+  it('tells a blunder from a mistake on the plain curve, whatever the rating', () => {
+    // A strong player's curve is steep: a loss that looks like a blunder on it...
+    const steep = { ...base, epBefore: 0.6, epAfter: 0.25 }
+    // ...is a mistake when it costs less than 0.30 on the plain curve...
+    expect(classifyMove({ ...steep, plainLoss: 0.22 })).toBe('mistake')
+    // ...and a blunder beyond that.
+    expect(classifyMove({ ...steep, plainLoss: 0.35 })).toBe('blunder')
+    // Below the mistake band, the plain loss doesn't matter.
+    expect(classifyMove({ ...base, epBefore: 0.6, epAfter: 0.52, plainLoss: 0.4 })).toBe('inaccuracy')
+  })
   it('labels book, forced and best', () => {
     expect(classifyMove({ ...base, isBook: true })).toBe('book')
     expect(classifyMove({ ...base, legalMoves: 1 })).toBe('forced')
