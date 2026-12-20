@@ -17,7 +17,8 @@ export type SoundName =
 
 /**
  * Eloholic's own set (public/sounds), generated from scratch by scripts/sounds:
- * wooden piece knocks for moves, and short marimba notes for everything else.
+ * wooden piece knocks for moves, a sharp "ta-TAK" double hit for check,
+ * and short marimba notes for everything else.
  * A mating move plays the check sound; the result sound follows it in Play.
  * Wrong moves stay silent.
  */
