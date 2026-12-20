@@ -50,8 +50,13 @@ export function classifyMove(m: ClassifyInput): MoveClass {
 
   const nearBest = m.playedIsBest || loss <= T.brilliantMaxLoss
   const mating = (m.mateAfter ?? 0) > 0
+  // With a forced mate already on the board, a sacrifice is only brilliant if it keeps the
+  // quickest one: giving up a rook on the way to a longer mate wasn't needed.
+  const hadMate = (m.mateBefore ?? 0) > 0
+  const keepsMate = !hadMate || (mating && m.mateAfter! <= m.mateBefore!)
   if (
     nearBest &&
+    keepsMate &&
     m.sacrifice >= T.brilliantMinSacrifice &&
     m.epAfter >= T.brilliantMinWinAfter &&
     (mating || (m.alternativeCp ?? -Infinity) < T.brilliantMaxAlternativeCp)
