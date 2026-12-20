@@ -677,7 +677,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         </div>
         <PlayerBar game={game} color={bottomPlayer} clock={clockAt(bottomPlayer)} accuracy={summary?.accuracy[colorName(bottomPlayer)]} />
         <div className="mt-1.5 lg:hidden">
-          <OpeningName fens={openingFens} className="mb-1 px-1" />
+          <OpeningName fens={openingFens} className="mb-1 px-1" reserve />
           <MoveStrip
             sans={sans}
             reviews={reviews}
@@ -751,6 +751,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           <CoachPanel thread={thread} context={coachContext} where={where} prompt={coachPrompt} />
         ) : (
         <>
+        {/* The guided review sits above the scrolling part: the move list scrolls to keep up with
+            autoplay, and would otherwise carry the Pause button with it. */}
+        {guidePanel && <div className="hidden border-b border-black/5 p-4 pb-3 lg:block dark:border-white/5">{guidePanel}</div>}
         <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
           {reviewing && progress && (
             <div className="space-y-2">
@@ -772,7 +775,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </div>
             </div>
           )}
-          {refining && progress && (
+          {/* Not during the guided review: the bar leaving mid-autoplay would shift the panel and its Pause button. */}
+          {refining && progress && !guidePanel && (
             <div
               className="space-y-1"
               title={`This game was first reviewed quickly in the background (depth ${savedAnalysis?.depth}). It's being checked again at depth ${settings.analysisDepth}; the labels update when you're back on the summary.`}
@@ -804,9 +808,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             <EvalGraph whiteWin={whiteWins} moves={reviews ?? NO_REVIEWS} ply={variation ? variation.basePly : ply} onSelect={goto} />
           )}
 
-          {guidePanel ? (
-            <div className="hidden lg:block">{guidePanel}</div>
-          ) : (
+          {guidePanel ? null : (
             <>
               {review && (
                 <div className="hidden lg:block">

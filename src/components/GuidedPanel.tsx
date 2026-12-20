@@ -45,11 +45,12 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
 
       {(view.kind === 'playing' || view.kind === 'paused') && (
         <>
-          {view.review && <CoachCard review={view.review} />}
+          {/* Above the move's note, whose length changes every move, so the button stays put while it plays. */}
           <button className="btn-ghost flex w-full items-center justify-center gap-1.5" onClick={view.kind === 'playing' ? props.onPause : props.onPlay}>
             {view.kind === 'playing' ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
             {view.kind === 'playing' ? 'Pause' : 'Play to the next moment'}
           </button>
+          {view.review && <CoachCard review={view.review} />}
         </>
       )}
 
