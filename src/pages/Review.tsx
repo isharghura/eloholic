@@ -222,7 +222,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   useEffect(() => {
     if (!savedAnalysis) startReview()
-    else if (savedAnalysis.depth < useSettings.getState().analysisDepth) startReview(true)
     return () => {
       abort.current?.abort()
       // Leaving mid-walk: the refinement finished but wasn't shown yet. Keep it for next time.
@@ -231,6 +230,19 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     // Start once per game; re-running is explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.id])
+
+  // Refine once this game's own review has loaded: going from one game to the next, the
+  // view can mount while the previous game's review is still the one passed in.
+  // Once the refined review is saved it's no longer shallow, so this runs once per game.
+  const shallow =
+    !!savedAnalysis &&
+    savedAnalysis.gameId === game.id &&
+    // A shared review stays as its sender saw it.
+    savedAnalysis.engine !== 'shared' &&
+    savedAnalysis.depth < settings.analysisDepth
+  useEffect(() => {
+    if (shallow) startReview(true)
+  }, [shallow, startReview])
 
   // ---- Current position ----
   const varMove = variation && variation.idx > 0 ? variation.moves[variation.idx - 1] : null
