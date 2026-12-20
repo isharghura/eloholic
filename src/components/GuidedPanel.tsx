@@ -125,6 +125,7 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
                   {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.</div>}
                 </>
               )}
+              {view.verdict === 'solved' && <div className="text-stone-600 dark:text-stone-300">Step through the line with the arrows.</div>}
               {view.evals && (
                 <div className="mt-1 text-xs tabular-nums text-stone-500">
                   Eval {view.evals[0]} → {view.evals[1]}
