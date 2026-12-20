@@ -124,10 +124,10 @@ function MoveArrow({ uci, flip }: { uci: string; flip: boolean }) {
     <g opacity={0.85}>
       <defs>
         <marker id="mini-arrow" markerWidth="3" markerHeight="3" refX="1.2" refY="1.5" orient="auto">
-          <path d="M0,0 L3,1.5 L0,3 Z" fill="#81b64c" />
+          <path d="M0,0 L3,1.5 L0,3 Z" fill="#76a03a" />
         </marker>
       </defs>
-      <line x1={x1} y1={y1} x2={ex} y2={ey} stroke="#81b64c" strokeWidth={0.22} strokeLinecap="round" markerEnd="url(#mini-arrow)" />
+      <line x1={x1} y1={y1} x2={ex} y2={ey} stroke="#76a03a" strokeWidth={0.22} strokeLinecap="round" markerEnd="url(#mini-arrow)" />
     </g>
   )
 }
@@ -148,7 +148,7 @@ const MIN_CELL_GAMES = 3
  */
 export function ScoreHeatmap({ grid, dark }: { grid: Wdl[][]; dark: boolean }) {
   const [hover, setHover] = useState<{ day: number; hour: number } | null>(null)
-  const ends = dark ? { win: '#72a742', mid: '#5c5853', loss: '#e0605b' } : { win: '#6f9e3f', mid: '#c9c4bf', loss: '#ca3431' }
+  const ends = dark ? { win: '#72a742', mid: '#5c5853', loss: '#e0605b' } : { win: '#6f9e3f', mid: '#c9c4bf', loss: '#a62f2b' }
   const fill = (w: Wdl) => {
     const s = score(w) / 100
     return s >= 0.5 ? mix(ends.mid, ends.win, Math.min(1, (s - 0.5) * 2.5)) : mix(ends.mid, ends.loss, Math.min(1, (0.5 - s) * 2.5))

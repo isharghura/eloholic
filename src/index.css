@@ -190,8 +190,17 @@ cg-board square.hint { background-color: rgba(60, 140, 220, 0.45); }
   /* Win / draw / loss: a diverging pair around a neutral grey, always labelled. */
   --win: #6f9e3f;
   --draw: #a8a29e;
-  --loss: #ca3431;
+  --loss: #a62f2b;
   --card-surface: #ffffff;
+  /* Result chips and puzzle feedback: a soft tint, the text carries the colour (4.5:1 on the tint). */
+  --chip-win-bg: rgba(111, 158, 63, 0.16);
+  --chip-win-ink: #4f7a26;
+  --chip-draw-bg: rgba(120, 113, 108, 0.12);
+  --chip-draw-ink: #57534e;
+  --chip-loss-bg: rgba(166, 47, 43, 0.12);
+  --chip-loss-ink: #a62f2b;
+  /* The ledge under the main call-to-action buttons: a darker shade of the accent. */
+  --accent-ledge: #2a1d13;
   /* Brand accent: stout and foam. Dark brown on light backgrounds, foam cream on dark ones. */
   --accent: #4a3524;
   --accent-ink: #f6efe0;
@@ -220,6 +229,13 @@ cg-board square.hint { background-color: rgba(60, 140, 220, 0.45); }
   --draw: #5c5853;
   --loss: #e0605b;
   --card-surface: #262522;
+  --chip-win-bg: rgba(118, 160, 58, 0.22);
+  --chip-win-ink: #9cc45f;
+  --chip-draw-bg: rgba(168, 162, 158, 0.18);
+  --chip-draw-ink: #c9c4bf;
+  --chip-loss-bg: rgba(224, 96, 91, 0.2);
+  --chip-loss-ink: #ef8a84;
+  --accent-ledge: #b3a68b;
   --accent: #f3ead8;
   --accent-ink: #1b1916;
   /* Lightened for 4.5:1 on the dark page; Blunder is also more saturated so it stays apart from Miss. */
