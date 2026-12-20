@@ -46,6 +46,8 @@ export interface Settings {
   maiaModel: MaiaModel
   /** Rating used when the game has no ratings, or for the "custom" chip. */
   maiaRating: number
+  /** Notify about new games to review (installed app only; see lib/reminders.ts). */
+  reminders: boolean
 }
 
 /**
@@ -88,6 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   humanMoves: false,
   maiaModel: 'small',
   maiaRating: 1500,
+  reminders: false,
 }
 
 interface SettingsStore extends Settings {

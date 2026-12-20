@@ -5,6 +5,7 @@ import { useBatch } from '../analysis/batch'
 import { db, type PuzzleRecord } from '../db/db'
 import { PuzzleSolver } from '../components/PuzzleSolver'
 import { usePuzzleFinder } from '../puzzles/find'
+import { dailyPuzzle, dailyStreak, loadLog, markDailyDone, todayEntry } from '../puzzles/daily'
 import { fetchOpeningPuzzle } from '../puzzles/lichessPuzzles'
 import { accountKey, useSettings } from '../settings'
 import { openingStats } from '../stats/compute'
@@ -13,7 +14,7 @@ import { track } from '../lib/analytics'
 
 /** auto = everything ready, reviews first; the others are one kind each. */
 type Filter = 'auto' | 'tactic' | 'drill' | 'due'
-type Mode = { kind: 'mine'; filter: Filter } | { kind: 'opening'; family: string; color: 'white' | 'black' }
+type Mode = { kind: 'mine'; filter: Filter } | { kind: 'opening'; family: string; color: 'white' | 'black' } | { kind: 'daily' }
 
 /** Next review date after an attempt (simple spaced repetition). */
 function schedule(p: PuzzleRecord, success: boolean): Pick<PuzzleRecord, 'due' | 'streak' | 'lastAttempt'> {
@@ -92,11 +93,12 @@ export default function Puzzles() {
     setParams({}, { replace: true })
   }, [params, games, openingChoices, setParams])
 
-  // Deep link from "Things to work on": /puzzles?train=tactic or ?train=drill
+  // Deep links: /puzzles?train=tactic or ?train=drill (Things to work on), ?train=daily (Home)
   useEffect(() => {
     const train = params.get('train')
-    if (train !== 'tactic' && train !== 'drill') return
-    setMode({ kind: 'mine', filter: train })
+    if (train === 'daily') setMode({ kind: 'daily' })
+    else if (train === 'tactic' || train === 'drill') setMode({ kind: 'mine', filter: train })
+    else return
     setParams({}, { replace: true })
   }, [params, setParams])
 
@@ -271,6 +273,15 @@ function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
         setPuzzle(await fetchOpeningPuzzle(mode.family, mode.color))
         return
       }
+      if (mode.kind === 'daily') {
+        if (count > 0 || todayEntry()?.done) {
+          const streak = dailyStreak(loadLog())
+          setError(`That's today's puzzle done${streak > 1 ? `: ${streak} days in a row` : ''}. A new one tomorrow.`)
+          return
+        }
+        setPuzzle(await dailyPuzzle())
+        return
+      }
       const now = Date.now()
       const all = await db.puzzles.toArray()
       const pool = all
@@ -301,6 +312,7 @@ function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
     if (!puzzle) return
     setCount((c) => c + 1)
     await db.puzzleAttempts.add({ puzzleId: puzzle.id, at: Date.now(), success })
+    if (mode.kind === 'daily') markDailyDone(puzzle.id, success)
     track('puzzle_attempted', { success, source: puzzle.source, kind: puzzle.kind })
     if (puzzle.rating) updateRating(puzzle.rating, success)
     if (puzzle.source === 'mine') {
@@ -314,7 +326,9 @@ function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
   }
 
   const title =
-    mode.kind === 'opening'
+    mode.kind === 'daily'
+      ? 'Daily puzzle'
+      : mode.kind === 'opening'
       ? `${mode.family} · as ${mode.color}`
       : mode.filter === 'auto'
         ? 'Your puzzles'

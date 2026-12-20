@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { myGames, weeklyReport } from '../stats/weekly'
 import { WeeklyReportCard } from '../components/WeeklyReport'
 import { WorkOnCard } from '../components/WorkOn'
+import { DailyPuzzleCard } from '../components/DailyPuzzle'
 import { db, type GameRecord } from '../db/db'
 import { useImport } from '../import/importStore'
 import { gameFromPgn } from '../import/pgn'
@@ -20,6 +21,7 @@ import { useBatch } from '../analysis/batch'
 import { formatDate } from '../lib/format'
 import { track } from '../lib/analytics'
 import { isSeen, useSeen } from '../lib/seen'
+import { setGamesBadge } from '../lib/reminders'
 
 const RECENT = 10
 
@@ -135,6 +137,10 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
   const navigate = useNavigate()
   // Games you haven't opened yet, newest first: "Review" starts at the newest, and Next game works back.
   const unseen = useMemo(() => (games ?? []).filter((g) => !isSeen(seen, g)), [games, seen])
+  // The installed app's icon shows how many of your games you haven't opened.
+  useEffect(() => {
+    if (games && !filter) setGamesBadge(unseen.length)
+  }, [games, filter, unseen.length])
   const reviewLatest = () => {
     track('review_latest_clicked', { unseen: unseen.length })
     navigate(`/review/${encodeURIComponent(unseen[0].id)}`)
@@ -216,6 +222,8 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
       </section>
 
       <WorkOnCard />
+
+      <DailyPuzzleCard />
 
       <HomeWeek />
 

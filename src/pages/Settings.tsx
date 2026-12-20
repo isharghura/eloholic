@@ -10,6 +10,7 @@ import { BOARD_THEMES, PIECE_SETS, boardSvg } from '../theme/boards'
 import { DEFAULT_DEPTH, DEFAULT_SETTINGS, LIVE_EXTRA_DEPTH, accountKey, otherPlatform, siteName, useSettings, type Account } from '../settings'
 import { AccountForm } from '../components/AccountForm'
 import { track } from '../lib/analytics'
+import { disableReminders, enableReminders, remindersSupported } from '../lib/reminders'
 import { Plus } from 'lucide-react'
 import { deleteMaiaModels, isMaiaCached, useMaiaStatus } from '../maia/client'
 import { MAIA_MODELS, type MaiaModel } from '../maia/models'
@@ -147,6 +148,8 @@ export default function SettingsPage() {
           </div>
         </Row>
       </Section>
+
+      <RemindersSettings />
 
       <Section title="Sound">
         <Row label="Move and game sounds">
@@ -462,5 +465,47 @@ function HumanMovesSettings() {
         {status.error && <span className="text-sm text-red-500">{status.error}</span>}
       </div>
     </div>
+  )
+}
+
+function RemindersSettings() {
+  const on = useSettings((s) => s.reminders)
+  const set = useSettings((s) => s.set)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const supported = remindersSupported()
+  return (
+    <Section title="Reminders">
+      <Row
+        label="New games to review"
+        note={
+          supported
+            ? 'A notification when you have new games, checked about twice a day. Needs Eloholic installed as an app.'
+            : "This browser can't check for games in the background. Chrome, Edge or Chrome on Android can, with Eloholic installed as an app."
+        }
+      >
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={!supported || busy}
+          onChange={async (e) => {
+            setMsg(null)
+            setBusy(true)
+            if (e.target.checked) {
+              const problem = await enableReminders()
+              if (problem) setMsg(problem)
+              else set({ reminders: true })
+              track('reminders_changed', { on: !problem })
+            } else {
+              await disableReminders()
+              set({ reminders: false })
+              track('reminders_changed', { on: false })
+            }
+            setBusy(false)
+          }}
+        />
+      </Row>
+      {msg && <p className="text-sm text-stone-500">{msg}</p>}
+    </Section>
   )
 }
