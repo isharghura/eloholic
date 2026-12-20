@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
-import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { gameAccuracy } from '../analysis/accuracy'
 import { useTreeReview } from '../analysis/lineReview'
 import { addLine, deleteMove, lineThrough, newTree, onMainLine, parentOf, parseTree, pathTo, promote, ROOT, serializeTree, type MoveTree } from '../analysis/moveTree'
@@ -59,6 +59,10 @@ function parsePasted(text: string): { fen: string; ucis: string[] } | null {
  */
 export default function AnalysisPage() {
   const [search, setSearch] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  // Opened from a game review: the review is one step back in history, and picks up where it was.
+  const fromReview = (location.state as { fromReview?: boolean } | null)?.fromReview === true
   const [tree, setTree] = useState<MoveTree>(() => {
     const f = search.get('fen')
     return parseTree(f && validFen(f) ? f : START_FEN, search.get('moves') ?? '')
@@ -81,8 +85,9 @@ export default function AnalysisPage() {
     const moves = serializeTree(tree)
     if (moves) next.set('moves', moves)
     if (orientation === 'black') next.set('o', 'b')
-    if (next.toString() !== search.toString()) setSearch(next, { replace: true })
-  }, [tree, startFen, orientation, search, setSearch])
+    // Keeping the state keeps the way back to the review.
+    if (next.toString() !== search.toString()) setSearch(next, { replace: true, state: location.state })
+  }, [tree, startFen, orientation, search, setSearch, location.state])
 
   const { reviews, evalOf } = useTreeReview(tree)
 
@@ -255,6 +260,17 @@ export default function AnalysisPage() {
           <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
           <NavButton icon={ChevronsRight} title="End (↓)" onClick={() => goto(line.length)} />
           <NavButton icon={ArrowUpDown} title="Flip board (f)" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} />
+          {fromReview && (
+            <button
+              className="btn-ghost flex h-11 shrink-0 items-center gap-1 px-3 text-sm font-medium text-accent sm:h-10"
+              onClick={() => navigate(-1)}
+              title="Back to the game review, where you left it"
+            >
+              <Undo2 className="h-4 w-4" aria-hidden />
+              <span className="sm:hidden">Review</span>
+              <span className="hidden sm:inline">Back to review</span>
+            </button>
+          )}
         </div>
         <div className="mt-3 lg:hidden">
           <Verdict review={review} pending={!!pending} />

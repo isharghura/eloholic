@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { parseGame, reviewGame, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
@@ -64,6 +64,19 @@ interface Variation {
 }
 
 const NO_REVIEWS: MoveReview[] = []
+
+/** Where the review was when the analysis board was opened from it, to pick up from on the way back. */
+interface Resume {
+  gameId: string
+  ply: number
+  variation: Variation | null
+  orientation: 'white' | 'black'
+  tab: 'review' | 'moves' | 'coach'
+  walk: { playing: boolean; stop: number | null; done: boolean } | null
+  drill: { queue: number[]; idx: number } | null
+  retry: { ply: number; shown: boolean } | null
+}
+
 const PROGRESS_MS = 250
 
 export default function ReviewPage() {
@@ -131,23 +144,35 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
 
   const [search] = useSearchParams()
-  const [ply, setPly] = useState(() => Math.max(0, Math.min(n, Number(search.get('ply')) || 0)))
-  const [variation, setVariation] = useState<Variation | null>(null)
+  const location = useLocation()
+  // Back from the analysis board (its button or the browser's): pick up where the review was.
+  // It's kept in this review's history entry, so it can't turn up anywhere else.
+  const [resume] = useState(() => {
+    const r = (location.state as { resume?: Resume } | null)?.resume
+    return r?.gameId === game.id ? r : null
+  })
+  // Used once: a refresh later starts from the URL as usual.
+  useEffect(() => {
+    if (resume) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const [ply, setPly] = useState(() => Math.max(0, Math.min(n, resume?.ply ?? (Number(search.get('ply')) || 0))))
+  const [variation, setVariation] = useState<Variation | null>(resume?.variation ?? null)
   const [orientation, setOrientation] = useState<'white' | 'black'>(() =>
-    search.get('o') === 'b' ? 'black' : search.get('o') === 'w' ? 'white' : (game.userColor ?? 'white'),
+    resume?.orientation ?? (search.get('o') === 'b' ? 'black' : search.get('o') === 'w' ? 'white' : (game.userColor ?? 'white')),
   )
   const [progress, setProgress] = useState<ReviewProgress | null>(null)
   const [partial, setPartial] = useState<PositionEval[]>([])
   const [error, setError] = useState<string | null>(null)
   const [liveOn, setLiveOn] = useState(true)
   const [humanPick, setHumanPick] = useState<{ fen: string; uci: string } | null>(null)
-  const [tab, setTab] = useState<'review' | 'moves' | 'coach'>('review')
+  const [tab, setTab] = useState<'review' | 'moves' | 'coach'>(resume?.tab ?? 'review')
   /** The guided review: playing the game, or stopped at one of your moves (`stop`), or finished. */
-  const [walk, setWalk] = useState<{ playing: boolean; stop: number | null; done: boolean } | null>(null)
+  const [walk, setWalk] = useState<{ playing: boolean; stop: number | null; done: boolean } | null>(resume?.walk ?? null)
   /** "Retry your mistakes": the plies to retry, and which one is up. */
-  const [drill, setDrill] = useState<{ queue: number[]; idx: number } | null>(null)
+  const [drill, setDrill] = useState<{ queue: number[]; idx: number } | null>(resume?.drill ?? null)
   /** Retrying the move at `ply` (1-based) from the position before it; `shown` once the best line is on the board. */
-  const [retry, setRetry] = useState<{ ply: number; shown: boolean } | null>(null)
+  const [retry, setRetry] = useState<{ ply: number; shown: boolean } | null>(resume?.retry ?? null)
   const abort = useRef<AbortController | null>(null)
 
   const reviews: MoveReview[] | undefined = savedAnalysis?.moves
@@ -511,6 +536,24 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setWalk({ playing: true, stop: null, done: false })
   }
 
+  /** The position on the analysis board, remembering where the review was for the way back. */
+  const openAnalysis = () => {
+    const at: Resume = {
+      gameId: game.id,
+      ply,
+      variation,
+      orientation,
+      tab,
+      // Back paused on the same move, not playing on by itself.
+      walk: walk && { ...walk, playing: false },
+      drill,
+      retry,
+    }
+    // BrowserRouter writes history at once, so the review's entry holds this before the page changes.
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: { resume: at } })
+    navigate(`/analysis?${new URLSearchParams({ fen, ...(orientation === 'black' ? { o: 'b' } : {}) })}`, { state: { fromReview: true } })
+  }
+
   // ---- Board decorations ----
   const lastMove: [string, string] | undefined = varMove
     ? [varMove.from, varMove.to]
@@ -544,9 +587,28 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   // A try that falls short: the reply that punishes it.
   const triedVerdict = triedReview ? retryVerdict(triedReview.cls) : null
+  // Found it: the line after it goes on the board too, to step through like "Best move" does.
+  const solvedPv = triedVerdict === 'solved' ? varAfter[0]?.lines[0]?.pv : undefined
   useEffect(() => {
     if (triedVerdict === 'solved') playSound('correct')
   }, [triedVerdict])
+  useEffect(() => {
+    if (!solvedPv?.length) return
+    setVariation((v) => {
+      if (!v || v.moves.length !== 1) return v
+      const c = new Chess(v.moves[0].fen)
+      const moves = [...v.moves]
+      for (const u of solvedPv.slice(0, 9)) {
+        try {
+          const mv = c.move(parseUci(u))
+          moves.push({ uci: u, san: mv.san, fen: c.fen(), from: mv.from, to: mv.to })
+        } catch {
+          break
+        }
+      }
+      return { ...v, moves }
+    })
+  }, [solvedPv])
   const replyUci = triedVerdict && triedVerdict !== 'solved' ? varAfter[0]?.lines[0]?.pv[0] : undefined
   if (replyUci) {
     const r = parseUci(replyUci)
@@ -695,7 +757,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           <NavButton
             icon={Microscope}
             title="Open this position on the analysis board"
-            onClick={() => navigate(`/analysis?${new URLSearchParams({ fen, ...(orientation === 'black' ? { o: 'b' } : {}) })}`)}
+            onClick={openAnalysis}
           />
           {nextGame && (
             <button
