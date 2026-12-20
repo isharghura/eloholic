@@ -100,7 +100,8 @@ describe('share links', () => {
     const game = parseGame(c.pgn())
     const frag = await encodeShare({ pgn: c.pgn(), positions: fakeEvals(game.fens, 3) })
     expect(frag.length).toBeLessThan(8000)
-  })
+    // Playing 160 random moves with chess.js takes ~5 s on CI's shared runners.
+  }, 30_000)
 
   it('packs moves from positions with more than 180 legal moves', () => {
     // The position with the most legal moves known (218).
