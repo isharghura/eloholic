@@ -1,5 +1,5 @@
-"""Generate Eloholic's sounds (public/sounds) from scratch: wooden knocks for moves, and short
-marimba notes for check, promotion, game start and game end. No samples, no recordings.
+"""Generate Eloholic's sounds (public/sounds) from scratch: wooden knocks for moves, a sharp double
+hit for check, and short marimba notes for promotion, game start and game end. No samples, no recordings.
 
 usage: python3 scripts/sounds/generate.py           (writes public/sounds; needs ffmpeg with libmp3lame)
 """
@@ -56,6 +56,30 @@ def seq(rng, timbre, notes, tail_ms=120):
     return out
 
 
+def noise(rng, ms, tau_ms, attack_ms=0.3):
+    """White noise that dies away: the raw material for cracks and snaps."""
+    out = buf(ms)
+    for i in range(len(out)):
+        t = i / SR
+        out[i] = rng.uniform(-1, 1) * math.exp(-t / (tau_ms / 1000)) * min(1, t / (attack_ms / 1000))
+    return out
+
+
+def check_hit(move_pcm):
+    """Check, "ta-TAK": the piece lands lightly, then a loud, bright knock with a dry crack 70 ms behind it.
+    Brightness and rhythm both set it apart from a move, so it reads even on phone and laptop speakers."""
+    snap = biquad_bp(noise(random.Random(3), 60, 7), 3200, 1.1)
+    pk = max(abs(v) for v in snap) or 1
+    v = VARIANTS['classic']
+    hi = knock(random.Random(9), [(f * 1.9, a) for f, a in v['cap']], click_ms=1.8, click_band=(1900, .9), ring_db=-3, tau_ms=10,
+               thump=(0, 0, 0, 1), length_ms=200, air=1.2)
+    out = buf(350)
+    add(out, move_pcm, 0, 0.6)
+    add(out, hi, 70)
+    add(out, [x / pk for x in snap], 70, 0.4)
+    return out
+
+
 def with_clack(rng, move_pcm, timbre, notes, lead_gain=1.0):
     """The piece lands (the approved Classic knock), then the notes."""
     out = seq(rng, timbre, notes)
@@ -95,8 +119,10 @@ def build(out):
     move = decode(f'{out}/move.mp3')
     tm = MARIMBA
     rng = random.Random(tm['seed'])
-    # Check: the piece lands with one sharp high note on top of it.
-    write(with_clack(rng, move, tm, [(8, G5, 0.7)]), f'{out}/check.mp3')
+    # Check: ta-TAK.
+    write(check_hit(move), f'{out}/check.mp3')
+    # The old check note, made and thrown away: it keeps rng where it was, so the sounds below stay as approved.
+    struck(rng, G5 * tm['octave'], tm)
     # Promote: the piece lands, then two quick notes up.
     write(with_clack(rng, move, tm, [(70, C5, 0.6), (150, G5, 0.75)], 0.9), f'{out}/promote.mp3')
     # Game start (also "review ready" and "puzzle solved"): two notes, stepping up.
