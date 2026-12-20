@@ -37,6 +37,7 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 - **Stats**: openings, time management, where your mistakes happen, and your week at a glance.
 - **Play a human-like bot** from 600 to 2600 that makes the mistakes real players make.
 - **An AI coach** in any chat app, or one that draws on the board through Claude Code or any MCP agent.
+- **A browser extension** that adds Review on Eloholic to your chess.com and lichess games. See [the extension](docs/extension.md).
 
 See [everything it does](docs/features.md).
 

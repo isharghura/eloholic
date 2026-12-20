@@ -14,7 +14,7 @@ interface ChesscomPlayer {
   result: string
 }
 
-interface ChesscomGame {
+export interface ChesscomGame {
   url: string
   pgn?: string
   uuid?: string
@@ -149,4 +149,15 @@ export async function importChesscom(
   }
   await db.sync.put({ key: owner, platform: 'chesscom', username: user, doneArchives: [...done], lastSync: Date.now() })
   return imported
+}
+
+/** One game by its chess.com id, from a player's archives for this month and last; null if it isn't there. */
+export async function fetchChesscomGame(id: string, username: string, signal?: AbortSignal): Promise<ChesscomGame | null> {
+  const { archives } = await getJson<{ archives: string[] }>(`${API}/player/${encodeURIComponent(username.toLowerCase())}/games/archives`, signal)
+  for (const url of archives.slice(-2).reverse()) {
+    const { games } = await getJson<{ games: ChesscomGame[] }>(url, signal)
+    const game = games.find((g) => g.url.split('/').pop() === id)
+    if (game) return game
+  }
+  return null
 }

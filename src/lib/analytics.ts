@@ -20,7 +20,10 @@ let queue: [string, Record<string, unknown>?][] | null = []
 
 /** Path without game ids, query or hash: `/review/chesscom:123?ply=4` → `/review/:id`. */
 export function scrubPath(path: string): string {
-  return path.split(/[?#]/)[0].replace(/^\/review\/.+/, '/review/:id')
+  return path
+    .split(/[?#]/)[0]
+    .replace(/^\/review\/.+/, '/review/:id')
+    .replace(/^\/open\/([^/]+)\/.+/, '/open/$1/:id')
 }
 
 /** Same-origin URLs lose their query, hash and game ids; other URLs keep only their origin. */

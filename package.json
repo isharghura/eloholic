@@ -14,7 +14,8 @@
     "bench:depth": "BENCH=1 vitest run src/analysis/depth.benchmark.test.ts --silent=false",
     "bench:rating": "BENCH=1 vitest run src/analysis/classify.benchmark.test.ts -t 'rating estimate' --silent=false",
     "lint": "oxlint",
-    "coach": "node coach/bridge.ts"
+    "coach": "node coach/bridge.ts",
+    "build:extension": "node scripts/build-extension.mjs"
   },
   "dependencies": {
     "@fontsource-variable/source-serif-4": "^5.3.2",
