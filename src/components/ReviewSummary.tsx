@@ -6,6 +6,7 @@ import { PHASES, type Phase } from '../lib/chess'
 import { formatDate } from '../lib/format'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
+import { WorkOnInGame } from './WorkOn'
 
 /** Shared by the class table and the rating/phase rows so the columns line up. */
 const COLS = 'grid grid-cols-[1fr_4.5rem_1.75rem_4.5rem] items-center gap-x-1.5'
@@ -122,6 +123,8 @@ export function ReviewSummary(props: {
           </div>
         </div>
       )}
+
+      <WorkOnInGame game={game} onJump={props.onKeyMoment} />
 
       <div className="space-y-2">
         <button className="btn-primary w-full py-3 text-base font-bold shadow-[0_4px_0_#5d8a34]" onClick={props.onStart}>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { myGames, weeklyReport } from '../stats/weekly'
 import { WeeklyReportCard } from '../components/WeeklyReport'
+import { WorkOnCard } from '../components/WorkOn'
 import { db, type GameRecord } from '../db/db'
 import { useImport } from '../import/importStore'
 import { gameFromPgn } from '../import/pgn'
@@ -213,6 +214,8 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
           </div>
         )}
       </section>
+
+      <WorkOnCard />
 
       <HomeWeek />
 

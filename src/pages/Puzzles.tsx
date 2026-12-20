@@ -92,6 +92,14 @@ export default function Puzzles() {
     setParams({}, { replace: true })
   }, [params, games, openingChoices, setParams])
 
+  // Deep link from "Things to work on": /puzzles?train=tactic or ?train=drill
+  useEffect(() => {
+    const train = params.get('train')
+    if (train !== 'tactic' && train !== 'drill') return
+    setMode({ kind: 'mine', filter: train })
+    setParams({}, { replace: true })
+  }, [params, setParams])
+
   if (mode) return <Trainer mode={mode} onExit={() => setMode(null)} />
 
   return (
