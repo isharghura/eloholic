@@ -169,6 +169,7 @@ export function buildReview(
       mateAfter,
       isRecapture,
       prevOpponentLoss: prevLoss,
+      plainLoss: Math.max(0, epBefore - epAfter),
     })
 
     const bestSan = best?.move ? uciLineToSan(move.before, [best.move])[0] : undefined

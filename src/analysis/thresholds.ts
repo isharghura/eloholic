@@ -10,7 +10,14 @@ export const THRESHOLDS = {
   excellent: 0.03,
   good: 0.05,
   inaccuracy: 0.1,
-  mistake: 0.25,
+  /**
+   * Blunder: a mistake that loses more than this on the plain curve, whatever the
+   * mover's rating. On the rating-scaled curve (0.25, before) strong players got
+   * twice as many blunders as chess.com gives them: 0.30 on the plain curve
+   * matches chess.com's blunder/mistake split on 82% of moves where both say one
+   * of the two (78% before), and no worse in any rating band.
+   */
+  blunder: 0.3,
   /**
    * Brilliant: near-best move (losing at most this much) that offers at least
    * this much material (offeredMaterial). 0.05 rather than 0.02: at review depth

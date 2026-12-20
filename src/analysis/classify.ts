@@ -27,14 +27,19 @@ export interface ClassifyInput {
   isRecapture: boolean
   /** Expected-points loss of the opponent's previous move, if any. */
   prevOpponentLoss?: number
+  /**
+   * The move's loss on the plain win-chance curve, without the rating scale: what
+   * separates a blunder from a mistake (THRESHOLDS.blunder). Defaults to the loss.
+   */
+  plainLoss?: number
 }
 
-export function lossBand(loss: number): MoveClass {
+/** The label a loss earns. `plainLoss` (default: `loss`) decides between mistake and blunder. */
+export function lossBand(loss: number, plainLoss = loss): MoveClass {
   if (loss <= T.excellent) return 'excellent'
   if (loss <= T.good) return 'good'
   if (loss <= T.inaccuracy) return 'inaccuracy'
-  if (loss <= T.mistake) return 'mistake'
-  return 'blunder'
+  return plainLoss > T.blunder ? 'blunder' : 'mistake'
 }
 
 /** A quick forced mate was there and the move lost it, or at least doubled its length. */
@@ -84,5 +89,5 @@ export function classifyMove(m: ClassifyInput): MoveClass {
   )
     return 'miss'
 
-  return lossBand(loss)
+  return lossBand(loss, m.plainLoss)
 }
