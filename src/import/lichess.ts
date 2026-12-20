@@ -11,7 +11,7 @@ interface LichessPlayer {
   analysis?: { accuracy?: number }
 }
 
-interface LichessGame {
+export interface LichessGame {
   id: string
   rated: boolean
   variant: string
@@ -158,3 +158,19 @@ export async function importLichess(
   await db.sync.put({ key: owner, platform: 'lichess', username: user, lastTimestamp: newest, lastSync: Date.now() })
   return imported
 }
+
+/** One game by its lichess id (the first 8 characters of the game URL); null if lichess doesn't have it. */
+export async function fetchLichessGame(id: string, token?: string, signal?: AbortSignal): Promise<LichessGame | null> {
+  const params = new URLSearchParams({ pgnInJson: 'true', opening: 'true', clocks: 'true', accuracy: 'true' })
+  const res = await fetch(`https://lichess.org/game/export/${encodeURIComponent(id)}?${params}`, {
+    headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    signal,
+  })
+  if (res.status === 404) return null
+  if (res.status === 429) throw new Error('lichess is rate-limiting requests; try again in a minute')
+  if (!res.ok) throw new Error(`lichess returned ${res.status}`)
+  return (await res.json()) as LichessGame
+}
+
+/** The lichess user ids of a game's two players. */
+export const lichessPlayers = (g: LichessGame) => [g.players.white.user?.id, g.players.black.user?.id].filter((x): x is string => !!x)

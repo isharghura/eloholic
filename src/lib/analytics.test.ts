@@ -5,6 +5,9 @@ import { beforeSend, scrubPath, scrubUrl } from './analytics'
 const O = 'https://eloholic.pages.dev'
 
 describe('analytics URL scrubbing', () => {
+  it('drops game ids and player names from extension links', () => {
+    expect(scrubPath('/open/chesscom/123456?players=alice,bob')).toBe('/open/chesscom/:id')
+  })
   it('hides game ids, queries and hashes', () => {
     expect(scrubPath('/review/friend%3Achesscom%3Abob%3A123?ply=4')).toBe('/review/:id')
     expect(scrubPath('/s')).toBe('/s')

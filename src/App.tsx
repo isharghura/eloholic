@@ -18,6 +18,7 @@ const Settings = lazy(() => import('./pages/Settings'))
 const Play = lazy(() => import('./pages/Play'))
 const Shared = lazy(() => import('./pages/Shared'))
 const Compare = lazy(() => import('./pages/Compare'))
+const Open = lazy(() => import('./pages/Open'))
 const Analysis = lazy(() => import('./pages/Analysis'))
 
 const NAV = [
@@ -170,6 +171,7 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/s" element={<Shared />} />
           <Route path="/compare" element={<Compare />} />
+          <Route path="/open/:site/:id" element={<Open />} />
           <Route path="/play" element={<Play />} />
           <Route path="/analysis" element={<Analysis />} />
         </Routes>
