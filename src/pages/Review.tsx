@@ -954,8 +954,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       </div>
 
       {/* Side panel */}
-      <div ref={sideCard} className="card flex max-h-[calc(100dvh-60px-5rem-env(safe-area-inset-bottom))] scroll-mt-14 min-h-[500px] flex-col overflow-hidden md:max-h-[calc(100dvh-60px)] lg:max-h-[calc(100dvh-110px)]">
-        <div className="flex border-b border-black/5 dark:border-white/5">
+      {/* Phones scroll the page, not the card: one scroller, with the board at its top. */}
+      <div ref={sideCard} className="card flex scroll-mt-14 flex-col overflow-hidden lg:max-h-[calc(100dvh-110px)] lg:min-h-[500px]">
+        <div className="flex border-b border-black/5 max-lg:-order-2 dark:border-white/5">
           {(['review', 'moves', 'coach'] as const).map((t) => (
             <button
               key={t}
@@ -990,7 +991,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         {/* The guided review sits above the scrolling part: the move list scrolls to keep up with
             autoplay, and would otherwise carry the Pause button with it. */}
         {guidePanel && <div className="hidden border-b border-black/5 p-4 pb-3 lg:block dark:border-white/5">{guidePanel}</div>}
-        <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="no-scrollbar flex-1 space-y-4 p-4 lg:overflow-y-auto">
           {reviewing && progress && (
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
@@ -1056,7 +1057,10 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                   game={game}
                   summary={summary}
                   moves={savedAnalysis?.moves ?? []}
-                  onKeyMoment={goto}
+                  onKeyMoment={(p) => {
+                    goto(p)
+                    showBoard()
+                  }}
                 />
               )}
             </>
@@ -1128,8 +1132,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         )}
 
         {/* Engine lines and human moves: for free analysis on the Moves tab, not in the way of the review. */}
+        {/* Phones: under the tabs, beside the board, rather than below the whole move list. */}
         {tab === 'moves' && (
-        <div className="border-t border-black/5 p-3 dark:border-white/5">
+        <div className="border-t border-black/5 p-3 max-lg:-order-1 max-lg:border-t-0 max-lg:border-b dark:border-white/5">
           <div className="mb-1 flex items-center justify-between">
             <label className="flex items-center gap-2 text-xs font-medium">
               <input type="checkbox" checked={liveOn} onChange={(e) => setLiveOn(e.target.checked)} />
