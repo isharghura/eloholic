@@ -176,6 +176,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const [retry, setRetry] = useState<{ ply: number; shown: boolean } | null>(resume?.retry ?? null)
   /** Playing the side line on the board a move at a time (a found or best move's line, or why a move was good). */
   const [linePlaying, setLinePlaying] = useState(false)
+  /** The line just after a move of it was guessed on the board: its reply plays next, unless the board moves on first. */
+  const [guessReply, setGuessReply] = useState<Variation | null>(null)
   const abort = useRef<AbortController | null>(null)
 
   const reviews: MoveReview[] | undefined = savedAnalysis?.moves
@@ -395,7 +397,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const uci = moveToUci(mv)
 
     // A retry: the piece stays where it was put, and the move is graded like any side line.
-    if (retry && retryTarget) {
+    // Once the line is on the board (shown, or after a solve), moves guess its next parts instead.
+    if (retry && retryTarget && !retry.shown && !tried) {
       playSound(soundForSan(mv.san))
       setVariation({ basePly: retryTarget.ply - 1, moves: [{ uci, san: mv.san, fen: c.fen(), from, to }], idx: 1 })
       setRetry({ ply: retry.ply, shown: false })
@@ -409,6 +412,16 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       return
     }
     playSound(soundForSan(mv.san))
+    setLinePlaying(false)
+    // Guessing a line's next move keeps the line. A guess for the side the line is for (the
+    // side of its first move) plays the opponent's reply by itself, so the next guess is
+    // yours again; playing the opponent's move yourself leaves your own move to guess.
+    if (variation && variation.moves[variation.idx]?.uci === uci) {
+      const next = { ...variation, idx: variation.idx + 1 }
+      setVariation(next)
+      if (next.idx < next.moves.length && variation.idx % 2 === 0) setGuessReply(next)
+      return
+    }
     const base = variation ?? { basePly: ply, moves: [], idx: 0 }
     const moves = [...base.moves.slice(0, base.idx), { uci, san: mv.san, fen: c.fen(), from, to }]
     setVariation({ basePly: base.basePly, moves, idx: moves.length })
@@ -567,6 +580,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     }, AUTOPLAY_MS)
     return () => clearTimeout(t)
   }, [linePlaying, variation])
+  useEffect(() => {
+    // Any other step makes a new variation object, so the reply is dropped.
+    if (!guessReply || guessReply !== variation) return
+    const t = setTimeout(() => {
+      setVariation({ ...guessReply, idx: guessReply.idx + 1 })
+      playSound(soundForSan(guessReply.moves[guessReply.idx].san))
+    }, AUTOPLAY_MS)
+    return () => clearTimeout(t)
+  }, [guessReply, variation])
   const lineAtEnd = !!variation && variation.idx >= variation.moves.length
   const lineState = variation && variation.moves.length > 1 ? { playing: linePlaying && !lineAtEnd, atEnd: lineAtEnd } : undefined
   const toggleLine = () => {
@@ -682,8 +704,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     shapes.push({ orig: b.from as Key, dest: b.to as Key, brush: 'best' })
   }
 
-  // A retry takes one move at a time: "Try again" clears it for the next.
-  const canMove = retry ? !retry.shown && !tried : true
+  // A retry takes one move at a time: "Try again" clears it for the next. Once its line is on
+  // the board (the best line, or the line after a solve), you can play on into it to guess
+  // its next moves, but not replace the move being retried.
+  const lineOnBoard = !!variation && variation.idx >= 1 && (retry?.shown || (triedVerdict === 'solved' && variation.moves.length > 1))
+  const canMove = retry ? (!retry.shown && !tried) || lineOnBoard : true
   // Every legal move in the position: worth keeping while the page re-renders around it.
   const dests = useMemo(() => (canMove && !chess.isGameOver() ? legalDests(chess) : undefined), [chess, canMove])
 
