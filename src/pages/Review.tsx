@@ -501,6 +501,12 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setRetry(null)
     setVariation(null)
   }
+  /** Out of the guide to the summary, at the top of the page. */
+  const backToSummary = () => {
+    exitGuide()
+    setPly(0)
+    window.scrollTo({ top: 0 })
+  }
   /** Retry the move at `p` from the position before it. */
   const retryAt = (p: number) => {
     setLinePlaying(false)
@@ -574,7 +580,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const continueGuide = () => {
     if (drill) {
       const idx = drill.idx + 1
-      if (idx >= drill.queue.length) return exitGuide()
+      if (idx >= drill.queue.length) return backToSummary()
       setDrill({ ...drill, idx })
       return retryAt(drill.queue[idx])
     }
@@ -750,11 +756,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     onPlayLine: toggleLine,
     onTryAgain: () => retry && retryAt(retry.ply),
     onContinue: continueGuide,
-    onSummary: () => {
-      exitGuide()
-      setPly(0)
-    },
-    onExit: exitGuide,
+    onSummary: backToSummary,
+    // Retry mistakes started from the summary, so leaving it goes back there.
+    onExit: drill ? backToSummary : exitGuide,
     onNextGame: nextGame ? goNext : undefined,
   }
   const guidePanel = guideProps ? <GuidedPanel {...guideProps} /> : null
@@ -784,8 +788,13 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     footer = (
       <>
         {playing && arrows}
+        {drill && (
+          <button className="btn-ghost shrink-0 px-3" onClick={backToSummary} aria-label="Back to summary" title="Back to summary">
+            <ArrowLeft className="h-5 w-5" aria-hidden />
+          </button>
+        )}
         <div className="min-w-0 flex-1">
-          <GuidedActions {...guideProps} />
+          <GuidedActions {...guideProps} compact={!!drill} />
         </div>
       </>
     )
@@ -857,7 +866,12 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     <div className="sticky top-0 z-30 border-b border-black/5 bg-stone-100/90 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden dark:border-white/5 dark:bg-[#1f1e1c]/90">
       <div className="mx-auto flex h-12 max-w-3xl items-center gap-1 px-1.5">
         {guideProps ? (
-          <button className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md" onClick={exitGuide} aria-label="Exit the review" title="Exit the review">
+          <button
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md"
+            onClick={guideProps.onExit}
+            aria-label={drill ? 'Back to summary' : 'Exit the review'}
+            title={drill ? 'Back to summary' : 'Exit the review'}
+          >
             <X className="h-5 w-5" aria-hidden />
           </button>
         ) : (
@@ -902,7 +916,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           </div>
         </div>
         <PlayerBar game={game} color={bottomPlayer} clock={clockAt(bottomPlayer)} accuracy={summary?.accuracy[colorName(bottomPlayer)]} />
-        <div className="mt-1.5 lg:hidden">
+        {/* Retry mistakes on a phone is just the board, the puzzle and the footer. */}
+        <div className={`mt-1.5 lg:hidden ${drill ? 'hidden' : ''}`}>
           <OpeningName fens={openingFens} className="mb-1 px-1" reserve />
           <MoveStrip
             sans={sans}
@@ -955,7 +970,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
       {/* Side panel */}
       {/* Phones scroll the page, not the card: one scroller, with the board at its top. */}
-      <div ref={sideCard} className="card flex scroll-mt-14 flex-col overflow-hidden lg:max-h-[calc(100dvh-110px)] lg:min-h-[500px]">
+      <div ref={sideCard} className={`card flex scroll-mt-14 flex-col overflow-hidden ${drill ? 'max-lg:hidden' : ''} lg:max-h-[calc(100dvh-110px)] lg:min-h-[500px]`}>
         <div className="flex border-b border-black/5 max-lg:-order-2 dark:border-white/5">
           {(['review', 'moves', 'coach'] as const).map((t) => (
             <button

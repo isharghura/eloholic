@@ -98,7 +98,11 @@ export function GuidedBody({ view }: { view: GuideView }) {
                 {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.</div>}
               </>
             )}
-            {view.verdict === 'solved' && <div className="text-stone-600 dark:text-stone-300">Play the line, or step through it with the arrows.</div>}
+            {view.verdict === 'solved' && (
+              <div className="text-stone-600 dark:text-stone-300">
+                <StepHint />
+              </div>
+            )}
             {view.evals && (
               <div className="mt-1 text-xs tabular-nums text-stone-500">
                 Eval {view.evals[0]} → {view.evals[1]}
@@ -110,7 +114,7 @@ export function GuidedBody({ view }: { view: GuideView }) {
     case 'shown':
       return (
         <div className="text-sm">
-          The best move was <b>{view.target.bestSan}</b>. Play the line, or step through it with the arrows.
+          The best move was <b>{view.target.bestSan}</b>. <StepHint />
         </div>
       )
     case 'done':
@@ -136,8 +140,18 @@ export function GuidedBody({ view }: { view: GuideView }) {
 }
 
 /** The guided review's buttons for the view it's on. */
-export function GuidedActions(props: GuideProps) {
+/** `compact`: the phone footer, where Try again is an icon to leave room for a back button. */
+export function GuidedActions(props: GuideProps & { compact?: boolean }) {
   const { view } = props
+  const tryAgain = props.compact ? (
+    <button className="btn-ghost flex-none px-3" onClick={props.onTryAgain} aria-label="Try again" title="Try again">
+      <RotateCcw className="h-4 w-4" aria-hidden />
+    </button>
+  ) : (
+    <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
+      Try again
+    </button>
+  )
   const next = props.continueLabel ?? 'Continue'
   switch (view.kind) {
     case 'playing':
@@ -193,9 +207,7 @@ export function GuidedActions(props: GuideProps) {
       return (
         <Buttons>
           {/* Found it too: worth another go, from the same position. */}
-          <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
-            Try again
-          </button>
+          {tryAgain}
           {view.target.bestUci && view.tried.uci !== view.target.bestUci && (
             <button className="btn-ghost flex-1" onClick={props.onBest}>
               Best move
@@ -210,9 +222,7 @@ export function GuidedActions(props: GuideProps) {
     case 'shown':
       return (
         <Buttons>
-          <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
-            Try again
-          </button>
+          {tryAgain}
           <LineButton line={props.line} onClick={props.onPlayLine} />
           <button className="btn-primary flex-1" onClick={props.onContinue}>
             {next}
@@ -247,5 +257,15 @@ function LineButton({ line, onClick }: { line?: LineState; onClick: () => void }
       <Icon className="h-4 w-4 shrink-0" aria-hidden />
       {line.playing ? 'Pause' : line.atEnd ? 'Replay' : 'Play line'}
     </button>
+  )
+}
+
+/** Phones have no arrow buttons here: the board swipes instead. */
+function StepHint() {
+  return (
+    <>
+      Play the line, or step through it <span className="lg:hidden">by swiping the board</span>
+      <span className="hidden lg:inline">with the arrows</span>.
+    </>
   )
 }
