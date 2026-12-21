@@ -173,6 +173,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const [drill, setDrill] = useState<{ queue: number[]; idx: number } | null>(resume?.drill ?? null)
   /** Retrying the move at `ply` (1-based) from the position before it; `shown` once the best line is on the board. */
   const [retry, setRetry] = useState<{ ply: number; shown: boolean } | null>(resume?.retry ?? null)
+  /** Playing the side line on the board a move at a time (a found or best move's line, or why a move was good). */
+  const [linePlaying, setLinePlaying] = useState(false)
   const abort = useRef<AbortController | null>(null)
 
   const reviews: MoveReview[] | undefined = savedAnalysis?.moves
@@ -303,6 +305,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const goto = useCallback(
     (p: number, sound = true) => {
       const target = Math.max(0, Math.min(n, p))
+      setLinePlaying(false)
       setVariation(null)
       setPly(target)
       if (sound && target > 0 && target !== ply) playSound(soundForSan(parsed.moves[target - 1].san))
@@ -317,6 +320,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   const step = useCallback(
     (dir: 1 | -1) => {
+      setLinePlaying(false)
       if (variation) {
         const idx = variation.idx + dir
         if (idx < 0) return setVariation(null)
@@ -471,6 +475,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setWalk({ playing: true, stop: null, done: false })
   }
   const exitGuide = () => {
+    setLinePlaying(false)
     setWalk(null)
     setDrill(null)
     setRetry(null)
@@ -478,6 +483,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   /** Retry the move at `p` from the position before it. */
   const retryAt = (p: number) => {
+    setLinePlaying(false)
     setVariation(null)
     setPly(p - 1)
     setRetry({ ply: p, shown: false })
@@ -503,6 +509,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       }
     }
     if (!moves.length) return
+    setLinePlaying(false)
     setPly(basePly)
     setVariation({ basePly, moves, idx: 1 })
     playSound(soundForSan(moves[0].san))
@@ -522,6 +529,26 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const pv = positions[p]?.lines[0]?.pv ?? []
     showLineFrom(p - 1, [moveToUci(parsed.moves[p - 1]), ...pv])
   }
+  // The line plays on at the guided review's pace, and stops at its end or when you step yourself.
+  useEffect(() => {
+    if (!linePlaying || !variation || variation.idx >= variation.moves.length) return
+    const t = setTimeout(() => {
+      setVariation({ ...variation, idx: variation.idx + 1 })
+      if (variation.idx + 1 >= variation.moves.length) setLinePlaying(false)
+      playSound(soundForSan(variation.moves[variation.idx].san))
+    }, AUTOPLAY_MS)
+    return () => clearTimeout(t)
+  }, [linePlaying, variation])
+  const lineAtEnd = !!variation && variation.idx >= variation.moves.length
+  const lineState = variation && variation.moves.length > 1 ? { playing: linePlaying && !lineAtEnd, atEnd: lineAtEnd } : undefined
+  const toggleLine = () => {
+    if (lineState?.playing || !variation) return setLinePlaying(false)
+    track('line_played')
+    // Played already: from the top, the position before the line's first move.
+    if (variation.idx >= variation.moves.length) setVariation({ ...variation, idx: 0 })
+    setLinePlaying(true)
+  }
+
   const continueGuide = () => {
     if (drill) {
       const idx = drill.idx + 1
@@ -530,6 +557,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       return retryAt(drill.queue[idx])
     }
     const from = retry?.ply ?? walk?.stop ?? ply
+    setLinePlaying(false)
     setRetry(null)
     setVariation(null)
     setPly(from)
@@ -695,6 +723,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       onRetry={() => walk?.stop && retryAt(walk.stop)}
       onBest={showBest}
       onShowWhy={showWhy}
+      line={lineState}
+      onPlayLine={toggleLine}
       onTryAgain={() => retry && retryAt(retry.ply)}
       onContinue={continueGuide}
       onSummary={() => {

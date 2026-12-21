@@ -1,4 +1,4 @@
-import { Pause, Play } from 'lucide-react'
+import { Pause, Play, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
 import { RETRY_STOP_CLASSES, type RetryVerdict } from '../analysis/guided'
@@ -29,9 +29,17 @@ export interface GuideActions {
   onContinue: () => void
   onSummary: () => void
   onExit: () => void
+  /** Plays the line on the board (found, best or why) a move at a time, or pauses it. */
+  onPlayLine: () => void
 }
 
-export function GuidedPanel(props: { view: GuideView; title: string; continueLabel?: string } & GuideActions) {
+/** A line on the board to play through: whether it's playing, and whether it has reached its end. */
+export interface LineState {
+  playing: boolean
+  atEnd: boolean
+}
+
+export function GuidedPanel(props: { view: GuideView; title: string; continueLabel?: string; line?: LineState } & GuideActions) {
   const { view } = props
   const next = props.continueLabel ?? 'Continue'
   return (
@@ -69,12 +77,12 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
                   </button>
                 )}
               </>
+            ) : view.showingWhy ? (
+              <LineButton line={props.line} onClick={props.onPlayLine} />
             ) : (
-              !view.showingWhy && (
-                <button className="btn-ghost flex-1" onClick={props.onShowWhy}>
-                  Show why
-                </button>
-              )
+              <button className="btn-ghost flex-1" onClick={props.onShowWhy}>
+                Show why
+              </button>
             )}
             <button className="btn-primary flex-1" onClick={props.onContinue}>
               {next}
@@ -125,7 +133,7 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
                   {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.</div>}
                 </>
               )}
-              {view.verdict === 'solved' && <div className="text-stone-600 dark:text-stone-300">Step through the line with the arrows.</div>}
+              {view.verdict === 'solved' && <div className="text-stone-600 dark:text-stone-300">Play the line, or step through it with the arrows.</div>}
               {view.evals && (
                 <div className="mt-1 text-xs tabular-nums text-stone-500">
                   Eval {view.evals[0]} → {view.evals[1]}
@@ -134,16 +142,16 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
             </div>
           </div>
           <Buttons>
-            {view.verdict !== 'solved' && (
-              <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
-                Try again
-              </button>
-            )}
+            {/* Found it too: worth another go, from the same position. */}
+            <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
+              Try again
+            </button>
             {view.target.bestUci && view.tried.uci !== view.target.bestUci && (
               <button className="btn-ghost flex-1" onClick={props.onBest}>
                 Best move
               </button>
             )}
+            {view.verdict === 'solved' && <LineButton line={props.line} onClick={props.onPlayLine} />}
             <button className="btn-primary flex-1" onClick={props.onContinue}>
               {next}
             </button>
@@ -154,12 +162,13 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
       {view.kind === 'shown' && (
         <>
           <div className="text-sm">
-            The best move was <b>{view.target.bestSan}</b>. Step through the line with the arrows.
+            The best move was <b>{view.target.bestSan}</b>. Play the line, or step through it with the arrows.
           </div>
           <Buttons>
             <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
               Try again
             </button>
+            <LineButton line={props.line} onClick={props.onPlayLine} />
             <button className="btn-primary flex-1" onClick={props.onContinue}>
               {next}
             </button>
@@ -192,4 +201,17 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
   )
 }
 
-const Buttons = ({ children }: { children: ReactNode }) => <div className="flex gap-2">{children}</div>
+// Labels stay on one line; on a narrow phone a fourth button goes to a second row.
+const Buttons = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap gap-2 [&>*]:whitespace-nowrap">{children}</div>
+
+/** Plays the line on the board by itself, at the guided review's pace; once it has played, plays it again. */
+function LineButton({ line, onClick }: { line?: LineState; onClick: () => void }) {
+  if (!line) return null
+  const Icon = line.playing ? Pause : line.atEnd ? RotateCcw : Play
+  return (
+    <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap" onClick={onClick}>
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      {line.playing ? 'Pause' : line.atEnd ? 'Replay' : 'Play line'}
+    </button>
+  )
+}
