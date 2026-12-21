@@ -39,9 +39,12 @@ export interface LineState {
   atEnd: boolean
 }
 
-export function GuidedPanel(props: { view: GuideView; title: string; continueLabel?: string; line?: LineState } & GuideActions) {
-  const { view } = props
-  const next = props.continueLabel ?? 'Continue'
+type GuideProps = { view: GuideView; title: string; continueLabel?: string; line?: LineState; onNextGame?: () => void } & GuideActions
+
+/** The guided review in one box: what the move was, then what to do about it. Desktop's side panel uses this. */
+export function GuidedPanel(props: GuideProps) {
+  // While it plays, the button goes above the move's note, whose length changes every move, so it stays put.
+  const buttonsFirst = props.view.kind === 'playing' || props.view.kind === 'paused'
   return (
     <div className="space-y-3 rounded-lg bg-black/5 p-3 dark:bg-white/5" data-testid="guided-panel">
       <div className="flex items-center justify-between text-xs text-stone-500">
@@ -50,134 +53,69 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
           Exit
         </button>
       </div>
+      {buttonsFirst && <GuidedActions {...props} />}
+      <GuidedBody view={props.view} />
+      {!buttonsFirst && <GuidedActions {...props} />}
+    </div>
+  )
+}
 
-      {(view.kind === 'playing' || view.kind === 'paused') && (
-        <>
-          {/* Above the move's note, whose length changes every move, so the button stays put while it plays. */}
-          <button className="btn-ghost flex w-full items-center justify-center gap-1.5" onClick={view.kind === 'playing' ? props.onPause : props.onPlay}>
-            {view.kind === 'playing' ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-            {view.kind === 'playing' ? 'Pause' : 'Play to the next moment'}
-          </button>
-          {view.review && <CoachCard review={view.review} />}
-        </>
-      )}
-
-      {view.kind === 'stop' && (
-        <>
-          <CoachCard review={view.review} />
-          <Buttons>
-            {RETRY_STOP_CLASSES.has(view.review.cls) ? (
-              <>
-                <button className="btn-ghost flex-1" onClick={props.onRetry}>
-                  Retry
-                </button>
-                {view.review.bestUci && (
-                  <button className="btn-ghost flex-1" onClick={props.onBest}>
-                    Best move
-                  </button>
-                )}
-              </>
-            ) : view.showingWhy ? (
-              <LineButton line={props.line} onClick={props.onPlayLine} />
-            ) : (
-              <button className="btn-ghost flex-1" onClick={props.onShowWhy}>
-                Show why
-              </button>
-            )}
-            <button className="btn-primary flex-1" onClick={props.onContinue}>
-              {next}
-            </button>
-          </Buttons>
-        </>
-      )}
-
-      {view.kind === 'ask' && (
-        <>
-          <div className="text-sm">
-            You played <b>{view.target.san}</b> here ({CLASS_META[view.target.cls].label.toLowerCase()}). Find a better move for{' '}
-            {colorName(view.target.color)}.
-          </div>
-          <Buttons>
-            {view.target.bestUci && (
-              <button className="btn-ghost flex-1" onClick={props.onBest}>
-                Best move
-              </button>
-            )}
-            <button className="btn-primary flex-1" onClick={props.onContinue}>
-              {next}
-            </button>
-          </Buttons>
-        </>
-      )}
-
-      {view.kind === 'grading' && (
+/** What the guided review says about the move. On phones it sits under the board, its buttons in the footer. */
+export function GuidedBody({ view }: { view: GuideView }) {
+  switch (view.kind) {
+    case 'playing':
+    case 'paused':
+      return view.review ? <CoachCard review={view.review} /> : null
+    case 'stop':
+      return <CoachCard review={view.review} />
+    case 'ask':
+      return (
+        <div className="text-sm">
+          You played <b>{view.target.san}</b> here ({CLASS_META[view.target.cls].label.toLowerCase()}). Find a better move for{' '}
+          {colorName(view.target.color)}.
+        </div>
+      )
+    case 'grading':
+      return (
         <div className="flex items-center gap-2 text-sm">
           <span className="h-5 w-5 animate-pulse rounded-full bg-black/15 dark:bg-white/20" aria-hidden />
           Grading <b>{view.san}</b>…
         </div>
-      )}
-
-      {view.kind === 'graded' && (
-        <>
-          <div className="flex gap-3 rounded-lg p-3" style={{ background: `${CLASS_META[view.tried.cls].color}22` }}>
-            <ClassIcon cls={view.tried.cls} size={28} />
-            <div className="min-w-0 text-sm">
-              <div className="font-semibold" style={{ color: CLASS_META[view.tried.cls].ink }}>
-                {view.verdict === 'solved' ? 'Correct! ' : view.verdict === 'close' ? 'Close. ' : ''}
-                {view.tried.san} is {VERDICT[view.tried.cls]}
-                {view.verdict === 'close' ? ', but there’s better' : ''}
-              </div>
-              {view.verdict !== 'solved' && (
-                <>
-                  {view.reason && <div className="text-stone-600 dark:text-stone-300">{view.reason}</div>}
-                  {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.</div>}
-                </>
-              )}
-              {view.verdict === 'solved' && <div className="text-stone-600 dark:text-stone-300">Play the line, or step through it with the arrows.</div>}
-              {view.evals && (
-                <div className="mt-1 text-xs tabular-nums text-stone-500">
-                  Eval {view.evals[0]} → {view.evals[1]}
-                </div>
-              )}
+      )
+    case 'graded':
+      return (
+        <div className="flex gap-3 rounded-lg p-3" style={{ background: `${CLASS_META[view.tried.cls].color}22` }}>
+          <ClassIcon cls={view.tried.cls} size={28} />
+          <div className="min-w-0 text-sm">
+            <div className="font-semibold" style={{ color: CLASS_META[view.tried.cls].ink }}>
+              {view.verdict === 'solved' ? 'Correct! ' : view.verdict === 'close' ? 'Close. ' : ''}
+              {view.tried.san} is {VERDICT[view.tried.cls]}
+              {view.verdict === 'close' ? ', but there’s better' : ''}
             </div>
-          </div>
-          <Buttons>
-            {/* Found it too: worth another go, from the same position. */}
-            <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
-              Try again
-            </button>
-            {view.target.bestUci && view.tried.uci !== view.target.bestUci && (
-              <button className="btn-ghost flex-1" onClick={props.onBest}>
-                Best move
-              </button>
+            {view.verdict !== 'solved' && (
+              <>
+                {view.reason && <div className="text-stone-600 dark:text-stone-300">{view.reason}</div>}
+                {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.</div>}
+              </>
             )}
-            {view.verdict === 'solved' && <LineButton line={props.line} onClick={props.onPlayLine} />}
-            <button className="btn-primary flex-1" onClick={props.onContinue}>
-              {next}
-            </button>
-          </Buttons>
-        </>
-      )}
-
-      {view.kind === 'shown' && (
-        <>
-          <div className="text-sm">
-            The best move was <b>{view.target.bestSan}</b>. Play the line, or step through it with the arrows.
+            {view.verdict === 'solved' && <div className="text-stone-600 dark:text-stone-300">Play the line, or step through it with the arrows.</div>}
+            {view.evals && (
+              <div className="mt-1 text-xs tabular-nums text-stone-500">
+                Eval {view.evals[0]} → {view.evals[1]}
+              </div>
+            )}
           </div>
-          <Buttons>
-            <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
-              Try again
-            </button>
-            <LineButton line={props.line} onClick={props.onPlayLine} />
-            <button className="btn-primary flex-1" onClick={props.onContinue}>
-              {next}
-            </button>
-          </Buttons>
-        </>
-      )}
-
-      {view.kind === 'done' && (
-        <>
+        </div>
+      )
+    case 'shown':
+      return (
+        <div className="text-sm">
+          The best move was <b>{view.target.bestSan}</b>. Play the line, or step through it with the arrows.
+        </div>
+      )
+    case 'done':
+      return (
+        <div className="space-y-3">
           <div className="text-center text-base font-bold">Review done</div>
           <div className="grid grid-cols-2 gap-2 text-center text-sm">
             {view.players.map((p) => {
@@ -192,13 +130,109 @@ export function GuidedPanel(props: { view: GuideView; title: string; continueLab
               )
             })}
           </div>
-          <button className="btn-primary w-full" onClick={props.onSummary}>
+        </div>
+      )
+  }
+}
+
+/** The guided review's buttons for the view it's on. */
+export function GuidedActions(props: GuideProps) {
+  const { view } = props
+  const next = props.continueLabel ?? 'Continue'
+  switch (view.kind) {
+    case 'playing':
+    case 'paused':
+      return (
+        <button className="btn-ghost flex w-full items-center justify-center gap-1.5" onClick={view.kind === 'playing' ? props.onPause : props.onPlay}>
+          {view.kind === 'playing' ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
+          {view.kind === 'playing' ? 'Pause' : 'Play to the next moment'}
+        </button>
+      )
+    case 'stop':
+      return (
+        <Buttons>
+          {RETRY_STOP_CLASSES.has(view.review.cls) ? (
+            <>
+              <button className="btn-ghost flex-1" onClick={props.onRetry}>
+                Retry
+              </button>
+              {view.review.bestUci && (
+                <button className="btn-ghost flex-1" onClick={props.onBest}>
+                  Best move
+                </button>
+              )}
+            </>
+          ) : view.showingWhy ? (
+            <LineButton line={props.line} onClick={props.onPlayLine} />
+          ) : (
+            <button className="btn-ghost flex-1" onClick={props.onShowWhy}>
+              Show why
+            </button>
+          )}
+          <button className="btn-primary flex-1" onClick={props.onContinue}>
+            {next}
+          </button>
+        </Buttons>
+      )
+    case 'ask':
+      return (
+        <Buttons>
+          {view.target.bestUci && (
+            <button className="btn-ghost flex-1" onClick={props.onBest}>
+              Best move
+            </button>
+          )}
+          <button className="btn-primary flex-1" onClick={props.onContinue}>
+            {next}
+          </button>
+        </Buttons>
+      )
+    case 'grading':
+      return null
+    case 'graded':
+      return (
+        <Buttons>
+          {/* Found it too: worth another go, from the same position. */}
+          <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
+            Try again
+          </button>
+          {view.target.bestUci && view.tried.uci !== view.target.bestUci && (
+            <button className="btn-ghost flex-1" onClick={props.onBest}>
+              Best move
+            </button>
+          )}
+          {view.verdict === 'solved' && <LineButton line={props.line} onClick={props.onPlayLine} />}
+          <button className="btn-primary flex-1" onClick={props.onContinue}>
+            {next}
+          </button>
+        </Buttons>
+      )
+    case 'shown':
+      return (
+        <Buttons>
+          <button className="btn-ghost flex-1" onClick={props.onTryAgain}>
+            Try again
+          </button>
+          <LineButton line={props.line} onClick={props.onPlayLine} />
+          <button className="btn-primary flex-1" onClick={props.onContinue}>
+            {next}
+          </button>
+        </Buttons>
+      )
+    case 'done':
+      return (
+        <Buttons>
+          <button className={`${props.onNextGame ? 'btn-ghost' : 'btn-primary'} flex-1`} onClick={props.onSummary}>
             Back to summary
           </button>
-        </>
-      )}
-    </div>
-  )
+          {props.onNextGame && (
+            <button className="btn-primary flex-1" onClick={props.onNextGame}>
+              Next game
+            </button>
+          )}
+        </Buttons>
+      )
+  }
 }
 
 // Labels stay on one line; on a narrow phone a fourth button goes to a second row.
