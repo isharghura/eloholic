@@ -174,6 +174,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const [drill, setDrill] = useState<{ queue: number[]; idx: number } | null>(resume?.drill ?? null)
   /** Retrying the move at `ply` (1-based) from the position before it; `shown` once the best line is on the board. */
   const [retry, setRetry] = useState<{ ply: number; shown: boolean } | null>(resume?.retry ?? null)
+  /** Retry mistakes shows each mistake being played before it's retried: the ply it plays in at. */
+  const [mistakeIn, setMistakeIn] = useState<number | null>(null)
   /** Playing the side line on the board a move at a time (a found or best move's line, or why a move was good). */
   const [linePlaying, setLinePlaying] = useState(false)
   /** The line just after a move of it was guessed on the board: its reply plays next, unless the board moves on first. */
@@ -284,6 +286,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const turnColor = chess.turn() === 'w' ? 'white' : 'black'
 
   const retryTarget = retry ? reviews?.[retry.ply - 1] : undefined
+  // The move the guide has stopped on, not yet retried: the guided review's stop, or the drill's mistake.
+  const stopPly = retry ? null : walk ? (walk.playing ? null : walk.stop) : drill ? drill.queue[drill.idx] : null
   // Off while retrying (its lines would give the answer away) and while the guided review plays.
   const live = useLiveAnalysis(fen, liveOn && !reviewing && retry === null && !walk?.playing)
 
@@ -309,6 +313,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     (p: number, sound = true) => {
       const target = Math.max(0, Math.min(n, p))
       setLinePlaying(false)
+      setMistakeIn(null)
       setVariation(null)
       setPly(target)
       if (sound && target > 0 && target !== ply) playSound(soundForSan(parsed.moves[target - 1].san))
@@ -386,6 +391,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   // ---- User moves on the board ----
   const applyUserMove = (from: string, to: string, promotion?: Promotion) => {
+    setMistakeIn(null)
     const c = new Chess(fen)
     let mv
     try {
@@ -523,18 +529,39 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   /** Retry the move at `p` from the position before it. */
   const retryAt = (p: number) => {
     setLinePlaying(false)
+    setMistakeIn(null)
     setVariation(null)
     setPly(p - 1)
     setRetry({ ply: p, shown: false })
     showBoard()
   }
+  /** Retry mistakes: the mistake at `p` is played on the board first, for a look before its retry. */
+  const mistakeAt = (p: number) => {
+    setLinePlaying(false)
+    setRetry(null)
+    setVariation(null)
+    setPly(p - 1)
+    setMistakeIn(p)
+    showBoard()
+  }
+  useEffect(() => {
+    if (mistakeIn === null) return
+    // Stepping or moving in that beat takes over (and clears it).
+    if (ply !== mistakeIn - 1 || variation || retry) return
+    const t = setTimeout(() => {
+      setPly(mistakeIn)
+      playSound(soundForSan(parsed.moves[mistakeIn - 1].san))
+      setMistakeIn(null)
+    }, AUTOPLAY_MS)
+    return () => clearTimeout(t)
+  }, [mistakeIn, ply, variation, retry, parsed.moves])
   const startDrill = () => {
     if (retryQueue.length === 0) return
     track('retry_mistakes_started')
     setWalk(null)
     setDrill({ queue: retryQueue, idx: 0 })
     setOrientation(colorName(reviews![retryQueue[0] - 1].color))
-    retryAt(retryQueue[0])
+    mistakeAt(retryQueue[0])
   }
   /** Put a line on the board from the position before move `p`, showing its first move. */
   const showLineFrom = (basePly: number, ucis: string[]) => {
@@ -556,7 +583,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     showBoard()
   }
   const showBest = () => {
-    const p = retry?.ply ?? walk?.stop
+    const p = retry?.ply ?? stopPly
     const target = p ? reviews?.[p - 1] : undefined
     if (!p || !target?.bestUci) return
     track('retry_best_shown')
@@ -604,7 +631,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       const idx = drill.idx + 1
       if (idx >= drill.queue.length) return backToSummary()
       setDrill({ ...drill, idx })
-      return retryAt(drill.queue[idx])
+      return mistakeAt(drill.queue[idx])
     }
     const from = retry?.ply ?? walk?.stop ?? ply
     setLinePlaying(false)
@@ -653,7 +680,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   // At a stop you could retry, and while retrying, the better-move arrow would give the answer
   // away: it waits for "Best move".
-  const atRetryStop = !!walk && !walk.playing && walk.stop === ply && !variation && !retry && !!reviews && RETRY_STOP_CLASSES.has(reviews[ply - 1].cls)
+  const atRetryStop = stopPly === ply && ply > 0 && !variation && !retry && !!reviews && RETRY_STOP_CLASSES.has(reviews[ply - 1].cls)
   const spoilers = (!retry || retry.shown) && !atRetryStop
   if (review && shownMove) {
     shapes.push({ orig: shownMove.to as Key, customSvg: { html: classBadgeSvg(review.cls), center: 'orig' } })
@@ -666,18 +693,19 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   // A try that falls short: the reply that punishes it.
   const triedVerdict = triedReview ? retryVerdict(triedReview.cls) : null
-  // Found it: the line after it goes on the board too, to step through like "Best move" does.
-  const solvedPv = triedVerdict === 'solved' ? varAfter[0]?.lines[0]?.pv : undefined
+  // Once graded, the line after the try goes on the board too, to step through like "Best move"
+  // does: after a solve it shows the idea, after a miss how it gets punished.
+  const afterPv = triedVerdict ? varAfter[0]?.lines[0]?.pv : undefined
   useEffect(() => {
     if (triedVerdict === 'solved') playSound('correct')
   }, [triedVerdict])
   useEffect(() => {
-    if (!solvedPv?.length) return
+    if (!afterPv?.length) return
     setVariation((v) => {
       if (!v || v.moves.length !== 1) return v
       const c = new Chess(v.moves[0].fen)
       const moves = [...v.moves]
-      for (const u of solvedPv.slice(0, 9)) {
+      for (const u of afterPv.slice(0, 9)) {
         try {
           const mv = c.move(parseUci(u))
           moves.push({ uci: u, san: mv.san, fen: c.fen(), from: mv.from, to: mv.to })
@@ -687,9 +715,10 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       }
       return { ...v, moves }
     })
-  }, [solvedPv])
+  }, [afterPv])
   const replyUci = triedVerdict && triedVerdict !== 'solved' ? varAfter[0]?.lines[0]?.pv[0] : undefined
-  if (replyUci) {
+  // The arrow marks the reply while the try is on the board; stepping on plays it.
+  if (replyUci && variation?.idx === 1) {
     const r = parseUci(replyUci)
     shapes.push({ orig: r.from as Key, dest: r.to as Key, brush: 'coach-red' })
   }
@@ -705,9 +734,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
 
   // A retry takes one move at a time: "Try again" clears it for the next. Once its line is on
-  // the board (the best line, or the line after a solve), you can play on into it to guess
+  // the board (the best line, or the line after a graded try), you can play on into it to guess
   // its next moves, but not replace the move being retried.
-  const lineOnBoard = !!variation && variation.idx >= 1 && (retry?.shown || (triedVerdict === 'solved' && variation.moves.length > 1))
+  const lineOnBoard = !!variation && variation.idx >= 1 && (retry?.shown || (!!triedVerdict && variation.moves.length > 1))
   const canMove = retry ? (!retry.shown && !tried) || lineOnBoard : true
   // Every legal move in the position: worth keeping while the page re-renders around it.
   const dests = useMemo(() => (canMove && !chess.isGameOver() ? legalDests(chess) : undefined), [chess, canMove])
@@ -752,6 +781,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         evals: before && after ? [formatEval(before), formatEval(after)] : undefined,
       }
     }
+  } else if (drill && stopPly) {
+    const atStop = reviews?.[stopPly - 1]
+    if (atStop) guideView = { kind: 'stop', review: { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) }, showingWhy: false }
   } else if (walk) {
     const atStop = walk.stop !== null ? reviews?.[walk.stop - 1] : undefined
     if (walk.playing) guideView = { kind: 'playing', review: mainReview }
@@ -774,7 +806,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     continueLabel: drill ? (drill.idx + 1 >= drill.queue.length ? 'Finish' : 'Next') : undefined,
     onPlay: continueGuide,
     onPause: () => walk && setWalk({ ...walk, playing: false }),
-    onRetry: () => walk?.stop && retryAt(walk.stop),
+    onRetry: () => stopPly && retryAt(stopPly),
     onBest: showBest,
     onShowWhy: showWhy,
     line: lineState,

@@ -95,7 +95,11 @@ export function GuidedBody({ view }: { view: GuideView }) {
             {view.verdict !== 'solved' && (
               <>
                 {view.reason && <div className="text-stone-600 dark:text-stone-300">{view.reason}</div>}
-                {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.</div>}
+                {view.reply && (
+                  <div className="text-stone-600 dark:text-stone-300">
+                    The reply: {view.reply}. <StepHint />
+                  </div>
+                )}
               </>
             )}
             {view.verdict === 'solved' && (
@@ -213,7 +217,7 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
               Best move
             </button>
           )}
-          {view.verdict === 'solved' && <LineButton line={props.line} onClick={props.onPlayLine} />}
+          <LineButton line={props.line} onClick={props.onPlayLine} />
           <button className="btn-primary flex-1" onClick={props.onContinue}>
             {next}
           </button>
