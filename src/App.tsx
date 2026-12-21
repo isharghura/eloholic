@@ -1,6 +1,6 @@
 import { Bot, ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
-import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { BrowserRouter, NavLink, Route, Routes, useLocation, useMatch } from 'react-router-dom'
 import { useBatch } from './analysis/batch'
 import { useImport } from './import/importStore'
 import { useAutoPuzzles, usePuzzleFinder } from './puzzles/find'
@@ -9,6 +9,7 @@ import { useSettings } from './settings'
 import { applyBoardStyle } from './theme/boards'
 import { unlockAudio } from './theme/sound'
 import { CoachAppLink } from './coach/AppLink'
+import { notePage } from './lib/backTo'
 
 const Review = lazy(() => import('./pages/Review'))
 const Games = lazy(() => import('./pages/Games'))
@@ -44,6 +45,8 @@ function GitHubMark({ className }: { className?: string }) {
 
 /** Phones: the main pages as a tab bar at the bottom, within thumb reach. Analysis and Settings stay up top. */
 function BottomNav() {
+  // A review on a phone is a screen of its own, with its own back button and footer.
+  if (useMatch('/review/:id')) return null
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-stone-100/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-white/5 dark:bg-[#1f1e1c]/95">
       <div className="flex">
@@ -73,8 +76,10 @@ function Header() {
   const imp = useImport()
   const batch = useBatch()
   const finder = usePuzzleFinder()
+  // Below desktop a review has its own top bar instead.
+  const inReview = !!useMatch('/review/:id')
   return (
-    <header className="sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] border-black/5 bg-stone-100/90 backdrop-blur dark:border-white/5 dark:bg-[#1f1e1c]/90">
+    <header className={`${inReview ? 'hidden lg:block' : ''} sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] border-black/5 bg-stone-100/90 backdrop-blur dark:border-white/5 dark:bg-[#1f1e1c]/90`}>
       <div className="mx-auto flex h-12 max-w-[1400px] items-center gap-1 px-3">
         <NavLink to="/" className="mr-auto flex shrink-0 items-center gap-2 font-bold md:mr-3">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
@@ -129,6 +134,14 @@ function Header() {
   )
 }
 
+/** Leaves room for the bottom tab bar, where there is one, and notes each page for the review's back button. */
+function Main({ children }: { children: ReactNode }) {
+  const location = useLocation()
+  useEffect(() => notePage(location.pathname + location.search), [location.pathname, location.search])
+  const inReview = !!useMatch('/review/:id')
+  return <div className={inReview ? '' : 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0'}>{children}</div>
+}
+
 export default function App() {
   const boardTheme = useSettings((s) => s.boardTheme)
   const pieceSet = useSettings((s) => s.pieceSet)
@@ -160,7 +173,7 @@ export default function App() {
     <BrowserRouter>
       <CoachAppLink />
       <Header />
-      <div className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <Main>
       <Suspense fallback={<div className="p-8 text-stone-500">Loading…</div>}>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -176,7 +189,7 @@ export default function App() {
           <Route path="/analysis" element={<Analysis />} />
         </Routes>
       </Suspense>
-      </div>
+      </Main>
       <BottomNav />
     </BrowserRouter>
   )

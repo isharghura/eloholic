@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { parseGame, reviewGame, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
@@ -8,7 +8,7 @@ import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
 import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, retryVerdict, withoutAnswer } from '../analysis/guided'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
-import { GuidedPanel, type GuideView } from '../components/GuidedPanel'
+import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
 import { ClassIcon } from '../components/ClassIcon'
 import { classBadgeSvg } from '../components/classMeta'
@@ -28,7 +28,7 @@ import { profilePlatform, usePlayerProfile } from '../import/useProfile'
 import { CoachPanel } from '../components/CoachPanel'
 import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
 import { gamePrompt } from '../coach/prompt'
-import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Microscope } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Ellipsis, List, MessageCircle, Microscope, Play, StepForward, X, type LucideIcon } from 'lucide-react'
 import { db, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
 import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
@@ -38,6 +38,7 @@ import { colorName, legalDests, moveToUci, parseUci, uciLineToSan } from '../lib
 import { formatEval, pct } from '../lib/format'
 import { useSwipe } from '../lib/swipe'
 import { useWakeLock } from '../lib/wakeLock'
+import { backTo } from '../lib/backTo'
 import { track } from '../lib/analytics'
 import { useSeen } from '../lib/seen'
 import { useBatch } from '../analysis/batch'
@@ -355,6 +356,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   // Phones: swipe left for the next move, right for the previous one (as if paging through the game).
   const boardColumn = useRef<HTMLDivElement>(null)
+  const sideCard = useRef<HTMLDivElement>(null)
+  /** Phones: the review's buttons are in the footer, so bring the board back up when it starts or moves on. */
+  const showBoard = () => {
+    if (window.scrollY > 0 && !window.matchMedia('(min-width: 1024px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   useSwipe(boardColumn, (dir) => step(dir === 'left' ? 1 : -1))
 
   useEffect(() => {
@@ -473,6 +479,20 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setPly(0)
     if (game.userColor) setOrientation(game.userColor)
     setWalk({ playing: true, stop: null, done: false })
+    showBoard()
+  }
+  /** Phones: browsing on your own, play the review on from the move you're on. */
+  const reviewFromHere = () => {
+    track('guided_review_started', { from: 'here' })
+    setDrill(null)
+    setRetry(null)
+    setLinePlaying(false)
+    if (variation) {
+      setPly(variation.basePly)
+      setVariation(null)
+    }
+    setWalk({ playing: true, stop: null, done: false })
+    showBoard()
   }
   const exitGuide = () => {
     setLinePlaying(false)
@@ -487,6 +507,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setVariation(null)
     setPly(p - 1)
     setRetry({ ply: p, shown: false })
+    showBoard()
   }
   const startDrill = () => {
     if (retryQueue.length === 0) return
@@ -513,6 +534,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setPly(basePly)
     setVariation({ basePly, moves, idx: 1 })
     playSound(soundForSan(moves[0].san))
+    showBoard()
   }
   const showBest = () => {
     const p = retry?.ply ?? walk?.stop
@@ -562,6 +584,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setVariation(null)
     setPly(from)
     setWalk({ playing: true, stop: null, done: false })
+    showBoard()
   }
 
   /** The position on the analysis board, remembering where the review was for the way back. */
@@ -713,27 +736,112 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       guideView = { kind: 'done', players: [side('w'), side('b')] }
     } else guideView = { kind: 'paused', review }
   }
-  const guidePanel = guideView ? (
-    <GuidedPanel
-      view={guideView}
-      title={drill ? `Retry ${drill.idx + 1} / ${drill.queue.length}` : retry ? 'Retry' : 'Game review'}
-      continueLabel={drill ? (drill.idx + 1 >= drill.queue.length ? 'Finish' : 'Next') : undefined}
-      onPlay={continueGuide}
-      onPause={() => walk && setWalk({ ...walk, playing: false })}
-      onRetry={() => walk?.stop && retryAt(walk.stop)}
-      onBest={showBest}
-      onShowWhy={showWhy}
-      line={lineState}
-      onPlayLine={toggleLine}
-      onTryAgain={() => retry && retryAt(retry.ply)}
-      onContinue={continueGuide}
-      onSummary={() => {
-        exitGuide()
-        setPly(0)
-      }}
-      onExit={exitGuide}
-    />
-  ) : null
+  const guideTitle = drill ? `Retry ${drill.idx + 1} / ${drill.queue.length}` : retry ? 'Retry' : 'Game review'
+  const guideProps = guideView && {
+    view: guideView,
+    title: guideTitle,
+    continueLabel: drill ? (drill.idx + 1 >= drill.queue.length ? 'Finish' : 'Next') : undefined,
+    onPlay: continueGuide,
+    onPause: () => walk && setWalk({ ...walk, playing: false }),
+    onRetry: () => walk?.stop && retryAt(walk.stop),
+    onBest: showBest,
+    onShowWhy: showWhy,
+    line: lineState,
+    onPlayLine: toggleLine,
+    onTryAgain: () => retry && retryAt(retry.ply),
+    onContinue: continueGuide,
+    onSummary: () => {
+      exitGuide()
+      setPly(0)
+    },
+    onExit: exitGuide,
+    onNextGame: nextGame ? goNext : undefined,
+  }
+  const guidePanel = guideProps ? <GuidedPanel {...guideProps} /> : null
+
+  // ---- Phones: a top bar with the way back, and the review's buttons in a footer ----
+  const openTab = (t: 'moves' | 'coach') => {
+    if (t === 'coach' && tab !== 'coach') track('coach_opened')
+    setTab(t)
+    requestAnimationFrame(() => sideCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+  const menu: MenuItem[] = [
+    { label: 'Flip board', icon: ArrowUpDown, onClick: () => setOrientation((o) => (o === 'white' ? 'black' : 'white')) },
+    { label: 'Open on the analysis board', icon: Microscope, onClick: openAnalysis },
+    ...(nextGame ? [{ label: `Next game: ${opponentLabel(nextGame)}`, icon: StepForward, onClick: goNext }] : []),
+    { label: 'Moves and engine lines', icon: List, onClick: () => openTab('moves') },
+    { label: 'Ask the coach', icon: MessageCircle, onClick: () => openTab('coach') },
+  ]
+  const arrows = (
+    <div className="flex w-24 shrink-0 gap-1">
+      <NavButton icon={ChevronLeft} title="Back (←)" onClick={() => step(-1)} repeat />
+      <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
+    </div>
+  )
+  let footer: ReactNode
+  if (guideProps) {
+    const playing = guideProps.view.kind === 'playing' || guideProps.view.kind === 'paused'
+    footer = (
+      <>
+        {playing && arrows}
+        <div className="min-w-0 flex-1">
+          <GuidedActions {...guideProps} />
+        </div>
+      </>
+    )
+  } else if (reviewing && progress) {
+    footer = (
+      <>
+        {arrows}
+        <div className="min-w-0 flex-1 space-y-1 text-xs text-stone-500">
+          <div className="flex justify-between">
+            <span>Analysing positions…</span>
+            <span className="tabular-nums">
+              {progress.done}/{progress.total}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+            <div className="h-full origin-left bg-accent transition-transform" style={{ transform: `scaleX(${progress.done / progress.total})` }} />
+          </div>
+        </div>
+      </>
+    )
+  } else if (!summary) {
+    footer = (
+      <>
+        {arrows}
+        <button className="btn-primary flex-1 py-2.5" onClick={() => startReview()}>
+          {error ? 'Try the review again' : 'Start review'}
+        </button>
+      </>
+    )
+  } else if (ply === 0 && !variation) {
+    footer = (
+      <>
+        <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk}>
+          Start review
+        </button>
+        {retryQueue.length > 0 && (
+          <button className="btn-ghost flex-1 whitespace-nowrap py-3" onClick={startDrill}>
+            Retry mistakes ({retryQueue.length})
+          </button>
+        )}
+      </>
+    )
+  } else {
+    footer = (
+      <>
+        {arrows}
+        <button className="btn-ghost flex-1 py-2.5" onClick={() => goto(0)}>
+          Summary
+        </button>
+        <button className="btn-primary flex-1 py-2.5" onClick={reviewFromHere} title="Play the review on from this move">
+          <Play className="h-4 w-4" aria-hidden />
+          Review
+        </button>
+      </>
+    )
+  }
 
   const whiteWins = useMemo(() => positions.map(whiteWin), [positions])
   // The opening the shown position is in, side line included.
@@ -745,9 +853,35 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const bottomPlayer = orientation === 'white' ? 'w' : 'b'
 
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 py-3 sm:p-3 lg:grid-cols-[minmax(0,1fr)_400px] lg:p-5">
+    <>
+    <div className="sticky top-0 z-30 border-b border-black/5 bg-stone-100/90 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden dark:border-white/5 dark:bg-[#1f1e1c]/90">
+      <div className="mx-auto flex h-12 max-w-3xl items-center gap-1 px-1.5">
+        {guideProps ? (
+          <button className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md" onClick={exitGuide} aria-label="Exit the review" title="Exit the review">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        ) : (
+          <button className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md" onClick={() => navigate(backTo())} aria-label="Back" title="Back">
+            <ArrowLeft className="h-5 w-5" aria-hidden />
+          </button>
+        )}
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-sm font-semibold">{opponentLabel(game)}</div>
+          {guideProps && <div className="truncate text-xs text-stone-500">{guideTitle}</div>}
+        </div>
+        <div className="h-full [&>div]:h-full">
+          <ShareButton game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
+        </div>
+        <MoreMenu items={menu} />
+      </div>
+    </div>
+    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-3 lg:grid-cols-[minmax(0,1fr)_400px] lg:p-5">
       {/* Board column */}
-      <div ref={boardColumn} className="mx-auto w-full min-w-0 touch-pan-y touch-pinch-zoom" style={{ maxWidth: 'min(100%, calc(100dvh - 170px))' }}>
+      {/* Phones leave room under the board for the move's comment above the footer; a short screen gets a smaller board. */}
+      <div
+        ref={boardColumn}
+        className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-340px))] touch-pan-y touch-pinch-zoom lg:max-w-[min(100%,calc(100dvh-170px))]"
+      >
         <PlayerBar game={game} color={topPlayer} clock={clockAt(topPlayer)} accuracy={summary?.accuracy[colorName(topPlayer)]} />
         <div className="my-1.5 flex gap-[3px] sm:gap-2">
           <div className="flex">
@@ -778,7 +912,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             onSelect={goto}
           />
         </div>
-        <div className="mt-2 flex lg:mt-3 items-center justify-center gap-1">
+        {/* Phones step with the footer's arrows or a swipe; the rest is in the ⋯ menu. */}
+        <div className="mt-3 hidden items-center justify-center gap-1 lg:flex">
           <NavButton icon={ChevronsLeft} title="Start (↑)" onClick={() => goto(0)} />
           <NavButton icon={ChevronLeft} title="Back (←)" onClick={() => step(-1)} repeat />
           <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
@@ -800,9 +935,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             </button>
           )}
         </div>
-        {/* On a phone the panel is below the fold: keep the verdict on the move, or the retry prompt, next to the board. */}
-        {guidePanel ? (
-          <div className="mt-3 lg:hidden">{guidePanel}</div>
+        {/* Phones: what the review says about the move sits under the board; its buttons are in the footer. */}
+        {guideProps ? (
+          (guideProps.view.kind !== 'playing' && guideProps.view.kind !== 'paused') || guideProps.view.review ? (
+            <div
+              className={`mt-3 lg:hidden ${['ask', 'grading', 'shown', 'done'].includes(guideProps.view.kind) ? 'rounded-lg bg-black/5 p-3 dark:bg-white/5' : ''}`}
+            >
+              <GuidedBody view={guideProps.view} />
+            </div>
+          ) : null
         ) : (
           review && (
             <div className="mt-3 lg:hidden">
@@ -813,7 +954,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       </div>
 
       {/* Side panel */}
-      <div className="card flex max-h-[calc(100dvh-60px-3.5rem-env(safe-area-inset-bottom))] min-h-[500px] flex-col overflow-hidden md:max-h-[calc(100dvh-60px)] lg:max-h-[calc(100dvh-110px)]">
+      <div ref={sideCard} className="card flex max-h-[calc(100dvh-60px-5rem-env(safe-area-inset-bottom))] scroll-mt-14 min-h-[500px] flex-col overflow-hidden md:max-h-[calc(100dvh-60px)] lg:max-h-[calc(100dvh-110px)]">
         <div className="flex border-b border-black/5 dark:border-white/5">
           {(['review', 'moves', 'coach'] as const).map((t) => (
             <button
@@ -836,7 +977,10 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               )}
             </button>
           ))}
-          <ShareButton game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
+          {/* Phones have it in the top bar. */}
+          <div className="hidden lg:block">
+            <ShareButton game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
+          </div>
         </div>
 
         {tab === 'coach' ? (
@@ -956,15 +1100,16 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             />
           )}
           {tab === 'review' && !summary && !reviewing && !error && (
-            <button className="btn-primary w-full" onClick={() => startReview()}>
+            <button className="btn-primary hidden w-full lg:flex" onClick={() => startReview()}>
               Start review
             </button>
           )}
         </div>
 
         {/* Game Review keeps its buttons in reach however far the summary scrolls. */}
+        {/* Phones have these in the footer. */}
         {tab === 'review' && summary && !guidePanel && (
-          <div className="flex gap-2 border-t border-black/5 p-3 dark:border-white/5">
+          <div className="hidden gap-2 border-t border-black/5 p-3 lg:flex dark:border-white/5">
             {ply === 0 && !variation ? (
               <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk}>
                 Start review
@@ -1034,6 +1179,61 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         </>
         )}
       </div>
+    </div>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-stone-100/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden dark:border-white/5 dark:bg-[#1f1e1c]/95" data-testid="review-footer">
+      <div className="mx-auto flex min-h-11 max-w-3xl items-center gap-2">{footer}</div>
+    </div>
+    </>
+  )
+}
+
+interface MenuItem {
+  label: string
+  icon: LucideIcon
+  onClick: () => void
+}
+
+/** Phones: the review's less used actions, behind ⋯ in the top bar. */
+function MoreMenu({ items }: { items: MenuItem[] }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener('pointerdown', close)
+    return () => window.removeEventListener('pointerdown', close)
+  }, [open])
+  return (
+    <div ref={box} className="relative">
+      <button
+        className="flex h-10 w-10 items-center justify-center rounded-md text-stone-500"
+        aria-label="More"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Ellipsis className="h-5 w-5" aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-40 mt-1 w-64 overflow-hidden rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/10 dark:bg-[#2b2926] dark:ring-white/10">
+          {items.map((item) => (
+            <button
+              key={item.label}
+              role="menuitem"
+              className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5"
+              onClick={() => {
+                setOpen(false)
+                item.onClick()
+              }}
+            >
+              <item.icon className="h-4 w-4 shrink-0 text-stone-500" aria-hidden />
+              <span className="truncate">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
