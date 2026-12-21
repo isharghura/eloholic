@@ -1,0 +1,20 @@
+{
+  "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.21\"]\n[Round \"?\"]\n[White \"dawgledore\"]\n[Black \"Yaroslav-20\"]\n[Result \"1-0\"]\n[TimeControl \"600\"]\n[WhiteElo \"1343\"]\n[BlackElo \"1314\"]\n[Termination \"dawgledore won by resignation\"]\n[ECO \"B07\"]\n[Link \"https://www.chess.com/game/190387298878\"]\n\n1. e4 d6 2. d4 c6 3. c4 Bd7 4. f4 h6 5. Nf3 Bg4 6. h3 Bxf3 7. Qxf3 Nf6 8. Nc3\nNfd7 9. Be3 e6 10. Bd3 Be7 11. O-O-O a6 12. g4 b5 13. Kb1 b4 14. Na4 a5 15. e5\nd5 16. c5 Bh4 17. Bf2 g5 18. Bxh4 gxh4 19. f5 exf5 20. gxf5 h5 21. e6 fxe6 22.\nfxe6 Nf6 23. Rde1 Qe7 24. Bg6+ Kd8 25. Rhf1 Rf8 26. Qf4 Na6 27. Qxh4 Kc7 28. Nb6\nRad8 29. Nd7 Ng8 30. Qxe7 Nxe7 31. Nxf8 Nxg6 32. Nxg6 a4 33. e7 Re8 34. Rf8 Kd7\n35. Rxe8 1-0\n",
+  "labels": {
+    "7": "mistake",
+    "12": "great",
+    "14": "mistake",
+    "22": "mistake",
+    "24": "mistake",
+    "26": "mistake",
+    "42": "mistake",
+    "52": "mistake"
+  },
+  "complete": false,
+  "covers": [
+    "brilliant",
+    "great",
+    "mistake",
+    "blunder"
+  ]
+}
