@@ -28,7 +28,7 @@ import { profilePlatform, usePlayerProfile } from '../import/useProfile'
 import { CoachPanel } from '../components/CoachPanel'
 import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
 import { gamePrompt } from '../coach/prompt'
-import { ArrowLeft, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Ellipsis, List, MessageCircle, Microscope, Play, StepForward, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardCopy, Download, Ellipsis, Link2, List, MessageCircle, Microscope, Play, Share2, StepForward, X, type LucideIcon } from 'lucide-react'
 import { db, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
 import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
@@ -883,9 +883,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           <div className="truncate text-sm font-semibold">{opponentLabel(game)}</div>
           {guideProps && <div className="truncate text-xs text-stone-500">{guideTitle}</div>}
         </div>
-        <div className="h-full [&>div]:h-full">
-          <ShareButton game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
-        </div>
+        <ShareMenu game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
         <MoreMenu items={menu} />
       </div>
     </div>
@@ -994,8 +992,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             </button>
           ))}
           {/* Phones have it in the top bar. */}
-          <div className="hidden lg:block">
-            <ShareButton game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
+          <div className="hidden items-center pr-1.5 lg:flex">
+            <ShareMenu game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
           </div>
         </div>
 
@@ -1300,19 +1298,54 @@ function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | 
   )
 }
 
+/** A file name for the game's PGN, like "dawgledore-vs-Yaroslav-20-2026-12-21.pgn". */
+function pgnFileName(game: Pick<GameRecord, 'white' | 'black' | 'date'>): string {
+  const safe = (s: string) => s.replace(/[^\w.-]+/g, '_').slice(0, 40) || 'player'
+  const day = new Date(game.date)
+  const date = Number.isNaN(day.getTime())
+    ? ''
+    : `-${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+  return `${safe(game.white.name)}-vs-${safe(game.black.name)}${date}.pgn`
+}
+
 /**
- * One click puts a link to this review on the clipboard. The game and its evals
- * travel in the link itself. If the browser blocks the clipboard, the link is
- * shown to copy by hand.
+ * "Share": copy a link to this review (the game and its evals travel in the link
+ * itself), copy the game's PGN, or download it. If the browser blocks the
+ * clipboard, the text is shown to copy by hand.
  */
-function ShareButton(props: { game: GameRecord; analysis: AnalysisRecord | null; ply: number; orientation: 'white' | 'black' }) {
-  const [state, setState] = useState<'idle' | 'copied' | { url: string }>('idle')
+function ShareMenu(props: { game: GameRecord; analysis: AnalysisRecord | null; ply: number; orientation: 'white' | 'black' }) {
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState<'link' | 'pgn' | null>(null)
+  const [manual, setManual] = useState<{ kind: 'link' | 'pgn'; text: string } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (state !== 'copied') return
-    const t = setTimeout(() => setState('idle'), 2000)
+    if (!copied) return
+    const t = setTimeout(() => setCopied(null), 2000)
     return () => clearTimeout(t)
-  }, [state])
-  const copy = async () => {
+  }, [copied])
+  useEffect(() => {
+    if (!open && !manual) return
+    const close = (e: PointerEvent) => {
+      if (box.current?.contains(e.target as Node)) return
+      setOpen(false)
+      setManual(null)
+    }
+    window.addEventListener('pointerdown', close)
+    return () => window.removeEventListener('pointerdown', close)
+  }, [open, manual])
+
+  const pgn = props.game.pgn.trim() + '\n'
+  const copy = async (kind: 'link' | 'pgn', text: string) => {
+    setOpen(false)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(kind)
+    } catch {
+      // Clipboard blocked (permissions, insecure context): show the text to copy by hand.
+      setManual({ kind, text })
+    }
+  }
+  const copyLink = async () => {
     const { game, analysis } = props
     const fragment = await encodeShare({
       pgn: game.pgn,
@@ -1321,42 +1354,98 @@ function ShareButton(props: { game: GameRecord; analysis: AnalysisRecord | null;
       ply: props.ply,
       orientation: props.orientation,
     })
-    const url = shareUrl(window.location.origin, fragment)
     track('share_link_copied', { reviewed: !!analysis })
-    try {
-      await navigator.clipboard.writeText(url)
-      setState('copied')
-    } catch {
-      // Clipboard blocked (permissions, insecure context): show the link to copy by hand.
-      setState({ url })
-    }
+    await copy('link', shareUrl(window.location.origin, fragment))
   }
+  const copyPgn = () => {
+    track('pgn_copied')
+    return copy('pgn', pgn)
+  }
+  const downloadPgn = () => {
+    setOpen(false)
+    track('pgn_downloaded')
+    const url = URL.createObjectURL(new Blob([pgn], { type: 'application/x-chess-pgn' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = pgnFileName(props.game)
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const items = [
+    {
+      label: 'Copy link',
+      hint: props.analysis ? 'Opens this review, evals included' : 'Opens this game (the review is still running)',
+      icon: Link2,
+      onClick: copyLink,
+    },
+    { label: 'Copy PGN', hint: 'The game as text, for any chess app', icon: ClipboardCopy, onClick: copyPgn },
+    { label: 'Download PGN', hint: 'Save the game as a .pgn file', icon: Download, onClick: downloadPgn },
+  ]
+
   return (
-    <div className="relative">
+    <div ref={box} className="relative flex h-full items-center">
       <button
-        className="h-full min-w-[5.75rem] whitespace-nowrap px-3 text-sm font-semibold text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
-        onClick={copy}
-        title={props.analysis ? 'Copy a link to this review' : 'Copy a link to this game (the review is still running)'}
+        className="flex h-10 items-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => {
+          setManual(null)
+          setOpen((o) => !o)
+        }}
+        title="Share this game"
         aria-live="polite"
       >
-        {state === 'copied' ? 'Copied' : 'Copy link'}
+        {copied ? <Check className="h-4 w-4" aria-hidden /> : <Share2 className="h-4 w-4" aria-hidden />}
+        <span className="whitespace-nowrap">{copied === 'link' ? 'Link copied' : copied === 'pgn' ? 'PGN copied' : 'Share'}</span>
       </button>
-      {typeof state === 'object' && (
-        <div className="absolute right-2 top-full z-20 mt-1 w-[min(20rem,calc(100vw-1.5rem))] space-y-2 rounded-lg bg-white p-3 text-sm shadow-lg ring-1 ring-black/10 dark:bg-[#2b2926] dark:ring-white/10">
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-40 mt-1 w-[min(19rem,calc(100vw-1.5rem))] overflow-hidden rounded-lg bg-white py-1 shadow-lg ring-1 ring-black/10 dark:bg-[#2b2926] dark:ring-white/10"
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              role="menuitem"
+              className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5"
+              onClick={item.onClick}
+            >
+              <item.icon className="mt-0.5 h-4 w-4 shrink-0 text-stone-500" aria-hidden />
+              <span className="min-w-0">
+                <span className="block text-sm">{item.label}</span>
+                <span className="block text-xs text-stone-500">{item.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {manual && (
+        <div className="absolute right-0 top-full z-40 mt-1 w-[min(20rem,calc(100vw-1.5rem))] space-y-2 rounded-lg bg-white p-3 text-sm shadow-lg ring-1 ring-black/10 dark:bg-[#2b2926] dark:ring-white/10">
           <div className="flex items-center justify-between">
-            <span className="font-semibold">Copy this link</span>
-            <button className="text-stone-500" onClick={() => setState('idle')} aria-label="Close">
+            <span className="font-semibold">{manual.kind === 'link' ? 'Copy this link' : 'Copy this PGN'}</span>
+            <button className="text-stone-500" onClick={() => setManual(null)} aria-label="Close">
               ✕
             </button>
           </div>
-          <input
-            className="input w-full font-mono text-xs"
-            readOnly
-            value={state.url}
-            data-testid="share-url"
-            autoFocus
-            onFocus={(e) => e.currentTarget.select()}
-          />
+          {manual.kind === 'link' ? (
+            <input
+              className="input w-full font-mono text-xs"
+              readOnly
+              value={manual.text}
+              data-testid="share-url"
+              autoFocus
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          ) : (
+            <textarea
+              className="input h-40 w-full resize-none font-mono text-xs"
+              readOnly
+              value={manual.text}
+              data-testid="share-pgn"
+              autoFocus
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          )}
         </div>
       )}
     </div>
