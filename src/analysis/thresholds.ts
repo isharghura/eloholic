@@ -9,6 +9,15 @@ export const THRESHOLDS = {
   /** Upper bounds of each loss band. */
   excellent: 0.03,
   good: 0.05,
+  /**
+   * Tried 2026-12-21 (742 games, base 15827 agreed): 0.08 "agrees" more (15917),
+   * but only on the events sets, which don't record inaccuracies. There it
+   * adds about 3 wrong mistakes for every right one, and both fully labelled
+   * sets get worse (titled 11934 → 11864). The plain curve here, as #84 did for
+   * blunders, loses 569. In losing positions (mover's best under −250 cp)
+   * chess.com marks about 10% of moves as mistakes whatever our loss says, so
+   * no curve fits it: the best one still gives more wrong mistakes than right.
+   */
   inaccuracy: 0.1,
   /**
    * Blunder: a mistake that loses more than this on the plain curve, whatever the
@@ -32,7 +41,10 @@ export const THRESHOLDS = {
    * centipawns (unless the sacrifice forces mate): it wasn't needed to win.
    */
   brilliantMaxAlternativeCp: 500,
-  /** Great: best move whose alternative is at least this much worse... */
+  /**
+   * Great: best move whose alternative is at least this much worse... (0.08 and
+   * 0.09 tried 2026-12-21: within ±10 moves of 0.1 on 742 games, no better.)
+   */
   greatGap: 0.1,
   /** ...and that leaves the mover at least this well off. */
   greatMinWinAfter: 0.4,
