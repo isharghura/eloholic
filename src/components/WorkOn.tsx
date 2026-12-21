@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { db, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useSettings } from '../settings'
@@ -76,27 +77,34 @@ export function WorkOnInGame({ game, onJump }: { game: GameRecord; onJump: (ply:
         <h3 className="text-sm font-semibold">Things to work on</h3>
         <span className="text-xs text-stone-500">Last {w.games} games</span>
       </div>
-      <ul>
+      <ul className="divide-y divide-black/5 dark:divide-white/5">
         {w.items.map((it) => {
           const here = it.byGame[game.id]
+          const text = (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{it.title}</span>
+              <span className="block truncate text-xs text-stone-500">
+                {here ? `This game at ${moveLabel(here.ply, here.san)} · ` : ''}
+                {it.count} of {w.games} games
+              </span>
+            </span>
+          )
           return (
-            <li key={it.theme} className="flex min-h-9 items-center justify-between gap-x-3 px-1 py-1 text-sm">
-              <span className="font-medium">{it.title}</span>
+            <li key={it.theme}>
               {here ? (
                 <button
-                  className="shrink-0 rounded-full bg-black/5 px-2.5 py-1 text-xs font-medium hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
+                  className="flex w-full items-center gap-3 rounded-md px-1 py-2 text-left hover:bg-black/5 dark:hover:bg-white/5"
                   title="Jump to the move in this game"
                   onClick={() => {
                     track('work_on_opened', { theme: it.theme, to: 'this-game' })
                     onJump(here.ply)
                   }}
                 >
-                  This game: {moveLabel(here.ply, here.san)}
+                  {text}
+                  <ChevronRight size={16} className="shrink-0 text-stone-400" aria-hidden />
                 </button>
               ) : (
-                <span className="shrink-0 text-xs tabular-nums text-stone-500">
-                  {it.count} of {w.games}
-                </span>
+                <div className="flex items-center gap-3 px-1 py-2">{text}</div>
               )}
             </li>
           )

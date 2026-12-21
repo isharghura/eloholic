@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { formatGameRating, gameRating, phaseAccuracy, phaseGrade } from '../analysis/accuracy'
-import { CLASS_ORDER, type MoveReview, type ReviewSummary as Summary } from '../analysis/types'
+import { ChevronRight } from 'lucide-react'
+import { CLASS_ORDER, type MoveClass, type MoveReview, type ReviewSummary as Summary } from '../analysis/types'
 import type { GameRecord, Player } from '../db/db'
 import { PHASES, type Phase } from '../lib/chess'
 import { formatDate } from '../lib/format'
@@ -11,7 +12,7 @@ import { PlayerAvatar } from './PlayerAvatar'
 import { WorkOnInGame } from './WorkOn'
 
 /** Shared by the class table and the rating/phase rows so the columns line up. */
-const COLS = 'grid grid-cols-[1fr_4.5rem_1.75rem_4.5rem] items-center gap-x-1.5'
+const COLS = 'grid grid-cols-[1fr_5rem_1.75rem_5rem] items-center gap-x-1.5'
 
 const PHASE_LABEL: Record<Phase, string> = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' }
 
@@ -110,16 +111,24 @@ export function ReviewSummary(props: {
       {moments.length > 0 && (
         <section className={RULE}>
           <h3 className="mb-1 pl-1 text-sm font-semibold">Key moments</h3>
-          <ul>
+          <ul className="divide-y divide-black/5 dark:divide-white/5">
             {moments.map((m) => (
               <li key={m.ply}>
                 <button
-                  className="grid w-full grid-cols-[1.375rem_4.25rem_1fr] items-center gap-x-2 rounded-md px-1 py-1.5 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5"
+                  className="flex w-full items-center gap-3 rounded-md px-1 py-2 text-left hover:bg-black/5 dark:hover:bg-white/5"
                   onClick={() => props.onKeyMoment(m.ply)}
                 >
-                  <ClassIcon cls={m.cls} size={22} />
-                  <span className="font-semibold tabular-nums">{moveLabel(m.ply, m.san)}</span>
-                  <span className="text-stone-500">{momentText(m, myColor)}</span>
+                  <ClassIcon cls={m.cls} size={24} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">
+                      <span className="font-semibold">{moveLabel(m.ply, m.san)}</span>{' '}
+                      <span className="font-medium" style={{ color: CLASS_META[m.cls].ink }}>
+                        {CLASS_PHRASE[m.cls]}
+                      </span>
+                    </span>
+                    <span className="block truncate text-xs text-stone-500">{momentDetail(m, myColor)}</span>
+                  </span>
+                  <ChevronRight size={16} className="shrink-0 text-stone-400" aria-hidden />
                 </button>
               </li>
             ))}
@@ -137,12 +146,26 @@ const RULE = 'border-t border-black/10 pt-3 dark:border-white/10'
 
 const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'} ${san}`
 
-/** "Your blunder · Qd8 was best", "Opponent's great move", "White's miss · Nd5 was best". */
-function momentText(m: MoveReview, myColor: 'w' | 'b' | null): string {
-  const who = myColor ? (m.color === myColor ? 'Your' : 'Opponent’s') : m.color === 'w' ? 'White’s' : 'Black’s'
+/** "6… Nf6 is a mistake", as chess.com puts it. */
+const CLASS_PHRASE: Record<MoveClass, string> = {
+  brilliant: 'is brilliant',
+  great: 'is a great move',
+  best: 'is best',
+  excellent: 'is excellent',
+  good: 'is good',
+  book: 'is a book move',
+  forced: 'is forced',
+  inaccuracy: 'is an inaccuracy',
+  mistake: 'is a mistake',
+  miss: 'is a miss',
+  blunder: 'is a blunder',
+}
+
+/** "You · Qf6 was best", "Opponent", "Black · Qc7 was best". */
+function momentDetail(m: MoveReview, myColor: 'w' | 'b' | null): string {
+  const who = myColor ? (m.color === myColor ? 'You' : 'Opponent') : m.color === 'w' ? 'White' : 'Black'
   const good = m.cls === 'brilliant' || m.cls === 'great'
-  const what = `${who} ${CLASS_META[m.cls].label.toLowerCase()}${good ? ' move' : ''}`
-  return !good && m.bestSan && m.bestSan !== m.san ? `${what} · ${m.bestSan} was best` : what
+  return !good && m.bestSan && m.bestSan !== m.san ? `${who} · ${m.bestSan} was best` : who
 }
 
 function PlayerHead({ game, side }: { game: GameRecord; side: 'w' | 'b' }) {
