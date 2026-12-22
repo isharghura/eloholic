@@ -947,12 +947,13 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         <MoreMenu items={menu} />
       </div>
     </div>
-    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-3 lg:grid-cols-[minmax(0,1fr)_400px] lg:p-5">
+    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-3 lg:grid-cols-[minmax(0,1fr)_400px] lg:p-5 lg:pb-3">
       {/* Board column */}
-      {/* Phones leave room under the board for the move's comment above the footer; a short screen gets a smaller board. */}
+      {/* Phones leave room under the board for the move's comment above the footer; a short screen gets a smaller board.
+          On desktop everything fits the window, so only the side panel scrolls. */}
       <div
         ref={boardColumn}
-        className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-340px))] touch-pan-y touch-pinch-zoom lg:max-w-[min(100%,calc(100dvh-170px))]"
+        className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-340px))] touch-pan-y touch-pinch-zoom lg:max-w-[min(100%,calc(100dvh-180px))]"
       >
         <PlayerBar game={game} color={topPlayer} clock={clockAt(topPlayer)} accuracy={summary?.accuracy[colorName(topPlayer)]} />
         <div className="my-1.5 flex gap-[3px] sm:gap-2">
@@ -1024,7 +1025,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
       {/* Side panel */}
       {/* Phones scroll the page, not the card: one scroller, with the board at its top. */}
-      <div ref={sideCard} className={`card flex scroll-mt-14 flex-col overflow-hidden ${drill ? 'max-lg:hidden' : ''} lg:max-h-[calc(100dvh-110px)] lg:min-h-[500px]`}>
+      <div ref={sideCard} className={`card flex scroll-mt-14 flex-col overflow-hidden ${drill ? 'max-lg:hidden' : ''} lg:max-h-[calc(100dvh-110px)] lg:min-h-[min(500px,calc(100dvh-110px))]`}>
         <div className="flex border-b border-black/5 max-lg:-order-2 dark:border-white/5">
           {(['review', 'moves', 'coach'] as const).map((t) => (
             <button

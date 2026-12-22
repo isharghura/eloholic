@@ -264,7 +264,7 @@ export default function AnalysisPage() {
       </div>
 
       {/* Side panel */}
-      <div className="card flex max-h-[calc(100dvh-60px-3.5rem-env(safe-area-inset-bottom))] min-h-[500px] flex-col overflow-hidden md:max-h-[calc(100dvh-60px)] lg:max-h-[calc(100dvh-110px)]">
+      <div className="card flex max-h-[calc(100dvh-60px-3.5rem-env(safe-area-inset-bottom))] min-h-[500px] flex-col overflow-hidden md:max-h-[calc(100dvh-60px)] lg:max-h-[calc(100dvh-110px)] lg:min-h-[min(500px,calc(100dvh-110px))]">
         <div className="flex items-center border-b border-black/5 px-4 py-2.5 dark:border-white/5">
           <h1 className="mr-auto font-display text-lg font-semibold">Analysis board</h1>
           <button className="text-sm font-semibold text-stone-500 hover:text-stone-900 dark:hover:text-stone-100" onClick={reset}>
