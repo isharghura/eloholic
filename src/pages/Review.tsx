@@ -6,7 +6,7 @@ import { parseGame, reviewGame, terminalEval, type ReviewProgress } from '../ana
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
-import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, retryVerdict, withoutAnswer } from '../analysis/guided'
+import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, retryVerdict, showsBestInLine, withoutAnswer } from '../analysis/guided'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
@@ -752,15 +752,18 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }, [afterPv])
   const replyUci = triedVerdict && triedVerdict !== 'solved' ? varAfter[0]?.lines[0]?.pv[0] : undefined
   // The arrow marks the reply while the try is on the board; stepping on plays it.
-  if (replyUci && variation?.idx === 1) {
-    const r = parseUci(replyUci)
+  const punishing = variation?.idx === 1 ? replyUci : undefined
+  if (punishing) {
+    const r = parseUci(punishing)
     shapes.push({ orig: r.from as Key, dest: r.to as Key, brush: 'coach-red' })
   }
   // The live engine draws the best move; before it has one, the eval the line's last move was graded with.
   const arrowSource = live.lines[0]?.pv?.[0] ? live.lines : (lineEval?.lines ?? [])
+  // A retry's line keeps your own next moves for you to guess, but not the replies to them.
+  const showBestMove = offGame && !linePlaying && (!retry || ownRoute || (!punishing && showsBestInLine(variation.idx, variation.moves.length)))
   // The coach's drawings replace the engine arrow while they are up.
   if (coachShapes.length && !retry) shapes.push(...coachShapes)
-  else if (settings.showBestArrow && offGame && (!retry || ownRoute) && arrowSource[0]?.pv?.[0]) {
+  else if (settings.showBestArrow && showBestMove && arrowSource[0]?.pv?.[0]) {
     const b = parseUci(arrowSource[0].pv[0])
     shapes.push({ orig: b.from as Key, dest: b.to as Key, brush: 'best' })
   }
