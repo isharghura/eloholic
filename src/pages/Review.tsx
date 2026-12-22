@@ -6,7 +6,7 @@ import { parseGame, reviewGame, terminalEval, type ReviewProgress } from '../ana
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
-import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, retryVerdict, withoutAnswer } from '../analysis/guided'
+import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, retryVerdict, withoutAnswer } from '../analysis/guided'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
@@ -703,10 +703,19 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const h = parseUci(hoverHuman)
     shapes.push({ orig: h.from as Key, dest: h.to as Key, brush: 'human' })
   }
-  // At a stop you could retry, and while retrying, the better-move arrow would give the answer
-  // away: it waits for "Best move".
-  const atRetryStop = stopPly === ply && ply > 0 && !variation && !retry && !!reviews && RETRY_STOP_CLASSES.has(reviews[ply - 1].cls)
-  const spoilers = (!retry || retry.shown) && !atRetryStop && !canRetryLineMove
+  // On the game's own positions the engine's arrows would give the answer away before you've
+  // looked for it: they wait until a side line has left the game.
+  const offGame =
+    !!variation &&
+    leftGame(
+      parsed.moves.map(moveToUci),
+      variation.basePly,
+      variation.moves.slice(0, variation.idx).map((m) => m.uci),
+    )
+  // While retrying, and on a side-line move you could retry, the better move stays hidden too.
+  const spoilers = offGame && (!retry || retry.shown) && !canRetryLineMove
+  // The card's text follows the arrows: no "Best was Nf3." while they're hidden.
+  const cardReview = review && !spoilers ? { ...review, coach: withoutAnswer(review.coach, review.bestSan) } : review
   if (review && shownMove) {
     shapes.push({ orig: shownMove.to as Key, customSvg: { html: classBadgeSvg(review.cls), center: 'orig' } })
     highlights.set(shownMove.from, `cls-${review.cls}`)
@@ -747,14 +756,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const r = parseUci(replyUci)
     shapes.push({ orig: r.from as Key, dest: r.to as Key, brush: 'coach-red' })
   }
-  // On a reviewed position the arrow is the review's best move, the one the next move's
-  // label was judged against, so the two can't disagree; the live engine's lines below
-  // can still prefer another move. Off the reviewed game, the live engine draws it.
-  // In a side line before the live engine has a move, the eval its last move was graded with.
-  const arrowSource = storedEval?.lines[0]?.pv?.[0] ? storedEval.lines : live.lines[0]?.pv?.[0] ? live.lines : (lineEval?.lines ?? [])
+  // The live engine draws the best move; before it has one, the eval the line's last move was graded with.
+  const arrowSource = live.lines[0]?.pv?.[0] ? live.lines : (lineEval?.lines ?? [])
   // The coach's drawings replace the engine arrow while they are up.
   if (coachShapes.length && !retry) shapes.push(...coachShapes)
-  else if (settings.showBestArrow && (!retry || ownRoute) && arrowSource[0]?.pv?.[0]) {
+  else if (settings.showBestArrow && offGame && (!retry || ownRoute) && arrowSource[0]?.pv?.[0]) {
     const b = parseUci(arrowSource[0].pv[0])
     shapes.push({ orig: b.from as Key, dest: b.to as Key, brush: 'best' })
   }
@@ -812,7 +818,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     if (atStop) guideView = { kind: 'stop', review: { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) }, showingWhy: false }
   } else if (walk) {
     const atStop = walk.stop !== null ? reviews?.[walk.stop - 1] : undefined
-    if (walk.playing) guideView = { kind: 'playing', review: mainReview }
+    if (walk.playing) guideView = { kind: 'playing', review: mainReview && cardReview }
     else if (atStop) {
       const hide = RETRY_STOP_CLASSES.has(atStop.cls)
       guideView = { kind: 'stop', review: hide ? { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) } : atStop, showingWhy: !!variation }
@@ -823,7 +829,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         return { name: p.name, you: game.userColor === colorName(c), accuracy: summary?.accuracy[colorName(c)] ?? null, rating: p.rating }
       }
       guideView = { kind: 'done', players: [side('w'), side('b')] }
-    } else guideView = { kind: 'paused', review }
+    } else guideView = { kind: 'paused', review: cardReview }
   }
   // A move you played off the line takes over the panel until you step away from it.
   if (guideView && onLineTry && variation) {
@@ -1060,9 +1066,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             </div>
           ) : null
         ) : (
-          review && (
+          cardReview && (
             <div className="mt-3 space-y-2 lg:hidden">
-              <CoachCard review={review} />
+              <CoachCard review={cardReview} />
               {retryLineButton}
             </div>
           )
@@ -1163,9 +1169,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
           {guidePanel ? null : (
             <>
-              {review && (
+              {cardReview && (
                 <div className="hidden space-y-2 lg:block">
-                  <CoachCard review={review} />
+                  <CoachCard review={cardReview} />
                   {retryLineButton}
                 </div>
               )}

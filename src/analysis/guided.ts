@@ -25,6 +25,14 @@ export function nextStop(reviews: readonly MoveReview[], ply: number, color: 'w'
   return null
 }
 
+/**
+ * Has a side line left the game? `line` is the moves played so far from `basePly` (UCI);
+ * a line that only repeats the game's own next moves hasn't.
+ */
+export function leftGame(game: readonly string[], basePly: number, line: readonly string[]): boolean {
+  return line.some((uci, i) => uci !== game[basePly + i])
+}
+
 export type RetryVerdict = 'solved' | 'close' | 'wrong'
 
 /** How a move tried in a retry went: excellent or better solves it, good is close. */
