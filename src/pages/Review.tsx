@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { parseGame, reviewGame, type ReviewProgress } from '../analysis/reviewGame'
+import { parseGame, reviewGame, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
@@ -304,9 +304,12 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // The move that led to the current position, in the game or in the side line.
   const shownMove = mainMove ?? varMove
 
-  // Eval shown on the bar: live engine if running, else stored review eval.
+  // Eval shown on the bar: live engine if running, else the review's eval of the position, or
+  // in a side line the eval its moves were graded with. The engine gives no line once the game
+  // is over (mate, stalemate), so that's read off the board.
   const storedEval = !variation ? positions[ply] : undefined
-  const barScore = live.lines[0] ?? storedEval?.lines[0]
+  const lineEval = variation ? (variation.idx === 0 ? positions[variation.basePly] : varAfter[variation.idx - 1]) : undefined
+  const barScore = live.lines[0] ?? (storedEval ?? lineEval)?.lines[0] ?? terminalEval(fen)?.lines[0]
 
   // ---- Navigation ----
   const goto = useCallback(
