@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStop, leftGame, nextStop, retryVerdict, withoutAnswer } from './guided'
+import { isStop, leftGame, nextStop, retryVerdict, showsBestInLine, withoutAnswer } from './guided'
 import type { MoveClass, MoveReview } from './types'
 
 const moves = (classes: MoveClass[]): MoveReview[] =>
@@ -61,5 +61,22 @@ describe('leaving the game', () => {
     expect(leftGame(game, 2, ['f1c4'])).toBe(true)
     expect(leftGame(game, 2, ['g1f3', 'g8f6', 'f1c4'])).toBe(true)
     expect(leftGame(game, 4, ['f1b5'])).toBe(true)
+  })
+})
+
+describe('the best move in a retry line', () => {
+  it('shows the reply to your move', () => {
+    expect(showsBestInLine(1, 8)).toBe(true)
+    expect(showsBestInLine(3, 8)).toBe(true)
+  })
+
+  it('leaves your own next moves to guess', () => {
+    expect(showsBestInLine(0, 8)).toBe(false)
+    expect(showsBestInLine(2, 8)).toBe(false)
+  })
+
+  it('shows either side its move once the line has ended', () => {
+    expect(showsBestInLine(8, 8)).toBe(true)
+    expect(showsBestInLine(1, 1)).toBe(true)
   })
 })
