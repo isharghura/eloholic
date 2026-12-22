@@ -17,6 +17,8 @@ export type GuideView =
   | { kind: 'grading'; san: string }
   | { kind: 'graded'; target: MoveReview; tried: MoveReview; verdict: RetryVerdict; reason: string; reply?: string; evals?: [string, string] }
   | { kind: 'shown'; target: MoveReview }
+  /** A move you played into the line on the board, off its course; worth retrying if it's an inaccuracy or worse. */
+  | { kind: 'lineMove'; review: MoveReview; canRetry: boolean }
   | { kind: 'done'; players: { name: string; you: boolean; accuracy: number | null; rating?: number }[] }
 
 export interface GuideActions {
@@ -31,6 +33,8 @@ export interface GuideActions {
   onExit: () => void
   /** Plays the line on the board (found, best or why) a move at a time, or pauses it. */
   onPlayLine: () => void
+  /** Takes back the move you played into the line, to try that move again. */
+  onRetryLineMove: () => void
 }
 
 /** A line on the board to play through: whether it's playing, and whether it has reached its end. */
@@ -115,6 +119,8 @@ export function GuidedBody({ view }: { view: GuideView }) {
           </div>
         </div>
       )
+    case 'lineMove':
+      return <CoachCard review={view.review} />
     case 'shown':
       return (
         <div className="text-sm">
@@ -228,6 +234,20 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
         <Buttons>
           {tryAgain}
           <LineButton line={props.line} onClick={props.onPlayLine} />
+          <button className="btn-primary flex-1" onClick={props.onContinue}>
+            {next}
+          </button>
+        </Buttons>
+      )
+    case 'lineMove':
+      return (
+        <Buttons>
+          {view.canRetry && (
+            <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5" onClick={props.onRetryLineMove}>
+              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden />
+              Retry
+            </button>
+          )}
           <button className="btn-primary flex-1" onClick={props.onContinue}>
             {next}
           </button>
