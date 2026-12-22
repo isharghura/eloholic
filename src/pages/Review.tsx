@@ -154,8 +154,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const [mistakeIn, setMistakeIn] = useState<number | null>(null)
   /** Playing the side line on the board a move at a time (a found or best move's line, or why a move was good). */
   const [linePlaying, setLinePlaying] = useState(false)
-  /** The line just after a move of it was guessed on the board: its reply plays next, unless the board moves on first. */
-  const [guessReply, setGuessReply] = useState<Variation | null>(null)
   // The last move you played into a side line, and the line as it was before it, to take it back to.
   const [lineTry, setLineTry] = useState<{ prev: Variation | null; moves: VarMove[] } | null>(null)
   const abort = useRef<AbortController | null>(null)
@@ -420,13 +418,10 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     }
     playSound(soundForSan(mv.san))
     setLinePlaying(false)
-    // Guessing a line's next move keeps the line. A guess for the side the line is for (the
-    // side of its first move) plays the opponent's reply by itself, so the next guess is
-    // yours again; playing the opponent's move yourself leaves your own move to guess.
+    // Playing a line's next move keeps the line. Nothing answers by itself: both sides' moves
+    // are yours to play, with the arrow showing the best one.
     if (variation && variation.moves[variation.idx]?.uci === uci) {
-      const next = { ...variation, idx: variation.idx + 1 }
-      setVariation(next)
-      if (next.idx < next.moves.length && variation.idx % 2 === 0) setGuessReply(next)
+      setVariation({ ...variation, idx: variation.idx + 1 })
       return
     }
     const base = variation ?? { basePly: ply, moves: [], idx: 0 }
@@ -609,15 +604,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     }, AUTOPLAY_MS)
     return () => clearTimeout(t)
   }, [linePlaying, variation])
-  useEffect(() => {
-    // Any other step makes a new variation object, so the reply is dropped.
-    if (!guessReply || guessReply !== variation) return
-    const t = setTimeout(() => {
-      setVariation({ ...guessReply, idx: guessReply.idx + 1 })
-      playSound(soundForSan(guessReply.moves[guessReply.idx].san))
-    }, AUTOPLAY_MS)
-    return () => clearTimeout(t)
-  }, [guessReply, variation])
   const lineAtEnd = !!variation && variation.idx >= variation.moves.length
   const lineState = variation && variation.moves.length > 1 ? { playing: linePlaying && !lineAtEnd, atEnd: lineAtEnd } : undefined
   const toggleLine = () => {
