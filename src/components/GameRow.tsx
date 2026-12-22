@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import type { GameRecord } from '../db/db'
 import type { MoveClass, ReviewSummary } from '../analysis/types'
 import { ClassIcon } from './ClassIcon'
-import { formatDate, pct } from '../lib/format'
+import { formatShortDate, formatTime, pct } from '../lib/format'
 
 const RESULT_STYLE = {
   win: 'bg-[var(--chip-win-bg)] text-[var(--chip-win-ink)]',
@@ -69,7 +69,11 @@ export function GameRow({
       <div className="text-right text-xs text-stone-500 sm:w-40">
         <div className="flex items-center justify-end gap-1.5">
           {fresh && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Not opened yet" aria-label="Not opened yet" />}
-          {formatDate(game.date)}
+          {/* Pasted PGNs often carry only a date (stored as midnight), so their time would be made up. */}
+          <span className="whitespace-nowrap">
+            {formatShortDate(game.date)}
+            {game.platform !== 'pgn' && ` · ${formatTime(game.date)}`}
+          </span>
         </div>
         <div className="flex items-center justify-end gap-1.5">
           {acc !== undefined && <span className="chip bg-black/5 px-1.5 py-0 dark:bg-white/10">{pct(acc)}%</span>}

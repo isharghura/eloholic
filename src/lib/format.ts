@@ -13,6 +13,17 @@ export function formatDate(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+/** "Dec 21" for this year's dates, "Dec 21, 2025" for older ones. */
+export function formatShortDate(ms: number, now = Date.now()): string {
+  const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear()
+  return sameYear ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : formatDate(ms)
+}
+
+/** Clock time in the viewer's own time zone and 12/24-hour style, e.g. "11:42 PM". */
+export function formatTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+}
+
 export const pct = (x: number | null | undefined, digits = 1) =>
   x === null || x === undefined ? '–' : `${x.toFixed(digits)}`
 
