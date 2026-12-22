@@ -28,7 +28,7 @@ import { profilePlatform, usePlayerProfile } from '../import/useProfile'
 import { CoachPanel } from '../components/CoachPanel'
 import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
 import { gamePrompt } from '../coach/prompt'
-import { ArrowLeft, ArrowUpDown, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardCopy, Download, Ellipsis, Link2, List, MessageCircle, Microscope, Play, Share2, StepForward, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardCopy, Download, Ellipsis, Link2, List, MessageCircle, Microscope, Play, RotateCcw, Share2, StepForward, X, type LucideIcon } from 'lucide-react'
 import { db, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
 import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
@@ -180,6 +180,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const [linePlaying, setLinePlaying] = useState(false)
   /** The line just after a move of it was guessed on the board: its reply plays next, unless the board moves on first. */
   const [guessReply, setGuessReply] = useState<Variation | null>(null)
+  // The last move you played into a side line, and the line as it was before it, to take it back to.
+  const [lineTry, setLineTry] = useState<{ prev: Variation | null; moves: VarMove[] } | null>(null)
   const abort = useRef<AbortController | null>(null)
 
   const reviews: MoveReview[] | undefined = savedAnalysis?.moves
@@ -434,6 +436,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const base = variation ?? { basePly: ply, moves: [], idx: 0 }
     const moves = [...base.moves.slice(0, base.idx), { uci, san: mv.san, fen: c.fen(), from, to }]
     setVariation({ basePly: base.basePly, moves, idx: moves.length })
+    setLineTry({ prev: variation, moves })
   }
 
   // ---- Coach ----
@@ -696,6 +699,17 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   // A try that falls short: the reply that punishes it.
   const triedVerdict = triedReview ? retryVerdict(triedReview.cls) : null
+  // Sitting on a move you just played into a side line (off the line shown, or past its end):
+  // it gets graded, and if it's an inaccuracy or worse it can be taken back and tried again.
+  const onLineTry = !!lineTry && !!variation && variation.moves === lineTry.moves && variation.idx === lineTry.moves.length
+  const lineTryReview = onLineTry ? varReviews[variation.idx - 1] : undefined
+  const canRetryLineMove = !!lineTryReview && RETRY_STOP_CLASSES.has(lineTryReview.cls)
+  const retryLineMove = () => {
+    if (!lineTry) return
+    setLinePlaying(false)
+    setVariation(lineTry.prev)
+    setLineTry(null)
+  }
   // Once graded, the line after the try goes on the board too, to step through like "Best move"
   // does: after a solve it shows the idea, after a miss how it gets punished.
   const afterPv = triedVerdict ? varAfter[0]?.lines[0]?.pv : undefined
@@ -802,6 +816,18 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       guideView = { kind: 'done', players: [side('w'), side('b')] }
     } else guideView = { kind: 'paused', review }
   }
+  // A move you played off the line takes over the panel until you step away from it.
+  if (guideView && onLineTry && variation) {
+    const san = variation.moves[variation.idx - 1].san
+    guideView = !lineTryReview
+      ? { kind: 'grading', san }
+      : {
+          kind: 'lineMove',
+          // A move worth retrying keeps the better move hidden, like a retry does.
+          review: canRetryLineMove ? { ...lineTryReview, coach: withoutAnswer(lineTryReview.coach, lineTryReview.bestSan) } : lineTryReview,
+          canRetry: canRetryLineMove,
+        }
+  }
   const guideTitle = drill ? `Retry ${drill.idx + 1} / ${drill.queue.length}` : retry ? 'Retry' : 'Game review'
   const guideProps = guideView && {
     view: guideView,
@@ -815,6 +841,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     line: lineState,
     onPlayLine: toggleLine,
     onTryAgain: () => retry && retryAt(retry.ply),
+    onRetryLineMove: retryLineMove,
     onContinue: continueGuide,
     onSummary: backToSummary,
     // Retry mistakes started from the summary, so leaving it goes back there.
@@ -822,6 +849,12 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     onNextGame: nextGame ? goNext : undefined,
   }
   const guidePanel = guideProps ? <GuidedPanel {...guideProps} /> : null
+  const retryLineButton = canRetryLineMove ? (
+    <button className="btn-ghost flex w-full items-center justify-center gap-1.5" onClick={retryLineMove}>
+      <RotateCcw className="h-4 w-4" aria-hidden />
+      Retry this move
+    </button>
+  ) : null
 
   // ---- Phones: a top bar with the way back, and the review's buttons in a footer ----
   const openTab = (t: 'moves' | 'coach') => {
@@ -1019,8 +1052,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           ) : null
         ) : (
           review && (
-            <div className="mt-3 lg:hidden">
+            <div className="mt-3 space-y-2 lg:hidden">
               <CoachCard review={review} />
+              {retryLineButton}
             </div>
           )
         )}
@@ -1121,8 +1155,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           {guidePanel ? null : (
             <>
               {review && (
-                <div className="hidden lg:block">
+                <div className="hidden space-y-2 lg:block">
                   <CoachCard review={review} />
+                  {retryLineButton}
                 </div>
               )}
               {tab === 'review' && summary && ply === 0 && !variation && (
