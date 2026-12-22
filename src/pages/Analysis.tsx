@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { gameAccuracy } from '../analysis/accuracy'
 import { useTreeReview } from '../analysis/lineReview'
+import { terminalEval } from '../analysis/reviewGame'
 import { addLine, deleteMove, lineThrough, newTree, onMainLine, parentOf, parseTree, pathTo, promote, ROOT, serializeTree, type MoveTree } from '../analysis/moveTree'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
@@ -98,7 +99,8 @@ export default function AnalysisPage() {
   const chess = useMemo(() => new Chess(fen), [fen])
   const live = useLiveAnalysis(fen, liveOn)
   const storedEval = evalOf(fen)
-  const barScore = live.lines[0] ?? storedEval?.lines[0]
+  // The engine gives no line once the game is over (mate, stalemate), so that's read off the board.
+  const barScore = live.lines[0] ?? storedEval?.lines[0] ?? terminalEval(fen)?.lines[0]
 
   // The line through the current move, as the strip, graph and accuracy show it.
   const line = useMemo(() => lineThrough(tree, current), [tree, current])
