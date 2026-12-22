@@ -6,7 +6,7 @@ import { parseGame, reviewGame, terminalEval, type ReviewProgress } from '../ana
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
-import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, retryVerdict, showsBestInLine, withoutAnswer } from '../analysis/guided'
+import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, retryVerdict, withoutAnswer } from '../analysis/guided'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
@@ -62,8 +62,6 @@ interface Variation {
   basePly: number
   moves: VarMove[]
   idx: number // number of variation moves currently applied (0 = at base)
-  /** Where your own moves start: moves from here on were played on the board, off any line shown. */
-  own?: number
 }
 
 const NO_REVIEWS: MoveReview[] = []
@@ -268,11 +266,17 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const retryTarget = retry ? reviews?.[retry.ply - 1] : undefined
   // The move the guide has stopped on, not yet retried: the guided review's stop, or the drill's mistake.
   const stopPly = retry ? null : walk ? (walk.playing ? null : walk.stop) : drill ? drill.queue[drill.idx] : null
-  // Off the line shown, on your own moves: the engine's arrows are back, there's nothing to give away.
-  const ownRoute = !!variation && variation.own !== undefined && variation.idx > variation.own
-  // Off while retrying (its lines would give the answer away), unless you're on your own route,
-  // and while the guided review plays.
-  const live = useLiveAnalysis(fen, liveOn && !reviewing && (retry === null || ownRoute) && !walk?.playing)
+  // On the game's own positions the engine would give the answer away before you've looked for
+  // it: its arrows and lines wait until a side line has left the game.
+  const offGame =
+    !!variation &&
+    leftGame(
+      parsed.moves.map(moveToUci),
+      variation.basePly,
+      variation.moves.slice(0, variation.idx).map((m) => m.uci),
+    )
+  // Off at the position being retried (its lines would give the answer away), and while the guided review plays.
+  const live = useLiveAnalysis(fen, liveOn && !reviewing && (retry === null || offGame) && !walk?.playing)
 
   // Moves tried in a side line get rated like the game's own, a retry's tries included.
   const { reviews: varReviews, after: varAfter } = useVariationReview(
@@ -354,8 +358,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       }
     }
     if (moves.length === base.idx) return
-    const own = base.own !== undefined && base.own < base.idx ? base.own : undefined
-    setVariation({ basePly: base.basePly, moves, idx: base.idx + 1, own })
+    setVariation({ basePly: base.basePly, moves, idx: base.idx + 1 })
     playSound(soundForSan(moves[base.idx].san))
   }, [fen, variation, ply])
 
@@ -428,9 +431,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     }
     const base = variation ?? { basePly: ply, moves: [], idx: 0 }
     const moves = [...base.moves.slice(0, base.idx), { uci, san: mv.san, fen: c.fen(), from, to }]
-    // Your route starts at your first move off the line, and keeps going as you play on.
-    const own = base.own !== undefined && base.own < base.idx ? base.own : base.idx
-    setVariation({ basePly: base.basePly, moves, idx: moves.length, own })
+    setVariation({ basePly: base.basePly, moves, idx: moves.length })
     setLineTry({ prev: variation, moves })
   }
 
@@ -661,17 +662,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const h = parseUci(hoverHuman)
     shapes.push({ orig: h.from as Key, dest: h.to as Key, brush: 'human' })
   }
-  // On the game's own positions the engine's arrows would give the answer away before you've
-  // looked for it: they wait until a side line has left the game.
-  const offGame =
-    !!variation &&
-    leftGame(
-      parsed.moves.map(moveToUci),
-      variation.basePly,
-      variation.moves.slice(0, variation.idx).map((m) => m.uci),
-    )
-  /** Off the game with nothing left to guess: the engine is there to explore with. */
-  const exploring = offGame && (!retry || ownRoute)
   // While retrying, and on a side-line move you could retry, the better move stays hidden too.
   const spoilers = offGame && (!retry || retry.shown) && !canRetryLineMove
   // The card's text follows the arrows: no "Best was Nf3." while they're hidden.
@@ -719,8 +709,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   // The live engine draws the best move; before it has one, the eval the line's last move was graded with.
   const arrowSource = live.lines[0]?.pv?.[0] ? live.lines : (lineEval?.lines ?? [])
-  // A retry's line keeps your own next moves for you to guess, but not the replies to them.
-  const showBestMove = offGame && !linePlaying && (exploring || (!punishing && showsBestInLine(variation.idx, variation.moves.length)))
+  // A try being graded waits for its verdict, which has an arrow of its own if it falls short.
+  const showBestMove = offGame && !linePlaying && !punishing && !(tried && !triedVerdict)
   // The coach's drawings replace the engine arrow while they are up.
   if (coachShapes.length && !retry) shapes.push(...coachShapes)
   else if (settings.showBestArrow && showBestMove && arrowSource[0]?.pv?.[0]) {
@@ -1211,9 +1201,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           </div>
         )}
 
-        {/* Engine lines: on the Moves tab, and in the review once you're off the game exploring. Human moves stay on the Moves tab. */}
+        {/* Engine lines: on the Moves tab, and in the review once you're off the game. Human moves stay on the Moves tab. */}
         {/* Phones: under the tabs, beside the board, rather than below the whole move list. */}
-        {(tab === 'moves' || exploring) && (
+        {(tab === 'moves' || offGame) && (
         <div className="border-t border-black/5 p-3 max-lg:-order-1 max-lg:border-t-0 max-lg:border-b dark:border-white/5">
           <div className="mb-1 flex items-center justify-between">
             <label className="flex items-center gap-2 text-xs font-medium">
@@ -1226,7 +1216,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </span>
             )}
           </div>
-          {liveOn && !reviewing && (retry === null || ownRoute) && (
+          {liveOn && !reviewing && (retry === null || offGame) && (
             <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={playLine} />
           )}
           {live.error && <div className="text-xs text-red-500">{live.error}</div>}

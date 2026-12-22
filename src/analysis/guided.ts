@@ -33,15 +33,6 @@ export function leftGame(game: readonly string[], basePly: number, line: readonl
   return line.some((uci, i) => uci !== game[basePly + i])
 }
 
-/**
- * May the best move be shown `idx` moves into a retry's line of `length` moves? The line starts
- * with your own side's move, and your next moves in it are left for you to guess. The other
- * side's reply gives nothing away, and at the line's end there's nothing left to guess.
- */
-export function showsBestInLine(idx: number, length: number): boolean {
-  return idx > 0 && (idx % 2 === 1 || idx >= length)
-}
-
 export type RetryVerdict = 'solved' | 'close' | 'wrong'
 
 /** How a move tried in a retry went: excellent or better solves it, good is close. */
