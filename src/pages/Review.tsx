@@ -62,6 +62,8 @@ interface Variation {
   basePly: number
   moves: VarMove[]
   idx: number // number of variation moves currently applied (0 = at base)
+  /** Where your own moves start: moves from here on were played on the board, off any line shown. */
+  own?: number
 }
 
 const NO_REVIEWS: MoveReview[] = []
@@ -290,8 +292,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const retryTarget = retry ? reviews?.[retry.ply - 1] : undefined
   // The move the guide has stopped on, not yet retried: the guided review's stop, or the drill's mistake.
   const stopPly = retry ? null : walk ? (walk.playing ? null : walk.stop) : drill ? drill.queue[drill.idx] : null
-  // Off while retrying (its lines would give the answer away) and while the guided review plays.
-  const live = useLiveAnalysis(fen, liveOn && !reviewing && retry === null && !walk?.playing)
+  // Off the line shown, on your own moves: the engine's arrows are back, there's nothing to give away.
+  const ownRoute = !!variation && variation.own !== undefined && variation.idx > variation.own
+  // Off while retrying (its lines would give the answer away), unless you're on your own route,
+  // and while the guided review plays.
+  const live = useLiveAnalysis(fen, liveOn && !reviewing && (retry === null || ownRoute) && !walk?.playing)
 
   // Moves tried in a side line get rated like the game's own, a retry's tries included.
   const { reviews: varReviews, after: varAfter } = useVariationReview(
@@ -303,6 +308,17 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const tried = retry && !retry.shown && variation && variation.basePly === retry.ply - 1 ? variation.moves[0] : null
   const triedReview = tried ? varReviews[0] : undefined
   const review = mainReview ?? (variation && variation.idx > 0 ? varReviews[variation.idx - 1] : undefined)
+  // Sitting on a move you just played into a side line (off the line shown, or past its end):
+  // it gets graded, and if it's an inaccuracy or worse it can be taken back and tried again.
+  const onLineTry = !!lineTry && !!variation && variation.moves === lineTry.moves && variation.idx === lineTry.moves.length
+  const lineTryReview = onLineTry ? varReviews[variation.idx - 1] : undefined
+  const canRetryLineMove = !!lineTryReview && RETRY_STOP_CLASSES.has(lineTryReview.cls)
+  const retryLineMove = () => {
+    if (!lineTry) return
+    setLinePlaying(false)
+    setVariation(lineTry.prev)
+    setLineTry(null)
+  }
   // The move that led to the current position, in the game or in the side line.
   const shownMove = mainMove ?? varMove
 
@@ -362,7 +378,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       }
     }
     if (moves.length === base.idx) return
-    setVariation({ basePly: base.basePly, moves, idx: base.idx + 1 })
+    const own = base.own !== undefined && base.own < base.idx ? base.own : undefined
+    setVariation({ basePly: base.basePly, moves, idx: base.idx + 1, own })
     playSound(soundForSan(moves[base.idx].san))
   }, [fen, variation, ply])
 
@@ -435,7 +452,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     }
     const base = variation ?? { basePly: ply, moves: [], idx: 0 }
     const moves = [...base.moves.slice(0, base.idx), { uci, san: mv.san, fen: c.fen(), from, to }]
-    setVariation({ basePly: base.basePly, moves, idx: moves.length })
+    // Your route starts at your first move off the line, and keeps going as you play on.
+    const own = base.own !== undefined && base.own < base.idx ? base.own : base.idx
+    setVariation({ basePly: base.basePly, moves, idx: moves.length, own })
     setLineTry({ prev: variation, moves })
   }
 
@@ -687,7 +706,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // At a stop you could retry, and while retrying, the better-move arrow would give the answer
   // away: it waits for "Best move".
   const atRetryStop = stopPly === ply && ply > 0 && !variation && !retry && !!reviews && RETRY_STOP_CLASSES.has(reviews[ply - 1].cls)
-  const spoilers = (!retry || retry.shown) && !atRetryStop
+  const spoilers = (!retry || retry.shown) && !atRetryStop && !canRetryLineMove
   if (review && shownMove) {
     shapes.push({ orig: shownMove.to as Key, customSvg: { html: classBadgeSvg(review.cls), center: 'orig' } })
     highlights.set(shownMove.from, `cls-${review.cls}`)
@@ -699,17 +718,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   // A try that falls short: the reply that punishes it.
   const triedVerdict = triedReview ? retryVerdict(triedReview.cls) : null
-  // Sitting on a move you just played into a side line (off the line shown, or past its end):
-  // it gets graded, and if it's an inaccuracy or worse it can be taken back and tried again.
-  const onLineTry = !!lineTry && !!variation && variation.moves === lineTry.moves && variation.idx === lineTry.moves.length
-  const lineTryReview = onLineTry ? varReviews[variation.idx - 1] : undefined
-  const canRetryLineMove = !!lineTryReview && RETRY_STOP_CLASSES.has(lineTryReview.cls)
-  const retryLineMove = () => {
-    if (!lineTry) return
-    setLinePlaying(false)
-    setVariation(lineTry.prev)
-    setLineTry(null)
-  }
   // Once graded, the line after the try goes on the board too, to step through like "Best move"
   // does: after a solve it shows the idea, after a miss how it gets punished.
   const afterPv = triedVerdict ? varAfter[0]?.lines[0]?.pv : undefined
@@ -742,10 +750,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // On a reviewed position the arrow is the review's best move, the one the next move's
   // label was judged against, so the two can't disagree; the live engine's lines below
   // can still prefer another move. Off the reviewed game, the live engine draws it.
-  const arrowSource = storedEval?.lines[0]?.pv?.[0] ? storedEval.lines : live.lines
+  // In a side line before the live engine has a move, the eval its last move was graded with.
+  const arrowSource = storedEval?.lines[0]?.pv?.[0] ? storedEval.lines : live.lines[0]?.pv?.[0] ? live.lines : (lineEval?.lines ?? [])
   // The coach's drawings replace the engine arrow while they are up.
   if (coachShapes.length && !retry) shapes.push(...coachShapes)
-  else if (settings.showBestArrow && !retry && arrowSource[0]?.pv?.[0]) {
+  else if (settings.showBestArrow && (!retry || ownRoute) && arrowSource[0]?.pv?.[0]) {
     const b = parseUci(arrowSource[0].pv[0])
     shapes.push({ orig: b.from as Key, dest: b.to as Key, brush: 'best' })
   }
@@ -1254,7 +1263,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </span>
             )}
           </div>
-          {liveOn && !reviewing && retry === null && (
+          {liveOn && !reviewing && (retry === null || ownRoute) && (
             <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={playLine} />
           )}
           {live.error && <div className="text-xs text-red-500">{live.error}</div>}
