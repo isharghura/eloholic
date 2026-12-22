@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStop, nextStop, retryVerdict, withoutAnswer } from './guided'
+import { isStop, leftGame, nextStop, retryVerdict, withoutAnswer } from './guided'
 import type { MoveClass, MoveReview } from './types'
 
 const moves = (classes: MoveClass[]): MoveReview[] =>
@@ -46,5 +46,20 @@ describe('retry verdicts', () => {
     expect(withoutAnswer('h3 misses a fork with Nd5.', 'Nd5')).toBe('h3 misses a fork.')
     expect(withoutAnswer('h3 misses a chance to win material with Nd5.', 'Nd5')).toBe('h3 misses a chance to win material.')
     expect(withoutAnswer('Qd2 is a good move.', undefined)).toBe('Qd2 is a good move.')
+  })
+})
+
+describe('leaving the game', () => {
+  const game = ['e2e4', 'e7e5', 'g1f3', 'b8c6']
+
+  it('is still the game while a line repeats its moves', () => {
+    expect(leftGame(game, 2, [])).toBe(false)
+    expect(leftGame(game, 2, ['g1f3', 'b8c6'])).toBe(false)
+  })
+
+  it('has left once a move differs, or the game has ended', () => {
+    expect(leftGame(game, 2, ['f1c4'])).toBe(true)
+    expect(leftGame(game, 2, ['g1f3', 'g8f6', 'f1c4'])).toBe(true)
+    expect(leftGame(game, 4, ['f1b5'])).toBe(true)
   })
 })
