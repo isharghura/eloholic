@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { parseGame, reviewGame, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
@@ -28,7 +28,7 @@ import { profilePlatform, usePlayerProfile } from '../import/useProfile'
 import { CoachPanel } from '../components/CoachPanel'
 import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
 import { gamePrompt } from '../coach/prompt'
-import { ArrowLeft, ArrowUpDown, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardCopy, Download, Ellipsis, Link2, List, MessageCircle, Microscope, Play, RotateCcw, Share2, StepForward, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardCopy, Download, Ellipsis, Link2, List, MessageCircle, Play, RotateCcw, Share2, StepForward, X, type LucideIcon } from 'lucide-react'
 import { db, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
 import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
@@ -67,18 +67,6 @@ interface Variation {
 }
 
 const NO_REVIEWS: MoveReview[] = []
-
-/** Where the review was when the analysis board was opened from it, to pick up from on the way back. */
-interface Resume {
-  gameId: string
-  ply: number
-  variation: Variation | null
-  orientation: 'white' | 'black'
-  tab: 'review' | 'moves' | 'coach'
-  walk: { playing: boolean; stop: number | null; done: boolean } | null
-  drill: { queue: number[]; idx: number } | null
-  retry: { ply: number; shown: boolean } | null
-}
 
 const PROGRESS_MS = 250
 
@@ -147,35 +135,23 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
 
   const [search] = useSearchParams()
-  const location = useLocation()
-  // Back from the analysis board (its button or the browser's): pick up where the review was.
-  // It's kept in this review's history entry, so it can't turn up anywhere else.
-  const [resume] = useState(() => {
-    const r = (location.state as { resume?: Resume } | null)?.resume
-    return r?.gameId === game.id ? r : null
-  })
-  // Used once: a refresh later starts from the URL as usual.
-  useEffect(() => {
-    if (resume) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const [ply, setPly] = useState(() => Math.max(0, Math.min(n, resume?.ply ?? (Number(search.get('ply')) || 0))))
-  const [variation, setVariation] = useState<Variation | null>(resume?.variation ?? null)
+  const [ply, setPly] = useState(() => Math.max(0, Math.min(n, Number(search.get('ply')) || 0)))
+  const [variation, setVariation] = useState<Variation | null>(null)
   const [orientation, setOrientation] = useState<'white' | 'black'>(() =>
-    resume?.orientation ?? (search.get('o') === 'b' ? 'black' : search.get('o') === 'w' ? 'white' : (game.userColor ?? 'white')),
+    search.get('o') === 'b' ? 'black' : search.get('o') === 'w' ? 'white' : (game.userColor ?? 'white'),
   )
   const [progress, setProgress] = useState<ReviewProgress | null>(null)
   const [partial, setPartial] = useState<PositionEval[]>([])
   const [error, setError] = useState<string | null>(null)
   const [liveOn, setLiveOn] = useState(true)
   const [humanPick, setHumanPick] = useState<{ fen: string; uci: string } | null>(null)
-  const [tab, setTab] = useState<'review' | 'moves' | 'coach'>(resume?.tab ?? 'review')
+  const [tab, setTab] = useState<'review' | 'moves' | 'coach'>('review')
   /** The guided review: playing the game, or stopped at one of your moves (`stop`), or finished. */
-  const [walk, setWalk] = useState<{ playing: boolean; stop: number | null; done: boolean } | null>(resume?.walk ?? null)
+  const [walk, setWalk] = useState<{ playing: boolean; stop: number | null; done: boolean } | null>(null)
   /** "Retry your mistakes": the plies to retry, and which one is up. */
-  const [drill, setDrill] = useState<{ queue: number[]; idx: number } | null>(resume?.drill ?? null)
+  const [drill, setDrill] = useState<{ queue: number[]; idx: number } | null>(null)
   /** Retrying the move at `ply` (1-based) from the position before it; `shown` once the best line is on the board. */
-  const [retry, setRetry] = useState<{ ply: number; shown: boolean } | null>(resume?.retry ?? null)
+  const [retry, setRetry] = useState<{ ply: number; shown: boolean } | null>(null)
   /** Retry mistakes shows each mistake being played before it's retried: the ply it plays in at. */
   const [mistakeIn, setMistakeIn] = useState<number | null>(null)
   /** Playing the side line on the board a move at a time (a found or best move's line, or why a move was good). */
@@ -667,24 +643,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     showBoard()
   }
 
-  /** The position on the analysis board, remembering where the review was for the way back. */
-  const openAnalysis = () => {
-    const at: Resume = {
-      gameId: game.id,
-      ply,
-      variation,
-      orientation,
-      tab,
-      // Back paused on the same move, not playing on by itself.
-      walk: walk && { ...walk, playing: false },
-      drill,
-      retry,
-    }
-    // BrowserRouter writes history at once, so the review's entry holds this before the page changes.
-    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: { resume: at } })
-    navigate(`/analysis?${new URLSearchParams({ fen, ...(orientation === 'black' ? { o: 'b' } : {}) })}`, { state: { fromReview: true } })
-  }
-
   // ---- Board decorations ----
   const lastMove: [string, string] | undefined = varMove
     ? [varMove.from, varMove.to]
@@ -712,6 +670,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       variation.basePly,
       variation.moves.slice(0, variation.idx).map((m) => m.uci),
     )
+  /** Off the game with nothing left to guess: the engine is there to explore with. */
+  const exploring = offGame && (!retry || ownRoute)
   // While retrying, and on a side-line move you could retry, the better move stays hidden too.
   const spoilers = offGame && (!retry || retry.shown) && !canRetryLineMove
   // The card's text follows the arrows: no "Best was Nf3." while they're hidden.
@@ -760,7 +720,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // The live engine draws the best move; before it has one, the eval the line's last move was graded with.
   const arrowSource = live.lines[0]?.pv?.[0] ? live.lines : (lineEval?.lines ?? [])
   // A retry's line keeps your own next moves for you to guess, but not the replies to them.
-  const showBestMove = offGame && !linePlaying && (!retry || ownRoute || (!punishing && showsBestInLine(variation.idx, variation.moves.length)))
+  const showBestMove = offGame && !linePlaying && (exploring || (!punishing && showsBestInLine(variation.idx, variation.moves.length)))
   // The coach's drawings replace the engine arrow while they are up.
   if (coachShapes.length && !retry) shapes.push(...coachShapes)
   else if (settings.showBestArrow && showBestMove && arrowSource[0]?.pv?.[0]) {
@@ -882,7 +842,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   const menu: MenuItem[] = [
     { label: 'Flip board', icon: ArrowUpDown, onClick: () => setOrientation((o) => (o === 'white' ? 'black' : 'white')) },
-    { label: 'Open on the analysis board', icon: Microscope, onClick: openAnalysis },
     ...(nextGame ? [{ label: `Next game: ${opponentLabel(nextGame)}`, icon: StepForward, onClick: goNext }] : []),
     { label: 'Moves and engine lines', icon: List, onClick: () => openTab('moves') },
     { label: 'Ask the coach', icon: MessageCircle, onClick: () => openTab('coach') },
@@ -1043,11 +1002,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
           <NavButton icon={ChevronsRight} title="End (↓)" onClick={() => goto(n)} />
           <NavButton icon={ArrowUpDown} title="Flip board (f)" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} />
-          <NavButton
-            icon={Microscope}
-            title="Open this position on the analysis board"
-            onClick={openAnalysis}
-          />
           {nextGame && (
             <button
               className="btn-ghost flex h-11 shrink-0 items-center gap-0.5 px-3 text-sm font-medium text-accent sm:h-10"
@@ -1257,9 +1211,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           </div>
         )}
 
-        {/* Engine lines and human moves: for free analysis on the Moves tab, not in the way of the review. */}
+        {/* Engine lines: on the Moves tab, and in the review once you're off the game exploring. Human moves stay on the Moves tab. */}
         {/* Phones: under the tabs, beside the board, rather than below the whole move list. */}
-        {tab === 'moves' && (
+        {(tab === 'moves' || exploring) && (
         <div className="border-t border-black/5 p-3 max-lg:-order-1 max-lg:border-t-0 max-lg:border-b dark:border-white/5">
           <div className="mb-1 flex items-center justify-between">
             <label className="flex items-center gap-2 text-xs font-medium">
@@ -1277,33 +1231,37 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           )}
           {live.error && <div className="text-xs text-red-500">{live.error}</div>}
           {reviewing && <div className="text-xs text-stone-500">Live engine pauses while the review runs.</div>}
-          <label className="mt-2 flex items-center gap-2 text-xs font-medium" title="Maia-3 predicts what players of a given rating would play">
-            <input type="checkbox" checked={settings.humanMoves} onChange={(e) => settings.set({ humanMoves: e.target.checked })} />
-            Human moves (Maia)
-          </label>
-          {showHuman && (
-            <div className="mt-1">
-              <HumanMoves
-                fen={fen}
-                ratings={{ w: game.white.rating, b: game.black.rating }}
-                engineBest={(!variation ? positions[ply]?.lines[0]?.move : undefined) || live.lines[0]?.pv[0]}
-                nextPlayed={!variation && parsed.moves[ply] ? moveToUci(parsed.moves[ply]) : undefined}
-                last={
-                  mainMove
-                    ? {
-                        fenBefore: mainMove.before,
-                        uci: moveToUci(mainMove),
-                        san: mainMove.san,
-                        cls: review?.cls,
-                        bestUci: review?.bestUci,
-                        bestSan: review?.bestSan,
-                      }
-                    : undefined
-                }
-                selected={hoverHuman}
-                onHover={(uci) => setHumanPick(uci ? { fen, uci } : null)}
-              />
-            </div>
+          {tab === 'moves' && (
+            <>
+              <label className="mt-2 flex items-center gap-2 text-xs font-medium" title="Maia-3 predicts what players of a given rating would play">
+                <input type="checkbox" checked={settings.humanMoves} onChange={(e) => settings.set({ humanMoves: e.target.checked })} />
+                Human moves (Maia)
+              </label>
+              {showHuman && (
+                <div className="mt-1">
+                  <HumanMoves
+                    fen={fen}
+                    ratings={{ w: game.white.rating, b: game.black.rating }}
+                    engineBest={(!variation ? positions[ply]?.lines[0]?.move : undefined) || live.lines[0]?.pv[0]}
+                    nextPlayed={!variation && parsed.moves[ply] ? moveToUci(parsed.moves[ply]) : undefined}
+                    last={
+                      mainMove
+                        ? {
+                            fenBefore: mainMove.before,
+                            uci: moveToUci(mainMove),
+                            san: mainMove.san,
+                            cls: review?.cls,
+                            bestUci: review?.bestUci,
+                            bestSan: review?.bestSan,
+                          }
+                        : undefined
+                    }
+                    selected={hoverHuman}
+                    onHover={(uci) => setHumanPick(uci ? { fen, uci } : null)}
+                  />
+                </div>
+              )}
+            </>
           )}
         </div>
         )}
