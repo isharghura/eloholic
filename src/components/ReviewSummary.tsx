@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { CLASS_ORDER, type MoveClass, type MoveReview, type ReviewSummary as Summary } from '../analysis/types'
 import type { GameRecord, Player } from '../db/db'
 import { PHASES, type Phase } from '../lib/chess'
-import { formatDate } from '../lib/format'
+import { formatDate, formatTime } from '../lib/format'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
 import { profilePlatform, usePlayerProfile } from '../import/useProfile'
@@ -40,7 +40,12 @@ export function ReviewSummary(props: {
     <div className="space-y-4">
       <h2 className="text-center text-lg font-bold tracking-tight">The Autopsy</h2>
       <div className="-mt-3 text-center text-xs text-stone-500">
-        {summary.opening ? `${summary.opening.eco} · ${summary.opening.name}` : 'Unknown opening'} · {formatDate(game.date)}
+        {summary.opening ? `${summary.opening.eco} · ${summary.opening.name}` : 'Unknown opening'} ·{' '}
+        <span className="whitespace-nowrap">
+          {formatDate(game.date)}
+          {/* Pasted PGNs usually carry only a date (stored as midnight), so no time for them. */}
+          {game.platform !== 'pgn' && ` at ${formatTime(game.date)}`}
+        </span>
       </div>
 
       {/* Players and accuracy */}
