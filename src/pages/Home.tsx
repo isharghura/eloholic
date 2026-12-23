@@ -2,10 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { myGames, weeklyReport } from '../stats/weekly'
-import { WeeklyReportCard } from '../components/WeeklyReport'
-import { WorkOnCard } from '../components/WorkOn'
-import { DailyPuzzleCard } from '../components/DailyPuzzle'
+import { NextUp } from '../components/NextUp'
 import { db, type GameRecord } from '../db/db'
 import { useImport } from '../import/importStore'
 import { gameFromPgn } from '../import/pgn'
@@ -19,12 +16,13 @@ import { AccountChips, OtherSiteNudge, SyncLine } from '../components/AccountSyn
 import { AccountForm } from '../components/AccountForm'
 import { useAutoSync } from '../import/useAutoSync'
 import { useBatch } from '../analysis/batch'
-import { formatDate } from '../lib/format'
 import { track } from '../lib/analytics'
 import { isSeen, useSeen } from '../lib/seen'
 import { setGamesBadge } from '../lib/reminders'
 
+/** Games looked at for new ones, and how many are listed. */
 const RECENT = 10
+const SHOWN = 5
 
 export default function Home() {
   const accounts = useSettings((s) => s.accounts)
@@ -129,7 +127,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
     setAdded({ account: { platform: account.platform, username: account.username.trim().toLowerCase() }, newGames })
   }
   const [pgnOpen, setPgnOpen] = useState(false)
-  const days = useMemo(() => groupByDay(games ?? []), [games])
+  const shown = (games ?? []).slice(0, SHOWN)
   const syncing = !!imp.running || !!imp.queue
   const seen = useSeen()
   const navigate = useNavigate()
@@ -145,11 +143,11 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 p-4 py-6 sm:py-8">
+    <div className="mx-auto max-w-4xl space-y-5 p-4">
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <div className="min-w-0 max-w-full space-y-0.5">
-            <h1 className="font-display text-2xl font-semibold">Your latest games</h1>
+            <h1 className="text-3xl">Your latest games</h1>
             <SyncLine />
           </div>
           {unseen.length > 0 && (
@@ -170,26 +168,19 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
           <AddedLine {...added} onShow={() => pick(added.account)} onClose={() => setAdded(null)} />
         ) : (
           // Only alongside games: on an empty list the way forward is the button in the list.
-          days.length > 0 && !filter && <OtherSiteNudge onAdd={(site) => openAdd('nudge', site)} />
+          shown.length > 0 && !filter && <OtherSiteNudge onAdd={(site) => openAdd('nudge', site)} />
         )}
-        {days.length > 0 ? (
+        {shown.length > 0 ? (
           <div className="card divide-y divide-black/5 dark:divide-white/5">
-            {days.map(({ label, games: dayGames }) => (
-              <div key={label}>
-                <div className="bg-black/[0.02] px-4 py-1.5 text-xs font-medium text-muted dark:bg-white/[0.02]">{label}</div>
-                <div className="divide-y divide-black/5 dark:divide-white/5">
-                  {dayGames.map((g) => (
-                    <GameRow
-                      key={g.id}
-                      game={g}
-                      onOpen={() => track('home_game_opened', { index: ids.indexOf(g.id), fresh: !isSeen(seen, g), filtered: !!filter })}
-                      summary={summaries?.get(g.id)}
-                      reviewing={active.includes(g.id) || queued.includes(g.id)}
-                      fresh={!isSeen(seen, g)}
-                    />
-                  ))}
-                </div>
-              </div>
+            {shown.map((g, index) => (
+              <GameRow
+                key={g.id}
+                game={g}
+                onOpen={() => track('home_game_opened', { index, fresh: !isSeen(seen, g), filtered: !!filter })}
+                summary={summaries?.get(g.id)}
+                reviewing={active.includes(g.id) || queued.includes(g.id)}
+                fresh={!isSeen(seen, g)}
+              />
             ))}
           </div>
         ) : (
@@ -210,20 +201,14 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
             )}
           </div>
         )}
-        {days.length > 0 && !filter && (
-          <div className="text-right">
-            <Link to="/games" className="text-sm underline">
-              All games →
-            </Link>
-          </div>
+        {shown.length > 0 && !filter && (
+          <Link to="/games" className="inline-block text-sm underline">
+            All games
+          </Link>
         )}
       </section>
 
-      <WorkOnCard />
-
-      <DailyPuzzleCard />
-
-      <HomeWeek />
+      <NextUp />
 
       <section className="space-y-3">
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
@@ -260,22 +245,6 @@ function AddedLine({ account, newGames, onShow, onClose }: { account: Account; n
       </button>
     </div>
   )
-}
-
-/** Games split under "Today", "Yesterday" or the date, newest first. */
-function groupByDay(games: GameRecord[]): { label: string; games: GameRecord[] }[] {
-  const startOf = (ms: number) => new Date(ms).setHours(0, 0, 0, 0)
-  const today = startOf(Date.now())
-  const yesterday = startOf(today - 1)
-  const out: { label: string; games: GameRecord[] }[] = []
-  for (const g of games) {
-    const day = startOf(g.date)
-    const label = day === today ? 'Today' : day === yesterday ? 'Yesterday' : formatDate(g.date)
-    const last = out[out.length - 1]
-    if (last?.label === label) last.games.push(g)
-    else out.push({ label, games: [g] })
-  }
-  return out
 }
 
 function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
@@ -321,24 +290,4 @@ function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
       </div>
     </div>
   )
-}
-
-function HomeWeek() {
-  const all = useLiveQuery(() => db.games.toArray(), [])
-  const analyses = useLiveQuery(() => db.analyses.toArray(), [])
-  const attempts = useLiveQuery(() => db.puzzleAttempts.toArray(), [])
-  const accounts = useSettings((s) => s.accounts)
-  const [weeksAgo, setWeeksAgo] = useState(0)
-  // The report is for "now"; fixed per page load.
-  const [now] = useState(() => Date.now())
-  const games = useMemo(() => (all ? myGames(all, accounts) : null), [all, accounts])
-  const report = useMemo(
-    () =>
-      games && analyses && attempts
-        ? weeklyReport({ now, weeksAgo, games, analyses: new Map(analyses.map((a) => [a.gameId, a])), puzzleAttempts: attempts })
-        : null,
-    [games, analyses, attempts, now, weeksAgo],
-  )
-  if (!games || games.length === 0 || !report) return null
-  return <WeeklyReportCard r={report} onPrev={() => setWeeksAgo((w) => w + 1)} onNext={() => setWeeksAgo((w) => Math.max(0, w - 1))} canNext={weeksAgo > 0} />
 }

@@ -24,9 +24,9 @@ const DEPTHS = [
 
 function Section(props: { title: string; children: React.ReactNode; note?: string }) {
   return (
-    <section className="card space-y-4 p-5">
+    <section className="card space-y-4 p-4">
       <div>
-        <h2 className="font-semibold">{props.title}</h2>
+        <h2 className="text-lg">{props.title}</h2>
         {props.note && <p className="text-sm text-muted">{props.note}</p>}
       </div>
       {props.children}
@@ -36,13 +36,40 @@ function Section(props: { title: string; children: React.ReactNode; note?: strin
 
 function Row(props: { label: string; children: React.ReactNode; note?: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      {/* Beside its control where that fits; wide controls go to a line of their own. */}
+      <div className="min-w-0 flex-1 basis-48">
         <div className="text-sm font-medium">{props.label}</div>
         {props.note && <div className="text-xs text-muted">{props.note}</div>}
       </div>
       <div className="max-w-full">{props.children}</div>
     </div>
+  )
+}
+
+/** A row of small pictures to choose from, with the chosen one's name beside the label. */
+function Picker(props: { label: string; chosen?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="mb-2 text-sm">
+        <span className="font-medium">{props.label}</span> <span className="text-muted">{props.chosen}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">{props.children}</div>
+    </div>
+  )
+}
+
+function Choice(props: { name: string; on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={props.onClick}
+      title={props.name}
+      aria-label={props.name}
+      aria-pressed={props.on}
+      className={`h-11 w-11 overflow-hidden rounded-md ring-2 ring-offset-2 ring-offset-(--card) ${props.on ? 'ring-accent' : 'ring-transparent'}`}
+    >
+      {props.children}
+    </button>
   )
 }
 
@@ -63,8 +90,8 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 p-4">
-      <h1 className="text-2xl font-bold">Settings</h1>
+    <div className="mx-auto max-w-3xl space-y-4 p-4">
+      <h1 className="text-3xl">Settings</h1>
 
       <AccountsSettings />
 
@@ -87,36 +114,36 @@ export default function SettingsPage() {
         </Row>
       </Section>
 
-      <Section title="Board">
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+      <Section title="Look and sound">
+        <Row label="Theme">
+          <div className="flex gap-1">
+            {(['dark', 'light'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => s.set({ uiTheme: t })}
+                className={`btn capitalize ${s.uiTheme === t ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Picker label="Colours" chosen={BOARD_THEMES.find((t) => t.id === s.boardTheme)?.name}>
           {BOARD_THEMES.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => s.set({ boardTheme: t.id })}
-              className={`overflow-hidden rounded-lg ring-2 ${s.boardTheme === t.id ? 'ring-accent' : 'ring-transparent'}`}
-            >
-              <div className="aspect-square w-full" style={{ backgroundImage: boardSvg(t.light, t.dark), backgroundSize: '200%' }} />
-              <div className="py-1 text-xs">{t.name}</div>
-            </button>
+            <Choice key={t.id} name={t.name} on={s.boardTheme === t.id} onClick={() => s.set({ boardTheme: t.id })}>
+              <span className="block h-full w-full" style={{ backgroundImage: boardSvg(t.light, t.dark), backgroundSize: '200%' }} />
+            </Choice>
           ))}
-        </div>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        </Picker>
+        <Picker label="Pieces" chosen={PIECE_SETS.find((p) => p.id === s.pieceSet)?.name}>
           {PIECE_SETS.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => s.set({ pieceSet: p.id })}
-              title={p.license}
-              className={`rounded-lg p-2 ring-2 ${s.pieceSet === p.id ? 'ring-accent' : 'ring-black/5 dark:ring-white/5'}`}
-              style={{ background: 'var(--board-light)' }}
-            >
-              <div className="flex justify-center">
-                <img src={`/pieces/${p.id}/wN.svg`} className="h-10 w-10" alt="" />
-                <img src={`/pieces/${p.id}/bQ.svg`} className="h-10 w-10" alt="" />
-              </div>
-              <div className="text-xs text-stone-800">{p.name}</div>
-            </button>
+            <Choice key={p.id} name={p.name} on={s.pieceSet === p.id} onClick={() => s.set({ pieceSet: p.id })}>
+              <span className="block h-full w-full p-1" style={{ background: 'var(--board-dark)' }}>
+                <img src={`/pieces/${p.id}/wN.svg`} className="h-full w-full" alt="" />
+              </span>
+            </Choice>
           ))}
-        </div>
+        </Picker>
         <Row label="Coordinates">
           <input type="checkbox" checked={s.coordinates} onChange={(e) => s.set({ coordinates: e.target.checked })} />
         </Row>
@@ -131,27 +158,6 @@ export default function SettingsPage() {
             <option value={320}>Slow</option>
           </select>
         </Row>
-      </Section>
-
-      <Section title="Appearance">
-        <Row label="Theme">
-          <div className="flex gap-1">
-            {(['dark', 'light'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => s.set({ uiTheme: t })}
-                className={`btn capitalize ${s.uiTheme === t ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </Row>
-      </Section>
-
-      <RemindersSettings />
-
-      <Section title="Sound">
         <Row label="Move and game sounds">
           <input type="checkbox" checked={s.sound} onChange={(e) => s.set({ sound: e.target.checked })} />
         </Row>
@@ -171,7 +177,9 @@ export default function SettingsPage() {
         </Row>
       </Section>
 
-      <Section title="Data" note="Everything is stored locally in this browser. Export a backup to move it to another device.">
+      <RemindersSettings />
+
+      <Section title="Data" note="Everything is kept in this browser. Export a backup to move it to another device.">
         <div className="flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={doExport}>
             Export backup
@@ -215,7 +223,7 @@ export default function SettingsPage() {
 
       <details className="card group p-5" open={window.location.hash === '#advanced'}>
         <summary className="cursor-pointer select-none">
-          <h2 className="inline font-semibold">Advanced</h2>
+          <h2 className="inline text-lg">Advanced</h2>
           <span className="ml-2 text-sm font-normal text-muted">Engine, analysis depth, human-move model, imports</span>
         </summary>
         <div className="mt-5 space-y-6">

@@ -35,7 +35,7 @@ export default function Games() {
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-bold">Games</h1>
+        <h1 className="mr-auto text-3xl">Games</h1>
         <div className="sm:order-last">
           <RefreshAllButton />
         </div>

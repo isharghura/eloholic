@@ -10,7 +10,7 @@ import { slipPuzzle } from '../puzzles/slip'
 import { openingStats, repertoireTree, score, type OpeningRow, type TreeNode } from '../stats/compute'
 import { openingReport, type OpeningReportRow, type Verdict } from '../stats/openingReport'
 import { SLIP_DEPTH, moveLabel, numbered, openingSlips, type OpeningSlip } from '../stats/openingSlips'
-import { Card, Empty, WdlBar } from './statsUi'
+import { Empty, WdlBar } from './statsUi'
 import { MiniBoard } from './statsVisuals'
 
 /** Said on the row. An opening without one has too few games to judge, or hasn't been checked. */
@@ -282,14 +282,13 @@ function RepertoireExplorer(props: { games: GameRecord[]; color: 'white' | 'blac
   const myTurn = (path.length % 2 === 0) === (props.color === 'white')
 
   return (
-    <Card
-      title={props.family ?? `Your moves as ${props.color === 'white' ? 'White' : 'Black'}`}
-      action={
+    <section>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="text-lg">{props.family ?? `Your moves as ${props.color === 'white' ? 'White' : 'Black'}`}</h2>
         <button className="btn-ghost" onClick={props.onClose}>
           Back to openings
         </button>
-      }
-    >
+      </div>
       <div className="mb-3 flex flex-wrap items-center gap-1 font-mono text-sm">
         <button className="chip bg-black/5 dark:bg-white/5" onClick={() => setPath([])}>
           Start
@@ -324,6 +323,6 @@ function RepertoireExplorer(props: { games: GameRecord[]; color: 'white' | 'blac
           ))}
         </div>
       )}
-    </Card>
+    </section>
   )
 }

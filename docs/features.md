@@ -26,14 +26,14 @@
   - Pick a rating (600–2600) and the bot plays the moves real players at that rating tend to play, mistakes included. It samples from Maia-3's predictions.
   - Optional clock (1 min to 15|10), take-backs in untimed games, rematch.
   - Finished games are saved with clock data, one click from a full review. They don't count toward your stats.
-- **Your week** on the home page: results, accuracy and rating change against last week, your move of the week on a mini board, where your mistakes happen and puzzles solved. Step back through earlier weeks.
+- **Home**: your five latest games, then today's puzzle and the one habit most worth fixing.
 - **Import**:
   - chess.com and lichess by username, with incremental sync.
   - Or paste a PGN.
 - **Stats**, in four tabs:
-  - **Overview**: rating history, results as each colour, and the two findings most worth knowing.
+  - **Overview**: rating history, results as each colour, the two findings most worth knowing, and your week against the last one (with a picture to share).
   - **Openings**: every opening you play in one list, with your score and which to keep or fix, judged from the ratings and where you stand after move 12. Open one for its variations, a puzzle or an explorer of your own moves. Beside it, the slips you repeat, each with a game to look at and a puzzle to practise.
-  - **Mistakes**: how many in a typical game, in which phase, and your accuracy over time.
+  - **Mistakes**: how many in a typical game, in which phase, your accuracy over time, and the three habits costing you most.
   - **Habits**: your playing style, your best days and hours, results against weaker and stronger players, how you lose, and time per move.
 - **Puzzles**:
   - **Missed tactics**: generated from your recent games and checked for unique solutions with Stockfish.

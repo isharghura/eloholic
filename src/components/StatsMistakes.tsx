@@ -7,6 +7,7 @@ import { dateTick, formatDate, niceTicks } from '../lib/format'
 import type { MistakeProfile } from '../stats/compute'
 import { ClassIcon } from './ClassIcon'
 import { ChartTip, Empty } from './statsUi'
+import { WorkOnList } from './WorkOn'
 
 /** Games one press reviews. */
 const REVIEW_NEXT = 20
@@ -148,6 +149,7 @@ export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRec
               </div>
             </section>
           </div>
+          <WorkOnList />
         </>
       )}
     </div>

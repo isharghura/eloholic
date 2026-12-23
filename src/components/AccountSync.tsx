@@ -114,7 +114,7 @@ export function RefreshAllButton() {
   if (accounts.length === 0) return null
   const busy = !!imp.running || !!imp.queue
   return (
-    <button className="btn-primary px-4 py-2" disabled={busy} onClick={() => imp.syncAll()}>
+    <button className="btn-ghost px-4 py-2" disabled={busy} onClick={() => imp.syncAll()}>
       {busy ? 'Refreshing…' : accounts.length > 1 ? 'Refresh all accounts' : 'Refresh games'}
     </button>
   )

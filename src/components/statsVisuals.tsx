@@ -6,47 +6,6 @@ import { score, total, type Wdl } from '../stats/compute'
 // scale (green ↔ neutral grey ↔ red), always shipped with text or a tooltip so
 // colour is never the only cue.
 
-/** Win/draw/loss ring with the score in the middle; 2px gaps between segments. */
-export function WdlDonut({ w, size = 112, label }: { w: Wdl; size?: number; label?: string }) {
-  const t = total(w)
-  const r = size / 2 - 8
-  const c = 2 * Math.PI * r
-  const gap = t > 0 && [w.win, w.draw, w.loss].filter((x) => x > 0).length > 1 ? 3 : 0
-  let offset = 0
-  const segs = (['win', 'draw', 'loss'] as const)
-    .filter((k) => w[k] > 0)
-    .map((k) => {
-      const len = (w[k] / t) * c
-      const seg = { k, dash: Math.max(0, len - gap), offset }
-      offset += len
-      return seg
-    })
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }} title={`${w.win} wins · ${w.draw} draws · ${w.loss} losses`}>
-      <svg viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--chart-grid)" strokeWidth="10" />
-        {segs.map((s) => (
-          <circle
-            key={s.k}
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke={`var(--${s.k})`}
-            strokeWidth="10"
-            strokeDasharray={`${s.dash} ${c}`}
-            strokeDashoffset={-s.offset}
-          />
-        ))}
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
-        <span className={`font-bold tabular-nums ${size < 72 ? 'text-xs' : 'text-xl'}`}>{t ? `${score(w).toFixed(0)}%` : '–'}</span>
-        {label && <span className="text-[11px] text-muted">{label}</span>}
-      </div>
-    </div>
-  )
-}
-
 /** Last results as coloured letters, oldest first. */
 export function ResultStrip({ results }: { results: ('win' | 'draw' | 'loss')[] }) {
   return (
