@@ -4,7 +4,9 @@ import { accountKey, useSettings } from '../settings'
 import { insights } from '../stats/insights'
 import { ARCHETYPES, playstyle } from '../stats/playstyle'
 import { mistakeProfile, openingStats, overview, ratingHistory, score, total } from '../stats/compute'
+import { loadBook } from '../openings/book'
 import { openingReport } from '../stats/openingReport'
+import { moveLabel, numbered, openingSlips } from '../stats/openingSlips'
 import type { TimeClass } from '../db/db'
 
 /** A compact picture of the student for the coach's `get_profile` tool. */
@@ -20,7 +22,9 @@ export async function coachProfile() {
   const pct = (n: number) => `${n.toFixed(0)}%`
   const tcs = Object.entries(o.byTimeClass) as [TimeClass, NonNullable<(typeof o.byTimeClass)[TimeClass]>][]
   const openings = openingStats(games, analyses)
-  const report = openingReport(games, analyses, new Map((await db.openingEvals.toArray()).map((e) => [e.line, e])))
+  await loadBook()
+  const evals = new Map((await db.openingEvals.toArray()).map((e) => [e.line, e]))
+  const report = openingReport(games, analyses, evals)
   return {
     games: games.length,
     reviewed: mistakes.analysed,
@@ -54,6 +58,9 @@ export async function coachProfile() {
     openingVerdicts: report.slots.flatMap((s) =>
       s.rows.filter((r) => r.reason).map((r) => `${s.title}, ${r.name}: ${r.verdict === 'later' ? 'not the opening' : r.verdict}. ${r.reason}`),
     ),
+    repeatedOpeningSlips: openingSlips(games, evals)
+      .slips.slice(0, 5)
+      .map((s) => `${numbered(s.line)}: played ${moveLabel(s.ply, s.san)} in ${s.times} of ${s.reached} games, ${s.bestSan} is better by ${s.pawns.toFixed(1)} pawns`),
     howGamesEnd: { wins: Object.fromEntries(o.terminations.wins), losses: Object.fromEntries(o.terminations.losses) },
   }
 }

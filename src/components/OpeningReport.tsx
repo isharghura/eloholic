@@ -1,10 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { useOpeningCheck } from '../analysis/openingCheck'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useOpeningCheck, type OpeningJob } from '../analysis/openingCheck'
 import { db, type AnalysisRecord, type GameRecord } from '../db/db'
 import { track } from '../lib/analytics'
-import { MIN_GAMES, openingReport, type OpeningReport, type OpeningReportRow, type Verdict } from '../stats/openingReport'
+import { familyFen } from '../openings/book'
+import { slipPuzzle } from '../puzzles/slip'
+import { MIN_GAMES, openingReport, type OpeningReportRow, type Verdict } from '../stats/openingReport'
+import { SLIP_DEPTH, moveLabel, numbered, openingSlips, type OpeningSlip } from '../stats/openingSlips'
 import { Card, Empty } from './statsUi'
 import { MiniBoard } from './statsVisuals'
 
@@ -17,24 +20,31 @@ const VERDICT: Record<Exclude<Verdict, 'few'>, { label: string; color: string }>
 
 /** Openings listed for each choice; the tables below have the rest. */
 const SHOWN = 4
+const SLIPS_SHOWN = 6
 
 /** Which of your openings work: a verdict on each, from your results and where you stand after move 12. */
 export function OpeningReportCard(props: {
   games: GameRecord[]
   analyses: Map<string, AnalysisRecord>
-  fenOf: (family: string) => string | null
+  bookReady: boolean
   onExplore: (color: 'white' | 'black', family: string) => void
 }) {
-  const { games, analyses } = props
+  const { games, analyses, bookReady } = props
   const saved = useLiveQuery(() => db.openingEvals.toArray(), [])
-  const report = useMemo(() => saved && openingReport(games, analyses, new Map(saved.map((e) => [e.line, e]))), [games, analyses, saved])
+  const evals = useMemo(() => saved && new Map(saved.map((e) => [e.line, e])), [saved])
+  const report = useMemo(() => evals && openingReport(games, analyses, evals), [games, analyses, evals])
+  const repeated = useMemo(() => (evals && bookReady ? openingSlips(games, evals) : null), [games, evals, bookReady])
   if (!report) return null
+  const jobs: OpeningJob[] = [
+    ...report.missing.map((line) => ({ line })),
+    ...(repeated?.missing ?? []).map((line) => ({ line, minDepth: SLIP_DEPTH })),
+  ]
   const slots = report.slots.filter((s) => s.games > 0)
   return (
     <Card
       title="Opening report"
       note="Your score against what the ratings predicted, and how you stand after move 12."
-      action={<CheckButton report={report} />}
+      action={repeated && <CheckButton jobs={jobs} />}
     >
       {slots.length === 0 ? (
         <Empty>No openings in these games.</Empty>
@@ -53,7 +63,7 @@ export function OpeningReportCard(props: {
                 </h3>
                 <ul className="space-y-4">
                   {judged.slice(0, SHOWN).map((r) => (
-                    <Row key={r.name} row={r} fen={props.fenOf(r.name)} onExplore={() => props.onExplore(r.color, r.name)} />
+                    <Row key={r.name} row={r} fen={bookReady ? familyFen(r.name) : null} onExplore={() => props.onExplore(r.color, r.name)} />
                   ))}
                 </ul>
                 {few > 0 && (
@@ -65,6 +75,17 @@ export function OpeningReportCard(props: {
             )
           })}
         </div>
+      )}
+      {repeated && repeated.slips.length > 0 && (
+        <section className="mt-8">
+          <h3 className="text-sm font-semibold">Slips you repeat</h3>
+          <p className="mb-3 text-xs text-stone-500">Positions you keep reaching, and the move there that keeps costing you. The arrow is the better move.</p>
+          <ul className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
+            {repeated.slips.slice(0, SLIPS_SHOWN).map((s) => (
+              <SlipRow key={`${s.color}|${s.line.join(' ')}|${s.san}`} slip={s} />
+            ))}
+          </ul>
+        </section>
       )}
     </Card>
   )
@@ -99,9 +120,50 @@ function Row({ row, fen, onExplore }: { row: OpeningReportRow; fen: string | nul
   )
 }
 
-function CheckButton({ report }: { report: OpeningReport }) {
+function SlipRow({ slip: s }: { slip: OpeningSlip }) {
+  const navigate = useNavigate()
+  const [failed, setFailed] = useState(false)
+  const practise = async () => {
+    track('opening_slip_opened', { to: 'practice' })
+    try {
+      navigate(`/puzzles?puzzle=${encodeURIComponent(await slipPuzzle(s))}`)
+    } catch {
+      setFailed(true)
+    }
+  }
+  return (
+    <li className="flex gap-3 text-sm">
+      <MiniBoard fen={s.fen} size={96} orientation={s.color} arrow={s.bestUci} />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="font-semibold">
+          {moveLabel(s.ply, s.san)} <span className="font-normal text-stone-500">in the {s.opening}</span>
+        </div>
+        <p>
+          Reached {s.reached} times, you played {s.san} in {s.times === s.reached ? 'all of them' : s.times}. <b>{s.bestSan}</b> is better by about{' '}
+          {s.pawns.toFixed(1)} {s.pawns.toFixed(1) === '1.0' ? 'pawn' : 'pawns'}.
+        </p>
+        <p className="text-xs text-stone-500">{numbered(s.line)}</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
+          <button className="text-accent hover:underline" onClick={practise}>
+            Practise it
+          </button>
+          <Link
+            className="text-accent hover:underline"
+            to={`/review/${encodeURIComponent(s.gameId)}?ply=${s.ply}`}
+            onClick={() => track('opening_slip_opened', { to: 'game' })}
+          >
+            See it in a game
+          </Link>
+          {failed && <span className="text-stone-500">Couldn't make the puzzle. Try again.</span>}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function CheckButton({ jobs }: { jobs: OpeningJob[] }) {
   const check = useOpeningCheck()
-  const n = report.missing.length
+  const n = jobs.length
   if (check.running)
     return (
       <div className="flex items-center gap-2 text-xs tabular-nums text-stone-500" role="status">
@@ -117,10 +179,10 @@ function CheckButton({ report }: { report: OpeningReport }) {
       {n > 0 && (
         <button
           className="btn-ghost px-2 py-1 text-xs"
-          title="Evaluates one position per game with Stockfish, in your browser"
+          title="Evaluates your opening positions with Stockfish, in your browser"
           onClick={() => {
             track('opening_check_started', { positions: n })
-            check.run(report.missing)
+            check.run(jobs)
           }}
         >
           Check my openings ({n} {n === 1 ? 'position' : 'positions'})

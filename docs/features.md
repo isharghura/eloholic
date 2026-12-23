@@ -35,6 +35,7 @@
   - Rating history, and how your games end.
   - Openings as White and Black, with variations, score and accuracy.
   - An opening report: which openings to keep, which to fix, and when the opening isn't the problem, from your score against the ratings and where you stand after move 12.
+  - Opening slips you repeat: positions you keep reaching where you keep playing a weaker move, each with a game to look at and a puzzle to practise.
   - An explorer of the moves you play in your openings (your repertoire tree).
   - Mistakes per game and by phase, accuracy trend, and time management.
 - **Puzzles**:

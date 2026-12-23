@@ -56,6 +56,9 @@ export interface OpeningEvalRecord {
   line: string
   /** White's winning chances there, in percent. */
   win: number
+  /** The engine's move there (UCI), and how deep it looked. */
+  best?: string
+  depth?: number
 }
 
 export interface SyncState {
