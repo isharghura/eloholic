@@ -47,21 +47,6 @@ export function WdlDonut({ w, size = 112, label }: { w: Wdl; size?: number; labe
   )
 }
 
-/** Small legend for W/D/L marks. */
-export function WdlLegend({ w }: { w: Wdl }) {
-  return (
-    <div className="space-y-0.5 text-xs">
-      {(['win', 'draw', 'loss'] as const).map((k) => (
-        <div key={k} className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: `var(--${k})` }} />
-          <span className="w-9 capitalize text-muted">{k === 'loss' ? 'Losses' : k === 'win' ? 'Wins' : 'Draws'}</span>
-          <span className="font-semibold tabular-nums">{w[k]}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 /** Last results as coloured letters, oldest first. */
 export function ResultStrip({ results }: { results: ('win' | 'draw' | 'loss')[] }) {
   return (
@@ -142,8 +127,12 @@ function mix(a: string, b: string, t: number) {
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MIN_CELL_GAMES = 3
 
+/** Hours to a column: enough games in each to mean something. */
+const BLOCK = 3
+const hourLabel = (h: number) => `${h % 12 || 12}${h % 24 < 12 ? 'am' : 'pm'}`
+
 /**
- * Score by weekday and hour: a diverging scale from the loss colour through grey
+ * Score by weekday and time of day: a diverging scale from the loss colour through grey
  * (50%) to the win colour. Cells with too few games stay empty.
  */
 export function ScoreHeatmap({ grid, dark }: { grid: Wdl[][]; dark: boolean }) {
@@ -153,61 +142,52 @@ export function ScoreHeatmap({ grid, dark }: { grid: Wdl[][]; dark: boolean }) {
     const s = score(w) / 100
     return s >= 0.5 ? mix(ends.mid, ends.win, Math.min(1, (s - 0.5) * 2.5)) : mix(ends.mid, ends.loss, Math.min(1, (0.5 - s) * 2.5))
   }
-  const h = hover ? grid[hover.day][hover.hour] : null
+  const block = (day: number, hour: number) =>
+    grid[day].slice(hour, hour + BLOCK).reduce((a, b) => ({ win: a.win + b.win, draw: a.draw + b.draw, loss: a.loss + b.loss }), { win: 0, draw: 0, loss: 0 })
+  const h = hover ? block(hover.day, hover.hour) : null
+  const hours = Array.from({ length: 24 / BLOCK }, (_, i) => i * BLOCK)
   // Monday first.
   const days = [1, 2, 3, 4, 5, 6, 0]
   return (
     <div>
-      <div className="grid grid-cols-[2.25rem_repeat(24,minmax(0,1fr))] gap-[2px]" onMouseLeave={() => setHover(null)}>
+      <div className="grid grid-cols-[2.5rem_repeat(8,minmax(0,1fr))] gap-[2px]" onMouseLeave={() => setHover(null)}>
         {days.map((day) => (
           <div key={day} className="contents">
-            <div className="pr-1 text-right text-[11px] leading-[18px] text-muted">{WEEKDAY_SHORT[day]}</div>
-            {grid[day].map((w, hour) => {
-              const n = total(w)
+            <div className="text-xs leading-6 text-muted">{WEEKDAY_SHORT[day]}</div>
+            {hours.map((hour) => {
+              const w = block(day, hour)
               const on = hover?.day === day && hover.hour === hour
               return (
-                <div
+                <button
                   key={hour}
                   onMouseEnter={() => setHover({ day, hour })}
+                  onFocus={() => setHover({ day, hour })}
                   onClick={() => setHover({ day, hour })}
-                  className={`h-[18px] rounded-[3px] ${on ? 'ring-2 ring-stone-900 dark:ring-white' : ''}`}
-                  style={n >= MIN_CELL_GAMES ? { background: fill(w) } : { background: 'var(--chart-grid)' }}
+                  aria-label={`${WEEKDAY_SHORT[day]} ${hourLabel(hour)}: ${total(w) ? `${score(w).toFixed(0)}% of ${total(w)}` : 'no games'}`}
+                  className={`h-6 rounded-[3px] ${on ? 'ring-2 ring-stone-900 dark:ring-white' : ''}`}
+                  style={{ background: total(w) >= MIN_CELL_GAMES ? fill(w) : 'var(--chart-grid)' }}
                 />
               )
             })}
           </div>
         ))}
         <div />
-        {Array.from({ length: 24 }, (_, hour) => (
-          <div key={hour} className="text-center text-[10px] text-muted">
-            {hour % 6 === 0 ? hour : ''}
+        {hours.map((hour) => (
+          <div key={hour} className="text-xs text-muted">
+            {hourLabel(hour)}
           </div>
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-        <span className="min-h-4">
-          {hover && h ? (
-            <>
-              <b className="text-stone-900 dark:text-stone-100">
-                {WEEKDAY_SHORT[hover.day]} {hover.hour}:00–{hover.hour + 1}:00
-              </b>{' '}
-              ·{' '}
-              {total(h)
-                ? `${score(h).toFixed(0)}% score · ${h.win}W ${h.draw}D ${h.loss}L`
-                : 'no games'}
-              {total(h) > 0 && total(h) < MIN_CELL_GAMES && ' (too few to colour)'}
-            </>
-          ) : (
-            'Hover or tap a cell for details. Hours are in your local time.'
-          )}
+      <div className="mt-2 flex items-center justify-between gap-3 text-sm text-muted">
+        <span className="min-w-0 truncate tabular-nums">
+          {hover && h
+            ? `${WEEKDAY_SHORT[hover.day]} ${hourLabel(hover.hour)} to ${hourLabel(hover.hour + BLOCK)}: ${total(h) ? `${score(h).toFixed(0)}% of ${total(h)} games` : 'no games'}`
+            : 'Pick a square for its score.'}
         </span>
-        <span className="flex items-center gap-1.5">
-          Lose more
-          <span
-            className="h-2.5 w-24 rounded-sm"
-            style={{ background: `linear-gradient(90deg, ${ends.loss}, ${ends.mid}, ${ends.win})` }}
-          />
-          Win more
+        <span className="flex shrink-0 items-center gap-1.5 text-xs">
+          Lose
+          <span className="h-2.5 w-16 rounded-sm" style={{ background: `linear-gradient(90deg, ${ends.loss}, ${ends.mid}, ${ends.win})` }} />
+          Win
         </span>
       </div>
     </div>

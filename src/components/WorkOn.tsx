@@ -46,13 +46,13 @@ export function WorkOnCard() {
                 <div className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-sm">
                   <Link
                     to={`/review/${encodeURIComponent(it.example.gameId)}?ply=${it.example.ply}`}
-                    className="text-accent hover:underline"
+                    className="underline"
                     onClick={() => track('work_on_opened', { theme: it.theme, to: 'example' })}
                   >
                     See it: {moveLabel(it.example.ply, it.example.san)}
                   </Link>
                   {it.practice && (
-                    <Link to={it.practice.to} className="text-accent hover:underline" onClick={() => track('work_on_opened', { theme: it.theme, to: 'practice' })}>
+                    <Link to={it.practice.to} className="underline" onClick={() => track('work_on_opened', { theme: it.theme, to: 'practice' })}>
                       {it.practice.label}
                     </Link>
                   )}

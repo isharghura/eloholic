@@ -212,7 +212,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
         )}
         {days.length > 0 && !filter && (
           <div className="text-right">
-            <Link to="/games" className="text-sm text-accent hover:underline">
+            <Link to="/games" className="text-sm underline">
               All games →
             </Link>
           </div>

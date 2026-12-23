@@ -30,14 +30,11 @@
 - **Import**:
   - chess.com and lichess by username, with incremental sync.
   - Or paste a PGN.
-- **Stats**:
-  - Results by colour, time control, opponent rating, game length, hour and weekday.
-  - Rating history, and how your games end.
-  - Openings as White and Black, with variations, score and accuracy.
-  - An opening report: which openings to keep, which to fix, and when the opening isn't the problem, from your score against the ratings and where you stand after move 12.
-  - Opening slips you repeat: positions you keep reaching where you keep playing a weaker move, each with a game to look at and a puzzle to practise.
-  - An explorer of the moves you play in your openings (your repertoire tree).
-  - Mistakes per game and by phase, accuracy trend, and time management.
+- **Stats**, in four tabs:
+  - **Overview**: rating history, results as each colour, and the two findings most worth knowing.
+  - **Openings**: every opening you play in one list, with your score and which to keep or fix, judged from the ratings and where you stand after move 12. Open one for its variations, a puzzle or an explorer of your own moves. Beside it, the slips you repeat, each with a game to look at and a puzzle to practise.
+  - **Mistakes**: how many in a typical game, in which phase, and your accuracy over time.
+  - **Habits**: your playing style, your best days and hours, results against weaker and stronger players, how you lose, and time per move.
 - **Puzzles**:
   - **Missed tactics**: generated from your recent games and checked for unique solutions with Stockfish.
   - **Opening drill**: the places where you left the best path in your openings.
