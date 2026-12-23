@@ -49,3 +49,10 @@ export function whiteWin(pe: PositionEval): number {
   if (!top) return 50
   return winPercent({ cp: top.cp, mate: top.mate })
 }
+
+/** Moves to mate for `color` in a position (negative when being mated), if there is a forced mate. */
+export const moverMate = (pe: PositionEval, color: 'w' | 'b'): number | undefined => {
+  const m = pe.lines[0]?.mate
+  if (m === undefined || pe.source === 'terminal') return undefined
+  return color === 'w' ? m : -m
+}

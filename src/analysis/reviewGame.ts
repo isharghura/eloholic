@@ -1,7 +1,7 @@
 import { Chess, type Move } from 'chess.js'
 import { db } from '../db/db'
 import type { Searcher } from '../engine/pool'
-import { cloudEval, tablebaseEval } from '../engine/remote'
+import { cloudEval, fixEvalCastling, tablebaseEval } from '../engine/remote'
 import type { PositionEval } from '../engine/types'
 import { fenKey, moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
 import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
@@ -11,7 +11,7 @@ import { coachText } from './coach'
 import { captureGain, offeredMaterial } from './sacrifice'
 import { THRESHOLDS as T } from './thresholds'
 import type { MoveClass, MoveReview, ReviewSummary } from './types'
-import { ratingScale, scoreToCp, winPercent } from './winChance'
+import { moverMate, ratingScale, scoreToCp, winPercent } from './winChance'
 
 export interface ParsedGame {
   startFen: string
@@ -63,7 +63,11 @@ export async function evaluatePosition(fen: string, s: EvalSettings, ply = 0): P
   if (term) return term
   const key = `${s.engine.flavor}:${s.depth}:${multiPv}:${fenKey(fen)}`
   const cached = await db.evalCache.get(key)
-  if (cached) return cached.eval
+  if (cached) {
+    // Cloud evals saved before castling was converted.
+    if (cached.eval.source === 'cloud') fixEvalCastling(fen, cached.eval)
+    return cached.eval
+  }
 
   let result: PositionEval | null = null
   if (s.useTablebase && pieceCount(fen) <= 7) result = await tablebaseEval(fen)
@@ -96,12 +100,6 @@ const moverWin = (pe: PositionEval, color: 'w' | 'b', line = 0, scale = 1): numb
   if (!l) return undefined
   const w = winPercent({ cp: l.cp, mate: l.mate }, scale)
   return color === 'w' ? w : 100 - w
-}
-
-const moverMate = (pe: PositionEval, color: 'w' | 'b'): number | undefined => {
-  const m = pe.lines[0]?.mate
-  if (m === undefined || pe.source === 'terminal') return undefined
-  return color === 'w' ? m : -m
 }
 
 /**

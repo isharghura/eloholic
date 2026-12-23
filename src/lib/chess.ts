@@ -36,6 +36,32 @@ export function playUci(fen: string, uci: string): { move: Move; chess: Chess } 
   }
 }
 
+const KING_TAKES_ROOK: Record<string, string> = { e1h1: 'e1g1', e1a1: 'e1c1', e8h8: 'e8g8', e8a8: 'e8c8' }
+
+/**
+ * lichess writes castling as the king taking its own rook (e1h1). Rewrite it the way
+ * the rest of the app has it (e1g1). Returns `line` itself when nothing changes.
+ */
+export function standardCastling(fen: string, line: string[]): string[] {
+  if (!line.some((uci) => uci in KING_TAKES_ROOK)) return line
+  const chess = new Chess(fen)
+  const out = [...line]
+  let changed = false
+  for (let i = 0; i < line.length; i++) {
+    // A rook or queen can really go from e1 to h1, so look at what's moving.
+    if (line[i] in KING_TAKES_ROOK && chess.get(line[i].slice(0, 2) as Square)?.type === 'k') {
+      out[i] = KING_TAKES_ROOK[line[i]]
+      changed = true
+    }
+    try {
+      chess.move(parseUci(out[i]))
+    } catch {
+      break
+    }
+  }
+  return changed ? out : line
+}
+
 /** Convert a UCI line to SAN, stopping at the first illegal move. */
 export function uciLineToSan(fen: string, line: string[], max = line.length): string[] {
   const chess = new Chess(fen)

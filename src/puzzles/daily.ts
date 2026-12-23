@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { db, type PuzzleRecord } from '../db/db'
-import { moveToUci } from '../lib/chess'
+import { moveToUci, standardCastling } from '../lib/chess'
 
 /**
  * One puzzle a day: a missed tactic from your own games when you have some, else
@@ -82,7 +82,7 @@ async function lichessDaily(): Promise<PuzzleRecord> {
     prevFen: last?.before,
     lastMove: last ? moveToUci(last) : undefined,
     fen: chess.fen(),
-    solution: data.puzzle.solution,
+    solution: standardCastling(chess.fen(), data.puzzle.solution),
     rating: data.puzzle.rating,
     themes: data.puzzle.themes,
     gameId: `https://lichess.org/training/${data.puzzle.id}`,
