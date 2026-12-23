@@ -20,6 +20,8 @@ export interface BoardProps {
   shapes?: DrawShape[]
   /** Extra CSS classes per square (e.g. classification tint on the last move). */
   highlights?: Map<string, string>
+  /** Only to look at. A swipe over it then scrolls the page, which a board otherwise keeps to itself. */
+  viewOnly?: boolean
 }
 
 const BRUSHES = {
@@ -50,6 +52,7 @@ export function Board(props: BoardProps) {
 
   const config = (): Config => ({
     fen: props.fen,
+    viewOnly: props.viewOnly ?? false,
     orientation: props.orientation,
     lastMove: props.lastMove as Key[] | undefined,
     check: props.check,
