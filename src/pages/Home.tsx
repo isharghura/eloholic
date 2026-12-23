@@ -3,9 +3,11 @@ import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { NextUp } from '../components/NextUp'
+import { PgnForm } from '../components/PgnForm'
 import { db, type GameRecord } from '../db/db'
 import { useHeldDigests, useHeldGames } from '../db/library'
 import { remember } from '../lib/remember'
+import { useFit } from '../lib/useFit'
 import { useImport } from '../import/importStore'
 import { gameFromPgn } from '../import/pgn'
 import { SAMPLE_PGN } from '../import/sample'
@@ -22,9 +24,10 @@ import { track } from '../lib/analytics'
 import { isSeen, useSeen } from '../lib/seen'
 import { setGamesBadge } from '../lib/reminders'
 
-/** Games looked at for new ones, and how many are listed. */
+/** Games looked at for new ones, and how many are listed: as many as fit on a phone, five on a laptop. */
 const RECENT = 10
 const SHOWN = 5
+const FEWEST = 2
 
 /** Your newest games, or one account's. */
 const newest = remember((games: GameRecord[], owner?: string) => {
@@ -141,8 +144,9 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
     setAdding(null)
     setAdded({ account: { platform: account.platform, username: account.username.trim().toLowerCase() }, newGames })
   }
-  const [pgnOpen, setPgnOpen] = useState(false)
-  const shown = (games ?? []).slice(0, SHOWN)
+  const page = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const shown = (games ?? []).slice(0, useFit('home', page, list, FEWEST, SHOWN))
   const syncing = !!imp.running || !!imp.queue
   const seen = useSeen()
   const navigate = useNavigate()
@@ -158,7 +162,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 p-4">
+    <div ref={page} className="mx-auto max-w-4xl space-y-3 px-4 py-3 lg:space-y-4 lg:pt-4">
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <div className="min-w-0 max-w-full space-y-0.5">
@@ -183,10 +187,16 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
           <AddedLine {...added} onShow={() => pick(added.account)} onClose={() => setAdded(null)} />
         ) : (
           // Only alongside games: on an empty list the way forward is the button in the list.
-          shown.length > 0 && !filter && <OtherSiteNudge onAdd={(site) => openAdd('nudge', site)} />
+          // Phones have the + Add chip right above.
+          shown.length > 0 &&
+          !filter && (
+            <div className="hidden lg:block">
+              <OtherSiteNudge onAdd={(site) => openAdd('nudge', site)} />
+            </div>
+          )
         )}
         {shown.length > 0 ? (
-          <div className="card divide-y divide-black/5 dark:divide-white/5">
+          <div ref={list} className="card divide-y divide-black/5 dark:divide-white/5">
             {shown.map((g, index) => (
               <GameRow
                 key={g.id}
@@ -217,27 +227,13 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
           </div>
         )}
         {shown.length > 0 && !filter && (
-          <Link to="/games" className="inline-block text-sm underline">
+          <Link to="/games" className="hidden text-sm underline lg:inline-block">
             All games
           </Link>
         )}
       </section>
 
       <NextUp />
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-          <button type="button" className={`underline ${pgnOpen ? 'text-stone-900 dark:text-stone-100' : ''}`} onClick={() => setPgnOpen((o) => !o)}>
-            Paste a PGN
-          </button>
-          {accounts.length > 0 && (
-            <Link to="/settings" className="underline">
-              Manage accounts
-            </Link>
-          )}
-        </div>
-        {pgnOpen && <PgnForm autoFocus />}
-      </section>
     </div>
   )
 }
@@ -258,51 +254,6 @@ function AddedLine({ account, newGames, onShow, onClose }: { account: Account; n
       <button type="button" className="rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/5" aria-label="Dismiss" onClick={onClose}>
         <X size={14} aria-hidden />
       </button>
-    </div>
-  )
-}
-
-function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
-  const navigate = useNavigate()
-  const boxRef = useRef<HTMLTextAreaElement>(null)
-  // Opened from the link at the bottom of Home: bring it on screen (clear of the mobile tab bar), not below the fold.
-  useEffect(() => {
-    if (!autoFocus) return
-    boxRef.current?.closest('.card')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    boxRef.current?.focus({ preventScroll: true })
-  }, [autoFocus])
-  const [pgn, setPgn] = useState('')
-  const [pgnError, setPgnError] = useState<string | null>(null)
-
-  const doPgn = async () => {
-    setPgnError(null)
-    try {
-      await loadBook()
-      const g = gameFromPgn(pgn)
-      await db.games.put(g)
-      track('pgn_pasted')
-      navigate(`/review/${encodeURIComponent(g.id)}`)
-    } catch (e) {
-      setPgnError((e as Error).message || 'Could not read that PGN')
-    }
-  }
-
-  return (
-    <div className="card scroll-mt-20 scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))] md:scroll-mb-4 space-y-3 p-5">
-      <textarea
-        ref={boxRef}
-        className="input h-28 w-full font-mono text-xs"
-        placeholder={'[Event "..."]\n1. e4 e5 2. Nf3 ...'}
-        value={pgn}
-        onChange={(e) => setPgn(e.target.value)}
-        aria-label="PGN"
-      />
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-[var(--ink-blunder)]">{pgnError}</span>
-        <button className="btn-primary" disabled={!pgn.trim()} onClick={doPgn}>
-          Review this game
-        </button>
-      </div>
     </div>
   )
 }

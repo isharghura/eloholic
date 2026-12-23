@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GameRow } from '../components/GameRow'
+import { PgnForm } from '../components/PgnForm'
 import { RefreshAllButton, SyncStatus } from '../components/AccountSync'
 import { isFriendGame } from '../import/owner'
 import type { TimeClass } from '../db/db'
@@ -13,6 +14,7 @@ export default function Games() {
   const [result, setResult] = useState<'all' | 'win' | 'loss' | 'draw'>('all')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [pasting, setPasting] = useState(false)
   const games = useGames()
   const analysed = useDigests()
 
@@ -29,6 +31,12 @@ export default function Games() {
           (g.opening ?? '').toLowerCase().includes(q)),
     )
   }, [games, timeClass, result, query])
+
+  const paste = (
+    <button type="button" className="underline" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
+      Paste a PGN
+    </button>
+  )
 
   if (!games) return <div className="p-8 text-muted">Loading…</div>
 
@@ -56,16 +64,21 @@ export default function Games() {
         </select>
       </div>
       <SyncStatus />
+      {pasting && <PgnForm autoFocus />}
       {games.length === 0 ? (
         <div className="card p-10 text-center text-muted">
           No games yet.{' '}
           <Link to="/" className="text-accent underline">
             Import your games
-          </Link>
+          </Link>{' '}
+          or {paste}.
         </div>
       ) : (
         <>
-          <div className="text-sm text-muted">{filtered.length} games</div>
+          <div className="flex justify-between text-sm text-muted">
+            <span>{filtered.length} games</span>
+            {paste}
+          </div>
           <div className="card divide-y divide-black/5 dark:divide-white/5">
             {filtered.slice(0, page * PAGE).map((g) => (
               <GameRow key={g.id} game={g} analysed={analysed?.has(g.id)} />

@@ -6,6 +6,8 @@ import { useNavigate } from 'react-router-dom'
 import { Board, type Promotion } from '../components/board/Board'
 import { db } from '../db/db'
 import { useHeldGames } from '../db/library'
+import { PhoneFooter, PhoneTopBar } from '../components/PhoneBars'
+import { useGameScreen } from '../lib/ownScreen'
 import { isFriendGame } from '../import/owner'
 import { legalDests } from '../lib/chess'
 import { scrollWithin } from '../lib/scroll'
@@ -259,10 +261,44 @@ export default function PlayPage() {
   const botSide = orientation === 'white' ? 'b' : 'w'
   const userSide = orientation === 'white' ? 'w' : 'b'
 
+  // Phones: a game is a screen of its own, with these at the bottom. They're in the panel on desktop.
+  useGameScreen(!!game)
+  const result = game?.outcome && <ResultCard game={game} onReview={() => game.savedId && navigate(`/review/${encodeURIComponent(game.savedId)}`)} />
+  const buttons =
+    game &&
+    (game.outcome ? (
+      <>
+        <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5 max-lg:h-11" onClick={() => start({ ...setup, color: game.userColor === 'white' ? 'black' : 'white' })}>
+          <Repeat size={15} /> Rematch
+        </button>
+        <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5 max-lg:h-11" onClick={() => setGame(null)}>
+          <RotateCcw size={15} /> New game
+        </button>
+      </>
+    ) : (
+      <>
+        {!clock && (
+          <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5 max-lg:h-11" onClick={takeBack} disabled={game.sans.length < 2 || thinking}>
+            <Undo2 size={15} /> Take back
+          </button>
+        )}
+        <ResignButton onResign={() => finish(game, { result: game.userColor === 'white' ? '0-1' : '1-0', termination: 'resignation' })} />
+      </>
+    ))
+
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 py-3 sm:p-3 lg:grid-cols-[min(calc(100%-396px),calc(100dvh-160px))_380px] lg:justify-center lg:p-5 lg:pb-3">
+    <div className={game ? 'max-lg:flex max-lg:h-full max-lg:flex-col' : ''}>
+    {game && (
+      <PhoneTopBar
+        title="Bot game"
+        note={`${TIME_CONTROLS.find((t) => t.id === game.tc)?.label} · you play ${game.userColor}`}
+        // A game that isn't over is kept, and is here when you come back.
+        onBack={() => navigate('/')}
+      />
+    )}
+    <div className={`mx-auto grid w-full max-w-[1400px] gap-4 px-1.5 sm:px-3 lg:grid-cols-[min(calc(100%-396px),calc(100dvh-160px))_380px] lg:justify-center lg:p-5 lg:pb-3 ${game ? 'max-lg:min-h-0 max-lg:flex-1 max-lg:content-start max-lg:overflow-y-auto max-lg:pt-1' : 'py-3'}`}>
       {/* Phones: before a game there's only the setup, not an empty board under it. */}
-      <div className={`mx-auto w-full max-w-[calc(100dvh-160px)] ${game ? '' : 'max-lg:hidden'}`}>
+      <div className={`mx-auto w-full max-w-[calc(100dvh-160px)] max-lg:max-w-[max(15rem,100dvh-17.5rem)] ${game ? '' : 'max-lg:hidden'}`}>
         <Bar
           icon={<Bot size={16} />}
           name={`Maia bot`}
@@ -275,9 +311,15 @@ export default function PlayPage() {
           <Board fen={fen} orientation={orientation} lastMove={game?.lastMove} check={chess.inCheck()} turnColor={turn === 'w' ? 'white' : 'black'} dests={dests} onMove={onMove} />
         </div>
         <Bar name={settings.accounts[0]?.username ?? 'You'} rating={myRating} clock={left(userSide)} active={!!game && !game.outcome && turn === userSide} />
+        {game && (
+          <div className="mt-1 space-y-2 lg:hidden">
+            {result ?? <MoveLine sans={game.sans} />}
+            {loadError && <div className="rounded-md bg-[var(--loss)]/10 p-2 text-xs text-[var(--loss)]">{loadError}</div>}
+          </div>
+        )}
       </div>
 
-      <div className="card flex flex-col gap-4 self-start p-4">
+      <div className={`flex flex-col gap-4 self-start max-lg:px-2.5 short:gap-2.5 lg:card lg:p-4 ${game ? 'max-lg:hidden' : ''}`}>
         {!game ? (
           <SetupPanel setup={setup} onChange={setSetup} onStart={() => start(setup)} loading={loading} myRating={myRating} />
         ) : (
@@ -291,34 +333,9 @@ export default function PlayPage() {
                 <OpeningName fens={game.fens} className="mt-0.5" />
               </div>
             </div>
-            {/* Phones: the result and the buttons come first, right under the board. */}
-            {game.outcome && (
-              <div className="max-lg:order-first">
-                <ResultCard game={game} onReview={() => game.savedId && navigate(`/review/${encodeURIComponent(game.savedId)}`)} />
-              </div>
-            )}
+            {result}
             <MoveTable sans={game.sans} />
-            <div className="flex flex-wrap gap-2 max-lg:order-first">
-              {game.outcome ? (
-                <>
-                  <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5" onClick={() => start({ ...setup, color: game.userColor === 'white' ? 'black' : 'white' })}>
-                    <Repeat size={15} /> Rematch
-                  </button>
-                  <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5" onClick={() => setGame(null)}>
-                    <RotateCcw size={15} /> New game
-                  </button>
-                </>
-              ) : (
-                <>
-                  {!clock && (
-                    <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5" onClick={takeBack} disabled={game.sans.length < 2 || thinking}>
-                      <Undo2 size={15} /> Take back
-                    </button>
-                  )}
-                  <ResignButton onResign={() => finish(game, { result: game.userColor === 'white' ? '0-1' : '1-0', termination: 'resignation' })} />
-                </>
-              )}
-            </div>
+            <div className="flex flex-wrap gap-2">{buttons}</div>
           </>
         )}
         {(loading || maia.status === 'downloading') && maia.progress && (
@@ -328,6 +345,8 @@ export default function PlayPage() {
         )}
         {loadError && <div className="rounded-md bg-[var(--loss)]/10 p-2 text-xs text-[var(--loss)]">{loadError}</div>}
       </div>
+    </div>
+    {game && <PhoneFooter>{buttons}</PhoneFooter>}
     </div>
   )
 }
@@ -352,8 +371,8 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
     <>
       <div>
         <div>
-          <h1 className="text-2xl">Play a bot</h1>
-          <div className="text-sm text-muted">It plays like people do at the rating you pick, mistakes included.</div>
+          <h1 className="text-3xl lg:text-2xl">Play a bot</h1>
+          <div className="text-sm text-muted short:hidden">It plays like people do at the rating you pick, mistakes included.</div>
         </div>
       </div>
       <div>
@@ -418,7 +437,7 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
         {props.loading ? <Loader2 size={18} className="animate-spin" /> : <PlayIcon size={18} />}
         {props.loading ? 'Loading the bot…' : 'Play'}
       </button>
-      <p className="text-xs text-muted">Saved to your games for review. Doesn’t count in your stats.</p>
+      <p className="text-xs text-muted short:hidden">Saved to your games for review. Doesn’t count in your stats.</p>
     </>
   )
 }
@@ -433,7 +452,7 @@ function ResignButton({ onResign }: { onResign: () => void }) {
   }, [armed])
   return (
     <button
-      className={`btn-ghost flex flex-1 items-center justify-center gap-1.5 ${armed ? 'bg-[var(--loss)]! text-white' : ''}`}
+      className={`btn-ghost flex flex-1 items-center justify-center gap-1.5 max-lg:h-11 ${armed ? 'bg-[var(--loss)]! text-white' : ''}`}
       onClick={() => (armed ? onResign() : setArmed(true))}
     >
       <Flag size={15} /> {armed ? 'Really resign?' : 'Resign'}
@@ -456,6 +475,25 @@ function ResultCard({ game, onReview }: { game: Game; onReview: () => void }) {
           <Search size={16} /> Review
         </button>
       )}
+    </div>
+  )
+}
+
+/** Phones: the moves so far on one line, kept at the latest. */
+function MoveLine({ sans }: { sans: string[] }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (box.current) box.current.scrollLeft = box.current.scrollWidth
+  }, [sans.length])
+  if (sans.length === 0) return <p className="px-1 text-sm text-muted">Make your move</p>
+  return (
+    <div ref={box} className="no-scrollbar overflow-x-auto whitespace-nowrap px-1 font-mono text-[13px]">
+      {sans.map((san, i) => (
+        <span key={i} className={i === sans.length - 1 ? 'font-semibold' : 'text-muted'}>
+          {i % 2 === 0 && <span className="text-muted">{i / 2 + 1}. </span>}
+          {san}{' '}
+        </span>
+      ))}
     </div>
   )
 }

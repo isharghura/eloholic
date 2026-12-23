@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
-import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardPaste, CornerLeftUp, List, RotateCcw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { gameAccuracy } from '../analysis/accuracy'
 import { useTreeReview } from '../analysis/lineReview'
 import { terminalEval } from '../analysis/reviewGame'
@@ -18,9 +18,12 @@ import { EvalBar } from '../components/EvalBar'
 import { EvalGraph } from '../components/EvalGraph'
 import { MoveStrip } from '../components/MoveStrip'
 import { OpeningName } from '../components/OpeningName'
+import { MoreMenu, type MenuItem } from '../components/MoreMenu'
 import { MoveTreeView } from '../components/MoveTreeView'
 import { NavButton } from '../components/NavButton'
+import { PhoneFooter, PhoneTopBar } from '../components/PhoneBars'
 import { useLiveAnalysis } from '../engine/manager'
+import { backTo } from '../lib/backTo'
 import { legalDests, moveToUci, parseUci, START_FEN } from '../lib/chess'
 import { formatEval, pct } from '../lib/format'
 import { useSwipe } from '../lib/swipe'
@@ -73,8 +76,9 @@ export default function AnalysisPage() {
     search.get('o') === 'b' ? 'black' : search.get('o') === 'w' ? 'white' : startFen.split(' ')[1] === 'b' ? 'black' : 'white',
   )
   const [liveOn, setLiveOn] = useState(true)
-  const [paste, setPaste] = useState('')
-  const [pasteError, setPasteError] = useState(false)
+  /** Phones show one thing at a time: the board, the moves with the engine's lines, or the paste box. */
+  const [view, setView] = useState<'board' | 'moves' | 'paste'>('board')
+  const navigate = useNavigate()
   const showBestArrow = useSettings((s) => s.showBestArrow)
 
   // Keep the URL in step, without adding a history entry per move.
@@ -165,20 +169,27 @@ export default function AnalysisPage() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const load = () => {
-    const got = parsePasted(paste)
-    if (!got) return setPasteError(true)
-    setPasteError(false)
-    setPaste('')
+  const load = (text: string) => {
+    const got = parsePasted(text)
+    if (!got) return false
     const t = addLine(newTree(got.fen), ROOT, got.ucis)
     setTree(t.tree)
     setCurrent(t.ids.at(-1) ?? ROOT)
     setOrientation(got.fen.split(' ')[1] === 'b' && t.ids.length === 0 ? 'black' : 'white')
+    setView('board')
+    return true
   }
   const reset = () => {
     setTree(newTree(START_FEN))
     setCurrent(ROOT)
     setOrientation('white')
+    setView('board')
+  }
+  const flip = () => setOrientation((o) => (o === 'white' ? 'black' : 'white'))
+  /** From the list of moves, a phone goes back to the board to show it. */
+  const pick = (id: string) => {
+    select(id)
+    setView('board')
   }
   const remove = () => {
     setTree(deleteMove(tree, current))
@@ -223,13 +234,41 @@ export default function AnalysisPage() {
   const accuracy = allGraded && lineEvals.length === line.length + 1 ? gameAccuracy(lineEvals, lineReviews as MoveReview[]) : null
   const pending = shownMove && !review
   const hasMoves = node.children.length > 0 || current !== ROOT
+  const menu: MenuItem[][] = [
+    [
+      { label: 'Moves and engine lines', icon: List, onClick: () => setView('moves') },
+      { label: 'Flip board', icon: ArrowUpDown, onClick: flip },
+    ],
+    current === ROOT
+      ? []
+      : [
+          ...(onMainLine(tree, current) ? [] : [{ label: 'Make main line', icon: CornerLeftUp, onClick: () => setTree(promote(tree, current)) }]),
+          { label: 'Delete from here', icon: Trash2, onClick: remove },
+        ],
+    [
+      { label: 'Paste a position or a game', icon: ClipboardPaste, onClick: () => setView('paste') },
+      { label: 'New board', icon: RotateCcw, onClick: reset },
+    ],
+  ]
 
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 py-3 sm:p-3 lg:grid-cols-[min(calc(100%-416px),calc(100dvh-170px))_400px] lg:justify-center lg:p-5">
+    <div className="max-lg:flex max-lg:h-full max-lg:flex-col">
+    <PhoneTopBar
+      title={view === 'board' ? 'Analysis' : view === 'moves' ? 'Moves' : 'Paste a position or a game'}
+      note={view === 'board' && accuracy && accuracy.white != null && accuracy.black != null && `White ${pct(accuracy.white)}% · Black ${pct(accuracy.black)}%`}
+      onBack={() => (view === 'board' ? navigate(backTo()) : setView('board'))}
+      close={view !== 'board'}
+      backLabel={view === 'board' ? undefined : 'Back to the board'}
+    >
+      <MoreMenu groups={menu} />
+    </PhoneTopBar>
+    <div className="mx-auto grid w-full max-w-[1400px] gap-4 px-1.5 max-lg:min-h-0 max-lg:flex-1 max-lg:content-start max-lg:overflow-y-auto max-lg:pt-1.5 sm:px-3 lg:grid-cols-[min(calc(100%-416px),calc(100dvh-170px))_400px] lg:justify-center lg:p-5">
       {/* Board column */}
-      <div ref={boardColumn} className="mx-auto w-full min-w-0 touch-pan-y touch-pinch-zoom" style={{ maxWidth: 'min(100%, calc(100dvh - 170px))' }}>
-        <SideBar color={orientation === 'white' ? 'black' : 'white'} accuracy={accuracy} />
-        <div className="my-1.5 flex gap-[3px] sm:gap-2">
+      <div ref={boardColumn} className={`mx-auto w-full min-w-0 max-w-3xl touch-pan-y touch-pinch-zoom lg:max-w-[calc(100dvh-170px)] ${view === 'board' ? '' : 'max-lg:hidden'}`}>
+        <div className="max-lg:hidden">
+          <SideBar color={orientation === 'white' ? 'black' : 'white'} accuracy={accuracy} />
+        </div>
+        <div className="mx-auto my-1.5 flex max-w-(--phone-board) [--phone-board:min(100%,max(15rem,100dvh-18.5rem))] gap-[3px] max-lg:mt-0 sm:gap-2 lg:max-w-none">
           <div className="flex">
             <EvalBar score={barScore} orientation={orientation} />
           </div>
@@ -247,35 +286,51 @@ export default function AnalysisPage() {
             />
           </div>
         </div>
-        <SideBar color={orientation} accuracy={accuracy} />
-        {hasMoves && (
-          <div className="mt-1.5 lg:hidden">
-            <OpeningName fens={openingFens} className="mb-1 px-1" />
-            <MoveStrip sans={sans} reviews={lineReviews} ply={ply} startsWithBlack={startsWithBlack} onSelect={goto} />
-          </div>
-        )}
-        <div className="mt-2 flex items-center justify-center gap-1 lg:mt-3">
+        <div className="max-lg:hidden">
+          <SideBar color={orientation} accuracy={accuracy} />
+        </div>
+        <div className="lg:hidden">
+          {liveOn && !chess.isGameOver() && (
+            <EngineLines compact fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, 12))} />
+          )}
+          {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
+          {hasMoves ? (
+            <>
+              <MoveStrip sans={sans} reviews={lineReviews} ply={ply} startsWithBlack={startsWithBlack} onSelect={goto} />
+              <OpeningName fens={openingFens} className="px-1" />
+            </>
+          ) : (
+            <p className="mt-3 px-1 text-sm text-muted">Play moves for either side and each one gets graded.</p>
+          )}
+        </div>
+        <div className="mt-3 hidden items-center justify-center gap-1 lg:flex">
           <NavButton icon={ChevronsLeft} title="Start (↑)" onClick={() => goto(0)} />
           <NavButton icon={ChevronLeft} title="Back (←)" onClick={() => step(-1)} repeat />
           <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
           <NavButton icon={ChevronsRight} title="End (↓)" onClick={() => goto(line.length)} />
-          <NavButton icon={ArrowUpDown} title="Flip board (f)" onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))} />
+          <NavButton icon={ArrowUpDown} title="Flip board (f)" onClick={flip} />
         </div>
-        <div className="mt-3 lg:hidden">
+        <div className="mt-1.5 lg:hidden">
           <Verdict review={review} pending={!!pending} />
         </div>
       </div>
 
-      {/* Side panel */}
-      <div className="card flex flex-col overflow-hidden lg:max-h-[calc(100dvh-110px)] lg:min-h-[min(500px,calc(100dvh-110px))]">
-        <div className="flex items-center border-b border-black/5 px-4 py-2.5 max-lg:order-2 max-lg:border-t dark:border-white/5">
+      {view === 'paste' && (
+        <div className="p-2.5 lg:hidden">
+          <PasteForm onLoad={load} />
+        </div>
+      )}
+
+      {/* Side panel; on a phone, the Moves screen. */}
+      <div className={`flex flex-col overflow-hidden lg:card ${view === 'moves' ? '' : 'max-lg:hidden'} lg:max-h-[calc(100dvh-110px)] lg:min-h-[min(500px,calc(100dvh-110px))]`}>
+        <div className="flex items-center border-b border-black/5 px-4 py-2.5 max-lg:hidden dark:border-white/5">
           <h1 className="mr-auto font-display text-lg font-semibold">Analysis board</h1>
           <button className="text-sm font-semibold text-muted hover:text-stone-900 dark:hover:text-stone-100" onClick={reset}>
             New board
           </button>
         </div>
 
-        <div className="no-scrollbar flex-1 space-y-4 p-4 max-lg:order-3 lg:overflow-y-auto">
+        <div className="no-scrollbar flex-1 space-y-4 p-2.5 lg:overflow-y-auto lg:p-4">
           {!hasMoves && (
             <p className="text-sm text-muted">
               Play moves for either side and each one gets graded. Go back and play another to branch off.
@@ -286,9 +341,9 @@ export default function AnalysisPage() {
             <Verdict review={review} pending={!!pending} />
           </div>
           {hasMoves && <OpeningName fens={openingFens} className="hidden lg:block" />}
-          {hasMoves && <MoveTreeView tree={tree} current={current} reviews={reviews} onSelect={select} />}
+          {hasMoves && <MoveTreeView tree={tree} current={current} reviews={reviews} onSelect={pick} />}
           {current !== ROOT && (
-            <div className="flex gap-2">
+            <div className="flex gap-2 max-lg:hidden">
               {!onMainLine(tree, current) && (
                 <button className="btn-ghost flex-1" onClick={() => setTree(promote(tree, current))}>
                   Make main line
@@ -300,30 +355,15 @@ export default function AnalysisPage() {
             </div>
           )}
 
-          <details>
+          <details className="max-lg:hidden">
             <summary className="cursor-pointer text-sm underline">Paste a position or a game</summary>
-            <div className="mt-3 space-y-2">
-              <textarea
-                className="input h-20 w-full resize-none font-mono text-xs"
-                placeholder="Paste a FEN or PGN"
-                value={paste}
-                onChange={(e) => {
-                  setPaste(e.target.value)
-                  setPasteError(false)
-                }}
-              />
-              <div className="flex items-center gap-2">
-                <button className="btn-ghost" onClick={load} disabled={!paste.trim()}>
-                  Load
-                </button>
-                {pasteError && <span className="text-xs text-[var(--ink-blunder)]">That isn't a FEN or a PGN this board can read.</span>}
-              </div>
+            <div className="mt-3">
+              <PasteForm onLoad={load} />
             </div>
           </details>
         </div>
 
-        {/* Engine panel: straight under the board on a phone. */}
-        <div className="border-t border-black/5 p-3 max-lg:order-1 max-lg:border-t-0 dark:border-white/5">
+        <div className="border-black/5 p-3 max-lg:order-first max-lg:px-2.5 lg:border-t dark:border-white/5">
           <div className="mb-1 flex items-center justify-between">
             <label className="flex items-center gap-2 text-xs font-medium">
               <input type="checkbox" checked={liveOn} onChange={(e) => setLiveOn(e.target.checked)} />
@@ -334,6 +374,45 @@ export default function AnalysisPage() {
           {liveOn && <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, 12))} />}
           {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
         </div>
+      </div>
+    </div>
+    <PhoneFooter>
+      {view === 'board' ? (
+        <>
+          <NavButton icon={ChevronLeft} title="Back (←)" onClick={() => step(-1)} repeat />
+          <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
+        </>
+      ) : (
+        <button className="btn-ghost h-11 flex-1" onClick={() => setView('board')}>
+          Back to the board
+        </button>
+      )}
+    </PhoneFooter>
+    </div>
+  )
+}
+
+/** A box for a FEN or a PGN. `onLoad` says whether it could be read. */
+function PasteForm({ onLoad }: { onLoad: (text: string) => boolean }) {
+  const [text, setText] = useState('')
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className="space-y-2">
+      <textarea
+        className="input h-32 w-full resize-none font-mono text-xs lg:h-20"
+        placeholder="Paste a FEN or PGN"
+        aria-label="FEN or PGN"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setFailed(false)
+        }}
+      />
+      <div className="flex items-center gap-2">
+        <button className="btn-ghost" onClick={() => (onLoad(text) ? setText('') : setFailed(true))} disabled={!text.trim()}>
+          Load
+        </button>
+        {failed && <span className="text-xs text-[var(--ink-blunder)]">That isn't a FEN or a PGN this board can read.</span>}
       </div>
     </div>
   )

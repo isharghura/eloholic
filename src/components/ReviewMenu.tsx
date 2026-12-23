@@ -1,16 +1,9 @@
-import { Check, ClipboardCopy, Download, Ellipsis, Link2, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, ClipboardCopy, Download, Link2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { AnalysisRecord, GameRecord } from '../db/db'
 import { track } from '../lib/analytics'
 import { encodeShare, shareUrl } from '../share/share'
-
-export interface MenuItem {
-  label: string
-  icon: LucideIcon
-  onClick: () => void
-  /** Only below desktop, where there are no tabs for it. */
-  phoneOnly?: boolean
-}
+import { MENU_SHEET, MoreMenu, type MenuItem } from './MoreMenu'
 
 /** A file name for the game's PGN, like "dawgledore-vs-Yaroslav-20-2026-12-21.pgn". */
 function pgnFileName(game: Pick<GameRecord, 'white' | 'black' | 'date'>): string {
@@ -33,32 +26,13 @@ export function ReviewMenu(props: {
   ply: number
   orientation: 'white' | 'black'
 }) {
-  const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState<'link' | 'pgn' | null>(null)
   const [manual, setManual] = useState<{ kind: 'link' | 'pgn'; text: string } | null>(null)
-  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!copied) return
     const t = setTimeout(() => setCopied(null), 2000)
     return () => clearTimeout(t)
   }, [copied])
-  useEffect(() => {
-    if (!open && !manual) return
-    const dismiss = () => {
-      setOpen(false)
-      setManual(null)
-    }
-    const onPointer = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) dismiss()
-    }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && dismiss()
-    window.addEventListener('pointerdown', onPointer)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open, manual])
 
   const pgn = props.game.pgn.trim() + '\n'
   const copy = async (kind: 'link' | 'pgn', text: string) => {
@@ -100,53 +74,22 @@ export function ReviewMenu(props: {
     { label: 'Copy PGN', icon: ClipboardCopy, onClick: copyPgn },
     { label: 'Download PGN', icon: Download, onClick: downloadPgn },
   ]
-  const row = (item: MenuItem) => (
-    <button
-      key={item.label}
-      role="menuitem"
-      className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5 ${item.phoneOnly ? 'lg:hidden' : ''}`}
-      onClick={() => {
-        setOpen(false)
-        item.onClick()
-      }}
-    >
-      <item.icon className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-      <span className="truncate">{item.label}</span>
-    </button>
-  )
-  const sheet = 'absolute right-0 top-full z-50 mt-1 rounded-lg bg-white shadow-lg ring-1 ring-black/10 dark:bg-[#2a2c30] dark:ring-white/10'
-
   return (
-    <div ref={box} className="relative">
-      <button
-        className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted hover:text-stone-900 dark:hover:text-stone-100"
-        aria-label={copied ? undefined : 'More'}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-live="polite"
-        onClick={() => {
-          setManual(null)
-          setOpen((o) => !o)
-        }}
-      >
-        {copied ? (
+    <MoreMenu
+      groups={[props.items, share]}
+      onOpen={() => setManual(null)}
+      onDismiss={() => setManual(null)}
+      status={
+        copied && (
           <>
             <Check className="h-4 w-4" aria-hidden />
             <span className="whitespace-nowrap">{copied === 'link' ? 'Link copied' : 'PGN copied'}</span>
           </>
-        ) : (
-          <Ellipsis className="h-5 w-5" aria-hidden />
-        )}
-      </button>
-      {open && (
-        <div role="menu" className={`${sheet} w-64 overflow-hidden py-1`}>
-          {props.items.map(row)}
-          <div className="my-1 border-t border-black/10 dark:border-white/10" />
-          {share.map(row)}
-        </div>
-      )}
+        )
+      }
+    >
       {manual && (
-        <div className={`${sheet} w-[min(20rem,calc(100vw-1.5rem))] space-y-2 p-3 text-sm`}>
+        <div className={`${MENU_SHEET} w-[min(20rem,calc(100vw-1.5rem))] space-y-2 p-3 text-sm`}>
           <div className="flex items-center justify-between">
             <span className="font-semibold">{manual.kind === 'link' ? 'Copy this link' : 'Copy this PGN'}</span>
             <button className="text-muted" onClick={() => setManual(null)} aria-label="Close">
@@ -163,6 +106,6 @@ export function ReviewMenu(props: {
           />
         </div>
       )}
-    </div>
+    </MoreMenu>
   )
 }
