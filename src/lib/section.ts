@@ -44,3 +44,24 @@ export function useSectionBack() {
   const navigate = useNavigate()
   return () => ((state as { listed?: boolean } | null)?.listed ? navigate(-1) : navigate(pathname, { replace: true }))
 }
+
+/** Something opened from the Openings section: one opening, the whole list, the repeated slips, or the moves you play. */
+export interface OpeningsView {
+  kind: 'opening' | 'all' | 'slips' | 'moves'
+  color: 'white' | 'black'
+  /** The opening; without one, `moves` is all of them. */
+  name?: string
+}
+
+/** Below desktop, a screen opened from the Openings section. In the history rather than the address, so going back closes it. */
+export function useOpeningsView() {
+  const { state } = useLocation()
+  const section = useSection()
+  return section === 'openings' ? ((state as { view?: OpeningsView } | null)?.view ?? null) : null
+}
+
+export function useOpenOpeningsView() {
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  return (view: OpeningsView) => navigate({ pathname, search }, { state: { listed: true, view } })
+}

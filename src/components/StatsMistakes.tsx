@@ -57,10 +57,13 @@ export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRec
     )
 
   return (
-    <div className="space-y-6">
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+    // Phones: one screen, with the chart filling what the rest leaves.
+    <div className="max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:gap-4 short:gap-2.5 lg:space-y-6">
+      <div className="flex min-h-10 items-center justify-between gap-3 lg:flex-wrap">
         <p className="text-sm text-muted">
-          From {m.analysed.toLocaleString()} reviewed {m.analysed === 1 ? 'game' : 'games'} of {games.length.toLocaleString()}
+          {desktop
+            ? `From ${m.analysed.toLocaleString()} reviewed ${m.analysed === 1 ? 'game' : 'games'} of ${games.length.toLocaleString()}`
+            : `${m.analysed.toLocaleString()} of ${games.length.toLocaleString()} reviewed`}
         </p>
         {reviewMore}
       </div>
@@ -70,48 +73,49 @@ export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRec
       ) : (
         <>
           <section>
-            <h2 className="mb-3 text-lg">In a typical game</h2>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+            <h2 className="mb-3 text-lg max-lg:mb-2 short:mb-1">In a typical game</h2>
+            <dl className="grid grid-cols-4 gap-2 lg:gap-x-6">
               {(['inaccuracy', 'mistake', 'miss', 'blunder'] as const).map((c) => (
-                <div key={c} className="flex items-center gap-3">
-                  <ClassIcon cls={c} size={32} />
-                  <div className="flex flex-col-reverse">
-                    <dt className="text-sm text-muted">{PLURAL[c]}</dt>
+                <div key={c} className="flex items-center gap-3 max-lg:grid max-lg:grid-cols-[auto_1fr] max-lg:gap-x-1.5 max-lg:gap-y-0.5">
+                  <ClassIcon cls={c} size={desktop ? 32 : 22} />
+                  <div className="flex flex-col-reverse max-lg:contents">
+                    <dt className="text-sm text-muted max-lg:order-last max-lg:col-span-2 max-lg:text-xs">{PLURAL[c]}</dt>
                     <dd className="font-display text-2xl leading-tight tabular-nums">{m.perGame[c].toFixed(1)}</dd>
                   </div>
                 </div>
               ))}
             </dl>
           </section>
-          <div className="grid gap-6 border-t border-black/10 pt-5 lg:grid-cols-2 lg:gap-12 dark:border-white/10">
+          <div className="border-t border-black/10 pt-5 max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:gap-4 max-lg:pt-3 short:gap-2.5 short:pt-2 lg:grid lg:grid-cols-2 lg:gap-12 dark:border-white/10">
             <section>
-              <h2 className="mb-3 text-lg">Where they happen</h2>
-              <ul className="space-y-4">
+              <h2 className="mb-3 text-lg max-lg:mb-2 short:mb-1">Where they happen</h2>
+              <ul className="space-y-4 max-lg:space-y-2.5 short:space-y-1.5">
                 {phases.map((p) => (
                   <li key={p.phase} title={`${p.blunders} blunders and ${p.mistakes} mistakes in ${p.moves} moves`}>
-                    <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                    <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm short:mb-0.5">
                       <span className="font-semibold">{p.phase}</span>
                       <span className="tabular-nums text-muted">
                         {p.rate.toFixed(1)} in 100 moves{p.accuracy != null && `, ${p.accuracy.toFixed(0)}% accuracy`}
                       </span>
                     </div>
-                    <div className="h-2.5 rounded bg-[var(--chart-grid)]">
+                    <div className="h-2.5 rounded bg-[var(--chart-grid)] short:h-2">
                       <div className="h-full rounded bg-[var(--series-1)]" style={{ width: `${(p.rate / most) * 100}%` }} />
                     </div>
                   </li>
                 ))}
               </ul>
               {m.lowClockBlunders > 0 && (
-                <p className="mt-4 text-sm">
+                <p className="mt-4 text-sm max-lg:mt-2.5 short:mt-1.5">
                   <b className="tabular-nums">{m.lowClockBlunders}</b> {m.lowClockBlunders === 1 ? 'blunder' : 'blunders'} came with under 30 seconds left.
                 </p>
               )}
             </section>
-            <section>
+            <section className="max-lg:flex max-lg:flex-1 max-lg:flex-col">
               <h2 className="mb-1 text-lg">
                 Accuracy{window > 1 && <span className="font-sans text-sm font-normal text-muted"> average of {window} games</span>}
               </h2>
-              <div className="h-48 lg:h-56">
+              <div className="relative max-lg:min-h-20 max-lg:flex-1 short:min-h-14 lg:h-56">
+                <div className="absolute inset-0">
                 {trend.length < 2 ? (
                   <Empty>Two reviewed games start the line.</Empty>
                 ) : (
@@ -149,6 +153,7 @@ export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRec
                     </LineChart>
                   </ResponsiveContainer>
                 )}
+                </div>
               </div>
             </section>
           </div>
