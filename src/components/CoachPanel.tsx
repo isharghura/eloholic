@@ -13,7 +13,7 @@ const TOOL_NOTE: Partial<Record<BoardToolName, string>> = {
 }
 
 const NO_MSGS: ChatMsg[] = []
-const AGENT_SETUP_URL = 'https://github.com/isharghura/eloholic#use-your-own-agent'
+const AGENT_SETUP_URL = 'https://github.com/isharghura/eloholic/blob/main/docs/coach.md#use-your-own-agent'
 
 const QUICK = ['Why was this move bad?', 'What’s the plan here?', 'What should I have played?', 'What should I study from this game?', 'What’s my playstyle?']
 
