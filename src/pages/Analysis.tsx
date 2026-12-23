@@ -113,8 +113,8 @@ export default function AnalysisPage() {
     (id: string) => {
       const n = tree.nodes.get(id)
       if (!n) return
-      // Stepping forward one move plays its sound.
-      if (id !== ROOT && parentOf(id) === current) playSound(soundForSan(n.san))
+      // As in a review: the move you land on makes its sound, whichever way you got there.
+      if (id !== ROOT && id !== current) playSound(soundForSan(n.san))
       setCurrent(id)
     },
     [tree, current],
@@ -122,7 +122,7 @@ export default function AnalysisPage() {
   const goto = useCallback((p: number) => select(p <= 0 ? ROOT : line[Math.min(p, line.length) - 1]), [select, line])
   const step = useCallback(
     (dir: 1 | -1) => {
-      if (dir === -1) return current !== ROOT && setCurrent(parentOf(current))
+      if (dir === -1) return current !== ROOT && select(parentOf(current))
       const next = node.children[0]
       if (next) select(next)
     },

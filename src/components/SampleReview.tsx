@@ -31,6 +31,7 @@ export function SampleReview({ action }: { action?: ReactNode }) {
         </div>
         <div className="min-w-0 flex-1">
           <Board
+            viewOnly
             fen={parsed.fens[ply]}
             orientation="white"
             lastMove={[mv.from, mv.to]}
