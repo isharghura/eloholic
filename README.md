@@ -41,7 +41,7 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 See [everything it does](docs/features.md).
 
 <p align="center">
-  <img src="docs/screenshots/summary.png" width="64%" alt="Game summary: accuracy 95.1 against 68.3, how many moves of each class each side played, and three key moments">
+  <img src="docs/screenshots/summary.png" width="64%" alt="Game summary: accuracy 96.2 against 69.1, how many moves of each class each side played, and three key moments">
   <img src="docs/screenshots/phone.png" width="27%" alt="The review on a phone, stopped on a mistake, with Retry, Best move and Continue">
 </p>
 
