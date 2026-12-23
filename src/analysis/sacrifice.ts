@@ -98,6 +98,19 @@ export function exchangeOffer(fen: string, pawnsToo = false): { value: number; s
   return best
 }
 
+/** The most the side to move gains by queening a pawn now, after the best recapture of the new queen. */
+function queeningGain(chess: Chess): number {
+  let best = 0
+  for (const m of chess.moves({ verbose: true })) {
+    if (m.promotion !== 'q') continue
+    chess.move(m)
+    const taken = m.captured ? PIECE_VALUE[m.captured] : 0
+    best = Math.max(best, PIECE_VALUE.q - PIECE_VALUE.p + taken - exchangeGain(chess, m.to))
+    chess.undo()
+  }
+  return best
+}
+
 /** Total material `side` has on the board (king excluded). */
 function material(chess: Chess, side: Color): number {
   let total = 0
@@ -157,7 +170,10 @@ export function sacrificeValue(fenBefore: string, fenAfter: string): number {
  * - the mover was in check: getting out of it with a piece hanging is no sacrifice,
  * - the move won at least as much as it offers (by capturing or promoting), or
  * - the piece on offer is not the one that moved, and once it is taken the mover
- *   can win as much straight back: a trade, or a threat simply left standing.
+ *   can win as much straight back: a trade, or a threat simply left standing, or
+ * - the same, the move took nothing, and once the piece is taken a pawn queens at a
+ *   profit: pushing a passed pawn, say, while a piece hangs. chess.com called none of
+ *   22 such moves brilliant. When the move is a capture it can be (3 of 5).
  */
 export function offeredMaterial(fenBefore: string, fenAfter: string, to: string): number {
   const before = new Chess(fenBefore)
@@ -177,6 +193,7 @@ export function offeredMaterial(fenBefore: string, fenAfter: string, to: string)
       .sort((a, b) => (PIECE_VALUE[a.piece] || 100) - (PIECE_VALUE[b.piece] || 100))[0]
     after.move(capture)
     if (!after.isCheckmate() && exchangeOffer(after.fen(), true).value >= offer.value) return 0
+    if (won === 0 && queeningGain(after) > 0) return 0
   }
   return offer.value
 }
