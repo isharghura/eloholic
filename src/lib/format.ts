@@ -48,3 +48,11 @@ export function timeAgo(ms: number, now = Date.now()): string {
   const d = Math.round(h / 24)
   return d === 1 ? 'yesterday' : `${d} days ago`
 }
+
+/** Round axis ticks around a range, at most five of them: 1400, 1450, 1500. */
+export function niceTicks(min: number, max: number): number[] {
+  const span = Math.max(max - min, 1)
+  const step = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => Math.ceil(max / s) - Math.floor(min / s) <= 4) ?? Math.ceil(span / 4)
+  const from = Math.floor(min / step)
+  return Array.from({ length: Math.ceil(max / step) - from + 1 }, (_, i) => (from + i) * step)
+}
