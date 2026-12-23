@@ -6,7 +6,8 @@ import type { MoveReview } from '../analysis/types'
 import { colorName } from '../lib/chess'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
-import { CoachCard, VERDICT } from './CoachCard'
+import { CoachCard } from './CoachCard'
+import { VERDICT } from './verdicts'
 
 /** What the guided review (or a retry drill) is showing. */
 export type GuideView =

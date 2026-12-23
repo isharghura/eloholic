@@ -7,7 +7,7 @@ import { SAMPLE_REVIEW } from '../import/sampleReview'
 import { Board } from './board/Board'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META, classBadgeSvg } from './classMeta'
-import { VERDICT } from './CoachCard'
+import { VERDICT } from './verdicts'
 import { EvalBar } from './EvalBar'
 import { NavButton } from './NavButton'
 
