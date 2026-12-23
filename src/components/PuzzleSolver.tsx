@@ -86,10 +86,11 @@ function Screen(props: { header: ReactNode; board: ReactNode; frame?: 'win' | 'l
           {props.board}
         </div>
       </div>
-      <div className="wide:card flex min-h-0 flex-1 flex-col gap-3 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] wide:max-w-sm wide:p-4">
+      {/* min-w-0: a long engine line is cut off, rather than widening the panel and pushing the board aside. */}
+      <div className="wide:card flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] wide:max-w-sm wide:p-4">
         <div className="hidden lg:block">{props.header}</div>
         <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pt-1 wide:pt-0">{props.children}</div>
-        <div className="flex shrink-0 gap-2 [&>*]:min-h-12 [&>*]:whitespace-nowrap [&>*]:text-base">{props.actions}</div>
+        <div className="flex shrink-0 gap-2 [&>*]:min-h-12 [&>button]:px-2 [&>*]:whitespace-nowrap [&>*]:text-base">{props.actions}</div>
       </div>
     </div>
   )
