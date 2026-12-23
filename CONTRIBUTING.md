@@ -49,6 +49,10 @@ Move classification lives in `src/analysis/` and every tunable number is in `src
 - Colours come from the CSS tokens in `src/index.css`. Text in a move-class colour uses `CLASS_META[c].ink`.
 - Nothing personal leaves the browser: games, usernames and moves stay in IndexedDB, and analytics events never carry them (see `src/lib/analytics.ts`).
 
+## Being decent
+
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Security problems go through the [private form](SECURITY.md), not a public issue.
+
 ## License
 
 By contributing you agree that your work is released under the project's license, AGPL-3.0-or-later.
