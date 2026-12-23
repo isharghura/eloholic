@@ -31,7 +31,7 @@ import { profilePlatform, usePlayerProfile } from '../import/useProfile'
 import { CoachPanel } from '../components/CoachPanel'
 import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
 import { gamePrompt } from '../coach/prompt'
-import { ArrowLeft, ArrowUpDown, ChevronLeft, ChevronRight, List, MessageCircle, Play, Redo2, StepForward, Undo2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, Bot, ChevronLeft, ChevronRight, List, MessageCircle, Play, Redo2, StepForward, Undo2, X } from 'lucide-react'
 import { db, saveReviews, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
 import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
@@ -43,6 +43,7 @@ import { scroller } from '../lib/scroll'
 import { useSwipe } from '../lib/swipe'
 import { useWakeLock } from '../lib/wakeLock'
 import { backTo } from '../lib/backTo'
+import { playFromHere } from '../play/bot'
 import { track } from '../lib/analytics'
 import { useSeen } from '../lib/seen'
 import { useBatch } from '../analysis/batch'
@@ -857,8 +858,16 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     },
     [playLine, closeSheet],
   )
+  /** Play the position on the board out against a bot, as the side at the bottom. */
+  const playOn = () => {
+    track('play_from_here')
+    playSound('notify')
+    const at = new URLSearchParams({ ply: String(variation ? variation.basePly : ply), o: orientation[0] })
+    navigate(playFromHere({ fen, color: orientation, rating: game.userColor && game[game.userColor].rating, back: `/review/${encodeURIComponent(game.id)}?${at}` }))
+  }
   const menu: MenuItem[] = [
     { label: 'Flip board', icon: ArrowUpDown, onClick: () => setOrientation((o) => (o === 'white' ? 'black' : 'white')) },
+    ...(chess.isGameOver() ? [] : [{ label: 'Play from here vs a bot', icon: Bot, onClick: playOn }]),
     ...(nextGame ? [{ label: `Next game: ${opponentLabel(nextGame)}`, icon: StepForward, onClick: goNext }] : []),
     { label: 'Moves and engine lines', icon: List, onClick: () => openTab('moves'), phoneOnly: true },
     { label: 'Ask the coach', icon: MessageCircle, onClick: () => openTab('coach'), phoneOnly: true },

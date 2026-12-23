@@ -22,10 +22,11 @@
   - **Live coaching**: step through your game and the coach comments on each important move as you land on it.
   - "What's my playstyle?" reads your stats and gives you a (fun) profile.
   - It runs on **your own Claude plan through Claude Code** on your computer, so there's no API key. See [The coach](coach.md).
-- **Play a human-like bot**:
+- **Play a human-like bot**, from the Games page or from any position in a review:
+  - **Play from here vs a bot**, in the review's ⋯ menu, plays on from the position on the board, side lines included. You take the side at the bottom, against a bot at your rating in that game. It's saved to your games only if you review it.
   - Pick a rating (600–2600) and the bot plays the moves real players at that rating tend to play, mistakes included. It samples from Maia-3's predictions.
   - Optional clock (1 min to 15|10), take-backs in untimed games, rematch.
-  - Finished games are saved with clock data, one click from a full review. They don't count toward your stats.
+  - Finished games from the start position are saved with clock data, one click from a full review. They don't count toward your stats.
 - **Home**: your latest games, then today's puzzle and the one habit most worth fixing. On a phone it lists as many games as fit on one screen.
 - **Import**:
   - chess.com and lichess by username, with incremental sync.

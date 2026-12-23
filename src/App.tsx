@@ -1,4 +1,4 @@
-import { Bot, ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
+import { ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { useBatch } from './analysis/batch'
@@ -61,7 +61,6 @@ function useWarmUp() {
 const NAV = [
   { to: '/', label: 'Home', icon: House, tab: true },
   { to: '/games', label: 'Games', icon: ListChecks, tab: true },
-  { to: '/play', label: 'Play', icon: Bot, tab: true },
   { to: '/stats', label: 'Stats', icon: ChartColumn, tab: true },
   { to: '/puzzles', label: 'Puzzles', icon: Puzzle, tab: true },
   { to: '/analysis', label: 'Analysis', icon: Microscope, tab: false },
