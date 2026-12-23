@@ -142,8 +142,10 @@ describe('classification', () => {
     const only = { ...base, playedIsBest: true, epBefore: 0.55, epAfter: 0.55, epSecond: 0.25 }
     expect(classifyMove(only)).toBe('great')
     // It need not change who is winning: the other moves only have to be clearly worse.
-    expect(classifyMove({ ...only, epBefore: 0.95, epAfter: 0.95, epSecond: 0.8 })).toBe('great')
-    // ...but not a routine recapture
+    expect(classifyMove({ ...only, epBefore: 0.95, epAfter: 0.95, epSecond: 0.79 })).toBe('great')
+    // ...but not when the next-best move wins as well,
+    expect(classifyMove({ ...only, epBefore: 0.95, epAfter: 0.95, epSecond: 0.8 })).toBe('best')
+    // ...nor a routine recapture,
     expect(classifyMove({ ...only, isRecapture: true })).toBe('best')
     // ...nor the best try in a position that stays lost.
     expect(classifyMove({ ...only, epBefore: 0.3, epAfter: 0.3, epSecond: 0.1 })).toBe('best')
