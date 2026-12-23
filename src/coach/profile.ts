@@ -4,6 +4,7 @@ import { accountKey, useSettings } from '../settings'
 import { insights } from '../stats/insights'
 import { ARCHETYPES, playstyle } from '../stats/playstyle'
 import { mistakeProfile, openingStats, overview, ratingHistory, score, total } from '../stats/compute'
+import { openingReport } from '../stats/openingReport'
 import type { TimeClass } from '../db/db'
 
 /** A compact picture of the student for the coach's `get_profile` tool. */
@@ -19,6 +20,7 @@ export async function coachProfile() {
   const pct = (n: number) => `${n.toFixed(0)}%`
   const tcs = Object.entries(o.byTimeClass) as [TimeClass, NonNullable<(typeof o.byTimeClass)[TimeClass]>][]
   const openings = openingStats(games, analyses)
+  const report = openingReport(games, analyses, new Map((await db.openingEvals.toArray()).map((e) => [e.line, e])))
   return {
     games: games.length,
     reviewed: mistakes.analysed,
@@ -49,6 +51,9 @@ export async function coachProfile() {
           }
         : null,
     topOpenings: openings.slice(0, 6).map((r) => `${r.name} as ${r.color}: ${r.games} games, ${pct(score(r.wdl))}`),
+    openingVerdicts: report.slots.flatMap((s) =>
+      s.rows.filter((r) => r.reason).map((r) => `${s.title}, ${r.name}: ${r.verdict === 'later' ? 'not the opening' : r.verdict}. ${r.reason}`),
+    ),
     howGamesEnd: { wins: Object.fromEntries(o.terminations.wins), losses: Object.fromEntries(o.terminations.losses) },
   }
 }

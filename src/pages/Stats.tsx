@@ -7,6 +7,7 @@ import { RANGES, TIME_CLASSES } from '../stats/filters'
 import { Card, Figure, Empty, ChartTip, WdlText, WdlBar, WdlRow, TermList } from '../components/statsUi'
 import { MiniBoard, ResultStrip, ScoreHeatmap, WdlDonut, WdlLegend } from '../components/statsVisuals'
 import { InsightCards, PlaystyleCard } from '../components/PlaystyleCard'
+import { OpeningReportCard } from '../components/OpeningReport'
 import { insights } from '../stats/insights'
 import { playstyle } from '../stats/playstyle'
 import { db, type AnalysisRecord, type GameRecord, type TimeClass } from '../db/db'
@@ -221,7 +222,7 @@ function StatsBody({ games, analyses, timeClass }: { games: GameRecord[]; analys
         </Card>
       </div>
 
-      <OpeningsSection openings={openings} games={games} />
+      <OpeningsSection openings={openings} games={games} analyses={analyses} />
 
       <div className="grid gap-x-10 gap-y-10 lg:grid-cols-2">
         <PlaystyleCard style={style} />
@@ -289,7 +290,10 @@ function StatsBody({ games, analyses, timeClass }: { games: GameRecord[]; analys
 
 // ---------- Openings ----------
 
-function OpeningsSection({ openings, games }: { openings: OpeningRow[]; games: GameRecord[] }) {
+/** The explorer opens below the tables, often off screen from the button that opened it. */
+const scrollToExplorer = (el: HTMLDivElement | null) => el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+
+function OpeningsSection({ openings, games, analyses }: { openings: OpeningRow[]; games: GameRecord[]; analyses: Map<string, AnalysisRecord> }) {
   const [explore, setExplore] = useState<{ color: 'white' | 'black'; family?: string } | null>(null)
   // The opening book (for thumbnail positions) loads lazily.
   const [bookReady, setBookReady] = useState(false)
@@ -298,6 +302,12 @@ function OpeningsSection({ openings, games }: { openings: OpeningRow[]; games: G
   }, [])
   return (
     <div className="space-y-10">
+      <OpeningReportCard
+        games={games}
+        analyses={analyses}
+        fenOf={bookReady ? familyFen : () => null}
+        onExplore={(color, family) => setExplore({ color, family })}
+      />
       <div className="grid gap-x-10 gap-y-10 lg:grid-cols-2">
         {(['white', 'black'] as const).map((color) => (
           <Card
@@ -318,7 +328,12 @@ function OpeningsSection({ openings, games }: { openings: OpeningRow[]; games: G
           </Card>
         ))}
       </div>
-      {explore && <RepertoireExplorer games={games} color={explore.color} family={explore.family} onClose={() => setExplore(null)} />}
+      {explore && (
+        // Keyed, so another opening starts from its first move and scrolls into view again.
+        <div key={`${explore.color}|${explore.family ?? ''}`} ref={scrollToExplorer} className="scroll-mt-20">
+          <RepertoireExplorer games={games} color={explore.color} family={explore.family} onClose={() => setExplore(null)} />
+        </div>
+      )}
     </div>
   )
 }

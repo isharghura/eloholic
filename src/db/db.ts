@@ -50,6 +50,14 @@ export interface EvalCacheRecord {
   eval: PositionEval
 }
 
+/** One opening position, evaluated for the opening report. */
+export interface OpeningEvalRecord {
+  /** The moves that lead to it, in SAN: "e4 e5 Nf3". */
+  line: string
+  /** White's winning chances there, in percent. */
+  win: number
+}
+
 export interface SyncState {
   key: string // owner
   platform: Platform
@@ -98,6 +106,7 @@ class ChessDb extends Dexie {
   games!: EntityTable<GameRecord, 'id'>
   analyses!: EntityTable<AnalysisRecord, 'gameId'>
   evalCache!: EntityTable<EvalCacheRecord, 'key'>
+  openingEvals!: EntityTable<OpeningEvalRecord, 'line'>
   sync!: EntityTable<SyncState, 'key'>
   puzzles!: EntityTable<PuzzleRecord, 'id'>
   puzzleAttempts!: EntityTable<PuzzleAttempt, 'id'>
@@ -130,12 +139,14 @@ class ChessDb extends Dexie {
           refreshAccuracy(a)
         }),
     )
+    // v4: positions evaluated for the opening report.
+    this.version(4).stores({ openingEvals: 'line' })
   }
 }
 
 export const db = new ChessDb()
 
-/** Export everything except the eval cache (it can be rebuilt). */
+/** Export everything except the eval caches (they can be rebuilt). */
 export async function exportData(): Promise<Blob> {
   const data = {
     version: 1,
