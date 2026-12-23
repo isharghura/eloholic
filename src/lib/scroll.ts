@@ -1,3 +1,9 @@
+/** What scrolls the page: the content between the bars on phones, the window on desktop. */
+export function scroller(content: HTMLElement | null = document.getElementById('content')): Element {
+  const own = content && getComputedStyle(content).overflowY === 'auto'
+  return own ? content : (document.scrollingElement ?? document.documentElement)
+}
+
 /**
  * Bring `el` into view inside its nearest scrolling ancestor only.
  * `scrollIntoView` also scrolls the page, which on a phone yanks the board off screen
@@ -6,12 +12,12 @@
 export function scrollWithin(el: HTMLElement | null, block: 'nearest' | 'end' = 'nearest') {
   if (!el) return
   let box = el.parentElement
-  while (box && box !== document.body) {
+  while (box && box !== document.body && box.id !== 'content') {
     const { overflowY } = getComputedStyle(box)
     if ((overflowY === 'auto' || overflowY === 'scroll') && box.scrollHeight > box.clientHeight) break
     box = box.parentElement
   }
-  if (!box || box === document.body) return
+  if (!box || box === document.body || box.id === 'content') return
   const e = el.getBoundingClientRect()
   const b = box.getBoundingClientRect()
   if (block === 'end') box.scrollTop += e.bottom - b.bottom

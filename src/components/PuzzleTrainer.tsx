@@ -194,8 +194,8 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
   }
 
   return (
-    <div className="flex h-dvh flex-col lg:h-[calc(100dvh-var(--bar))]">
-      <div className="shrink-0 px-2 pt-[env(safe-area-inset-top)] lg:hidden">{header}</div>
+    <div className="flex h-full flex-col lg:h-[calc(100dvh-var(--bar))]">
+      <div className="shrink-0 border-b border-black/5 bg-bar px-2 pt-[env(safe-area-inset-top)] lg:hidden dark:border-white/5">{header}</div>
       <div className="min-h-0 flex-1">{body}</div>
     </div>
   )

@@ -37,6 +37,7 @@ import type { PositionEval } from '../engine/types'
 import { parseClocks } from '../import/pgn'
 import { colorName, legalDests, moveToUci, parseUci, uciLineToSan } from '../lib/chess'
 import { formatEval, pct } from '../lib/format'
+import { scroller } from '../lib/scroll'
 import { useSwipe } from '../lib/swipe'
 import { useWakeLock } from '../lib/wakeLock'
 import { backTo } from '../lib/backTo'
@@ -375,7 +376,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const boardColumn = useRef<HTMLDivElement>(null)
   /** Phones: the review's buttons are in the footer, so bring the board back up when it starts or moves on. */
   const showBoard = () => {
-    if (window.scrollY > 0 && !window.matchMedia('(min-width: 1024px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (!window.matchMedia('(min-width: 1024px)').matches) scroller().scrollTo({ top: 0, behavior: 'smooth' })
   }
   useSwipe(boardColumn, (dir) => step(dir === 'left' ? 1 : -1))
 
@@ -540,7 +541,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const backToSummary = () => {
     exitGuide()
     setPly(0)
-    window.scrollTo({ top: 0 })
+    scroller().scrollTo({ top: 0 })
   }
   /** Retry the move at `p` from the position before it. */
   const retryAt = (p: number) => {
@@ -999,7 +1000,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   return (
     <>
-    <div className="sticky top-0 z-30 border-b border-black/5 bg-bar pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden dark:border-white/5">
+    <div className="sticky top-0 z-30 border-b border-black/5 bg-bar pt-[env(safe-area-inset-top)] lg:hidden dark:border-white/5">
       <div className="mx-auto flex h-12 max-w-3xl items-center gap-1 px-1.5">
         {guideProps ? (
           <button
@@ -1326,7 +1327,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         )}
       </div>
     </div>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-bar px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden dark:border-white/5" data-testid="review-footer">
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-bar px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:hidden dark:border-white/5" data-testid="review-footer">
       <div className="mx-auto flex min-h-11 max-w-3xl items-center gap-2">{footer}</div>
     </div>
     </>
