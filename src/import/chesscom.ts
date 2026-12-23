@@ -1,6 +1,6 @@
 import { db, type GameRecord } from '../db/db'
 import { loadBook } from '../openings/book'
-import { openingFromSans, pgnHeaders, sanTokens } from './pgn'
+import { openingFromSans, pgnDate, pgnHeaders, sanTokens } from './pgn'
 import type { ImportProgress } from './types'
 import { gameKey, ownerKey } from './owner'
 
@@ -44,7 +44,7 @@ export async function fetchChesscom(url: string, signal?: AbortSignal): Promise<
   }
 }
 
-async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+async function get(url: string, signal?: AbortSignal): Promise<Response> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const res = await fetchChesscom(url, signal)
     if (res.status === 429) {
@@ -53,10 +53,12 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
     }
     if (res.status === 404) throw new Error('Player not found on chess.com')
     if (!res.ok) throw new Error(`chess.com returned ${res.status}`)
-    return res.json() as Promise<T>
+    return res
   }
   throw new Error('chess.com is rate-limiting requests; try again in a minute')
 }
+
+const getJson = async <T>(url: string, signal?: AbortSignal) => (await get(url, signal)).json() as Promise<T>
 
 const DRAW_RESULTS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'])
 
@@ -117,6 +119,82 @@ export function convertChesscomGame(g: ChesscomGame, username: string, friend = 
   }
 }
 
+// ---------- Late games ----------
+// chess.com caches a player's monthly game list (its docs say for up to 24 hours), so a
+// game that just ended can be missing from it. Their stats, the month's PGN file and
+// the opponent's own list are each rebuilt separately, and usually have it.
+
+/** The longest we expect a game list to lag behind. A gap older than this is something else. */
+const LIST_LAG = 2 * 86_400_000
+/** Opponents' lists to fetch per sync. Games found are saved, so the next sync carries on from there. */
+const MAX_OPPONENTS = 10
+
+const playerUrl = (user: string) => `${API}/player/${encodeURIComponent(user.toLowerCase())}`
+
+/** "2026/12", as in archive URLs, for a time in ms. */
+const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7).replace('-', '/')
+
+/** Whether a month ended long enough ago that its list can't be missing games any more. */
+export function monthSettled(archiveUrl: string, now = Date.now()): boolean {
+  const [year, month] = archiveUrl.split('/').slice(-2).map(Number)
+  return now > Date.UTC(year, month, 1) + LIST_LAG
+}
+
+/** When the player's last rated game of standard chess ended (ms), from their stats; 0 if they have none. */
+async function lastRatedGame(user: string, signal?: AbortSignal): Promise<number> {
+  const stats = await getJson<Record<string, { last?: { date?: number } } | undefined>>(`${playerUrl(user)}/stats`, signal)
+  return Math.max(0, ...Object.entries(stats).map(([key, s]) => (key.startsWith('chess_') ? (s?.last?.date ?? 0) * 1000 : 0)))
+}
+
+/**
+ * Games that ended after the newest one in the player's own list. `have` holds the end
+ * times of later games already saved here. `behind` is true if some are still out of reach.
+ */
+export async function findLateGames(
+  user: string,
+  newestListed: number,
+  have: Set<number>,
+  signal?: AbortSignal,
+): Promise<{ games: ChesscomGame[]; behind: boolean }> {
+  /** Extra lookups must never fail the import itself. */
+  const orNull = <T>(p: Promise<T>) =>
+    p.catch((e) => {
+      if ((e as Error).name === 'AbortError') throw e
+      return null
+    })
+
+  const last = (await orNull(lastRatedGame(user, signal))) ?? 0
+  if (last <= newestListed || Date.now() - last > LIST_LAG) return { games: [], behind: false }
+
+  const missing: { id: string; ended: number; opponent: string }[] = []
+  let lastSeen = have.has(last)
+  // Two months when the gap runs over the end of one.
+  for (const month of new Set([last, newestListed || last].map(monthOf))) {
+    const pgn = await orNull(get(`${playerUrl(user)}/games/${month}/pgn`, signal).then((r) => r.text()))
+    for (const text of pgn?.split(/\n(?=\[Event )/) ?? []) {
+      const h = pgnHeaders(text)
+      const ended = pgnDate({ UTCDate: h.EndDate, UTCTime: h.EndTime }) ?? 0
+      if (ended === last) lastSeen = true
+      if (ended <= newestListed || have.has(ended) || h.Variant || !h.Link || !h.White || !h.Black) continue
+      const opponent = (h.White.toLowerCase() === user.toLowerCase() ? h.Black : h.White).toLowerCase()
+      missing.push({ id: h.Link.split('/').pop()!, ended, opponent })
+    }
+  }
+  missing.sort((a, b) => b.ended - a.ended)
+
+  // The PGN file lacks the game's usual id, which would save it twice once the list catches up. The opponent's list has it.
+  const games: ChesscomGame[] = []
+  for (const opponent of [...new Set(missing.map((m) => m.opponent))].slice(0, MAX_OPPONENTS)) {
+    const wanted = missing.filter((m) => m.opponent === opponent)
+    for (const month of new Set(wanted.map((m) => monthOf(m.ended)))) {
+      const list = await orNull(getJson<{ games: ChesscomGame[] }>(`${playerUrl(opponent)}/games/${month}`, signal))
+      games.push(...(list?.games ?? []).filter((g) => wanted.some((m) => m.id === g.uuid || m.id === g.url.split('/').pop())))
+      await sleep(150)
+    }
+  }
+  return { games, behind: !lastSeen || games.length < missing.length }
+}
+
 /** Import (or incrementally sync) a chess.com player's games. */
 export async function importChesscom(
   username: string,
@@ -132,10 +210,12 @@ export async function importChesscom(
   const todo = archives.slice().reverse().filter((a, i) => i === 0 || !done.has(a))
   const max = opts.maxGames ?? Infinity
   let imported = 0
+  let newestListed = 0
   for (const [i, url] of todo.entries()) {
     if (imported >= max) break
     opts.onProgress?.({ phase: `Fetching ${url.split('/').slice(-2).join('-')}`, games: imported, step: i + 1, steps: todo.length })
     const { games } = await getJson<{ games: ChesscomGame[] }>(url, opts.signal)
+    for (const g of games) newestListed = Math.max(newestListed, g.end_time * 1000)
     const records = games
       .map((g) => convertChesscomGame(g, user, opts.friend))
       .filter((g): g is GameRecord => g !== null)
@@ -143,11 +223,23 @@ export async function importChesscom(
       .slice(0, max - imported)
     await db.games.bulkPut(records)
     imported += records.length
-    // Mark past months as complete only if we took every game in them.
-    if (i > 0 && records.length === games.filter((g) => g.rules === 'chess' && g.pgn).length) done.add(url)
+    // Mark past months as complete only if we took every game in them, and no late ones can still turn up.
+    if (i > 0 && monthSettled(url) && records.length === games.filter((g) => g.rules === 'chess' && g.pgn).length) done.add(url)
     await sleep(150) // stay well under chess.com's rate limit
   }
-  await db.sync.put({ key: owner, platform: 'chesscom', username: user, doneArchives: [...done], lastSync: Date.now() })
+  const later = await db.games.where('owner').equals(owner).filter((g) => g.date > newestListed).toArray()
+  const late = await findLateGames(user, newestListed, new Set(later.map((g) => g.date)), opts.signal)
+  const lateRecords = late.games.map((g) => convertChesscomGame(g, user, opts.friend)).filter((g): g is GameRecord => g !== null)
+  await db.games.bulkPut(lateRecords)
+  imported += lateRecords.length
+  await db.sync.put({
+    key: owner,
+    platform: 'chesscom',
+    username: user,
+    doneArchives: [...done],
+    behind: late.behind,
+    lastSync: Date.now(),
+  })
   return imported
 }
 

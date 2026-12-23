@@ -68,6 +68,8 @@ export interface SyncState {
   username: string
   /** chess.com: archive URLs already fully fetched. */
   doneArchives?: string[]
+  /** chess.com: the player has finished a game that chess.com's game lists don't show yet. */
+  behind?: boolean
   /** lichess: timestamp of the newest game imported. */
   lastTimestamp?: number
   lastSync: number
