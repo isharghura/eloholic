@@ -407,6 +407,9 @@ describe.skipIf(!process.env.BENCH)('accuracy vs chess.com', () => {
   // no trend by rating. The gap was the accuracy formula: lichess's was far
   // harsher than chess.com's on bad games. Fitting gameAccuracy here took the
   // mean error from 7.81 to 4.26.
+  // Refitted 2026-12-22 on the even games, checked on the odd ones: a geometric
+  // mean on a gentler curve took the odd games from 4.34 to 3.72. Leaving book
+  // moves out made it worse (3.89).
   it("compares our game accuracy with chess.com's", { timeout: 3 * 60 * 60_000 }, async () => {
     mkdirSync(CACHE, { recursive: true })
     await loadBook()

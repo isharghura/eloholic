@@ -12,26 +12,32 @@ export function moveAccuracy(winBefore: number, winAfter: number): number {
   return Math.max(0, Math.min(100, raw + 1)) // +1 uncertainty bonus, as lichess does
 }
 
+/** How steep the win% curve is for game accuracy, against lichess's: gentler, so swings in lopsided positions count for more. */
+const GAME_CURVE = 0.8
 /** How much faster a move's score falls with lost win% in game accuracy than in moveAccuracy. */
-const GAME_DECAY = 1.4
+const GAME_DECAY = 2
 /** The lowest score one move can get in game accuracy. */
-const GAME_FLOOR = 20
+const GAME_FLOOR = 10
+
+/** A win% on lichess's curve, moved to the gentler GAME_CURVE. */
+const gameWin = (win: number) => 100 / (1 + (100 / win - 1) ** GAME_CURVE)
 
 /** One move's score for game accuracy: moveAccuracy's curve, steeper and floored. */
 function gameMoveScore(winBefore: number, winAfter: number): number {
-  if (winAfter >= winBefore) return 100
-  const raw = 103.1668100711649 * Math.exp(-0.04354415386753951 * GAME_DECAY * (winBefore - winAfter)) - 3.166924740191411
+  const lost = gameWin(winBefore) - gameWin(winAfter)
+  if (lost <= 0) return 100
+  const raw = 103.1668100711649 * Math.exp(-0.04354415386753951 * GAME_DECAY * lost) - 3.166924740191411
   return Math.max(GAME_FLOOR, Math.min(100, raw + 1))
 }
 
 /**
- * Game accuracy per colour, fitted to chess.com's: the harmonic mean of every
- * move's score, where a score falls 1.4 times as fast with lost win% as
- * moveAccuracy and never drops below 20. On 300 chess.com games across ratings
- * (npm run bench:accuracy) it lands 4.3 points from chess.com's accuracy on
- * average. Lichess's formula, used before (a volatility-weighted mean averaged
- * with an unfloored harmonic mean), was 7.8 points off and far harsher on bad
- * games: 25 points below chess.com's for a side we put under 40.
+ * Game accuracy per colour, fitted to chess.com's: the geometric mean of every
+ * move's score, on a gentler win% curve than moveAccuracy's, where a score falls
+ * twice as fast with lost win% and never drops below 10. Fitted on half of 300
+ * chess.com games across ratings (npm run bench:accuracy), it lands 3.7 points
+ * from chess.com's accuracy on average on the other half. The harmonic mean used
+ * before was 4.3 points off, and 2 points too low for players rated 1200 to 1600;
+ * lichess's own formula, before that, was 7.8 off.
  * @param whiteWin White's win% for every position, starting with the initial one.
  * @param whiteToMoveFirst Whether the first move in the list was played by White.
  */
@@ -42,8 +48,9 @@ export function gameAccuracy(whiteWin: number[], whiteToMoveFirst = true): { whi
     const [before, after] = white ? [whiteWin[i], whiteWin[i + 1]] : [100 - whiteWin[i], 100 - whiteWin[i + 1]]
     scores[white ? 'white' : 'black'].push(gameMoveScore(before, after))
   }
-  const harmonic = (xs: number[]) => (xs.length ? xs.length / xs.reduce((s, x) => s + 1 / x, 0) : null)
-  return { white: harmonic(scores.white), black: harmonic(scores.black) }
+  // Capped because the logs of a perfect game can round to a hair over 100.
+  const geometric = (xs: number[]) => (xs.length ? Math.min(100, Math.exp(xs.reduce((s, x) => s + Math.log(x), 0) / xs.length)) : null)
+  return { white: geometric(scores.white), black: geometric(scores.black) }
 }
 
 /**
@@ -71,13 +78,13 @@ const roundTo50 = (rating: number) => Math.round(Math.max(100, Math.min(3500, ra
  * the game lists that rating it is the starting point, moved by how the accuracy
  * compares with what's typical there. On 51 games whose chess.com Game Ratings
  * people have published (npm run bench:game-rating), 35 points per accuracy point
- * lands about 195 from chess.com's number on average; 20, used before, was 215.
+ * lands about 170 from chess.com's number on average; 20, used before, was 211.
  * The players' result, the opponent's rating and accuracy, and playing down moves
  * made in decided positions were all tried and didn't help on held-out games.
  *
  * Without a listed rating the answer is a range, because accuracy alone says little:
  * over 600 rated chess.com players (npm run bench:rating) the two correlate at only
- * 0.27, and the best formula we could fit landed 534 points from the real rating on
+ * 0.31, and the best formula we could fit landed 479 points from the real rating on
  * average, against 601 for guessing the same rating for everyone. The range held the
  * real rating of half of those players.
  */
