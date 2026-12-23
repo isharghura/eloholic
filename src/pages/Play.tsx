@@ -259,8 +259,9 @@ export default function PlayPage() {
   const userSide = orientation === 'white' ? 'w' : 'b'
 
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 py-3 sm:p-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:p-5 lg:pb-3">
-      <div className="mx-auto w-full" style={{ maxWidth: 'min(100%, calc(100dvh - 160px))' }}>
+    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 py-3 sm:p-3 lg:grid-cols-[min(calc(100%-396px),calc(100dvh-160px))_380px] lg:justify-center lg:p-5 lg:pb-3">
+      {/* Phones: before a game there's only the setup, not an empty board under it. */}
+      <div className={`mx-auto w-full max-w-[calc(100dvh-160px)] ${game ? '' : 'max-lg:hidden'}`}>
         <Bar
           icon={<Bot size={16} />}
           name={`Maia bot`}
@@ -275,8 +276,7 @@ export default function PlayPage() {
         <Bar name={settings.accounts[0]?.username ?? 'You'} rating={myRating} clock={left(userSide)} active={!!game && !game.outcome && turn === userSide} />
       </div>
 
-      {/* Phones: before a game, the setup (and its Play button) comes first, not under an empty board. */}
-      <div className={`card flex flex-col gap-4 self-start p-4 ${game ? '' : 'order-first lg:order-none'}`}>
+      <div className="card flex flex-col gap-4 self-start p-4">
         {!game ? (
           <SetupPanel setup={setup} onChange={setSetup} onStart={() => start(setup)} loading={loading} myRating={myRating} />
         ) : (
@@ -290,9 +290,14 @@ export default function PlayPage() {
                 <OpeningName fens={game.fens} className="mt-0.5" />
               </div>
             </div>
-            {game.outcome && <ResultCard game={game} onReview={() => game.savedId && navigate(`/review/${encodeURIComponent(game.savedId)}`)} />}
+            {/* Phones: the result and the buttons come first, right under the board. */}
+            {game.outcome && (
+              <div className="max-lg:order-first">
+                <ResultCard game={game} onReview={() => game.savedId && navigate(`/review/${encodeURIComponent(game.savedId)}`)} />
+              </div>
+            )}
             <MoveTable sans={game.sans} />
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-lg:order-first">
               {game.outcome ? (
                 <>
                   <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5" onClick={() => start({ ...setup, color: game.userColor === 'white' ? 'black' : 'white' })}>
@@ -344,8 +349,8 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
     <>
       <div>
         <div>
-          <div className="text-lg font-bold">Play a human-like bot</div>
-          <div className="text-xs text-muted">Maia plays the moves real players at a rating tend to play, mistakes included.</div>
+          <h1 className="text-2xl">Play a bot</h1>
+          <div className="text-sm text-muted">It plays like people do at the rating you pick, mistakes included.</div>
         </div>
       </div>
       <div>
@@ -410,7 +415,7 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
         {props.loading ? <Loader2 size={18} className="animate-spin" /> : <PlayIcon size={18} />}
         {props.loading ? 'Loading the bot…' : 'Play'}
       </button>
-      <p className="text-xs text-muted">Games are saved to your game list, so you can review them. They don’t count toward your stats.</p>
+      <p className="text-xs text-muted">Saved to your games for review. Doesn’t count in your stats.</p>
     </>
   )
 }
@@ -436,16 +441,16 @@ function ResignButton({ onResign }: { onResign: () => void }) {
 function ResultCard({ game, onReview }: { game: Game; onReview: () => void }) {
   const o = game.outcome!
   const won = o.result !== '1/2-1/2' && (o.result === '1-0') === (game.userColor === 'white')
-  const title = o.result === '1/2-1/2' ? 'Draw' : won ? 'You won!' : 'You lost'
+  const title = o.result === '1/2-1/2' ? 'Draw' : won ? 'You won' : 'You lost'
   return (
-    <div className={`rounded-xl p-4 text-center ${o.result === '1/2-1/2' ? 'bg-black/5 dark:bg-white/5' : won ? 'bg-[var(--win)]/15' : 'bg-[var(--loss)]/15'}`}>
-      <div className="text-2xl font-bold">{title}</div>
-      <div className="mb-3 text-sm capitalize text-muted">
-        {o.result} · by {o.termination}
+    <div className={`flex items-center gap-3 rounded-lg p-3 ${o.result === '1/2-1/2' ? 'bg-black/5 dark:bg-white/5' : won ? 'bg-[var(--win)]/15' : 'bg-[var(--loss)]/15'}`}>
+      <div className="min-w-0 flex-1">
+        <div className="font-display text-xl font-semibold">{title}</div>
+        <div className="text-sm text-muted first-letter:uppercase">by {o.termination}</div>
       </div>
       {game.savedId && (
-        <button className="btn-primary flex w-full items-center justify-center gap-2 shadow-[0_4px_0_var(--accent-ledge)]" onClick={onReview}>
-          <Search size={16} /> Review this game
+        <button className="btn-primary flex shrink-0 items-center justify-center gap-2" onClick={onReview}>
+          <Search size={16} /> Review
         </button>
       )}
     </div>

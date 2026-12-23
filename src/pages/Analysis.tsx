@@ -224,7 +224,7 @@ export default function AnalysisPage() {
   const hasMoves = node.children.length > 0 || current !== ROOT
 
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 py-3 sm:p-3 lg:grid-cols-[minmax(0,1fr)_400px] lg:p-5">
+    <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 py-3 sm:p-3 lg:grid-cols-[min(calc(100%-416px),calc(100dvh-170px))_400px] lg:justify-center lg:p-5">
       {/* Board column */}
       <div ref={boardColumn} className="mx-auto w-full min-w-0 touch-pan-y touch-pinch-zoom" style={{ maxWidth: 'min(100%, calc(100dvh - 170px))' }}>
         <SideBar color={orientation === 'white' ? 'black' : 'white'} accuracy={accuracy} />
@@ -266,18 +266,18 @@ export default function AnalysisPage() {
       </div>
 
       {/* Side panel */}
-      <div className="card flex max-h-[calc(100dvh-60px-3.5rem-env(safe-area-inset-bottom))] min-h-[500px] flex-col overflow-hidden md:max-h-[calc(100dvh-60px)] lg:max-h-[calc(100dvh-110px)] lg:min-h-[min(500px,calc(100dvh-110px))]">
-        <div className="flex items-center border-b border-black/5 px-4 py-2.5 dark:border-white/5">
+      <div className="card flex flex-col overflow-hidden lg:max-h-[calc(100dvh-110px)] lg:min-h-[min(500px,calc(100dvh-110px))]">
+        <div className="flex items-center border-b border-black/5 px-4 py-2.5 max-lg:order-2 max-lg:border-t dark:border-white/5">
           <h1 className="mr-auto font-display text-lg font-semibold">Analysis board</h1>
           <button className="text-sm font-semibold text-muted hover:text-stone-900 dark:hover:text-stone-100" onClick={reset}>
             New board
           </button>
         </div>
 
-        <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="no-scrollbar flex-1 space-y-4 p-4 max-lg:order-3 lg:overflow-y-auto">
           {!hasMoves && (
             <p className="text-sm text-muted">
-              Play moves for either side and each one gets graded, the same way a reviewed game is. Go back and play another move to start a side branch. Or paste a position or a game below.
+              Play moves for either side and each one gets graded. Go back and play another to branch off.
             </p>
           )}
           {whiteWins.length > 1 && <EvalGraph whiteWin={whiteWins} moves={lineReviews.filter(Boolean) as MoveReview[]} ply={ply} onSelect={goto} />}
@@ -299,27 +299,30 @@ export default function AnalysisPage() {
             </div>
           )}
 
-          <div className="space-y-2">
-            <textarea
-              className="input h-20 w-full resize-none font-mono text-xs"
-              placeholder="Paste a FEN or PGN"
-              value={paste}
-              onChange={(e) => {
-                setPaste(e.target.value)
-                setPasteError(false)
-              }}
-            />
-            <div className="flex items-center gap-2">
-              <button className="btn-ghost" onClick={load} disabled={!paste.trim()}>
-                Load
-              </button>
-              {pasteError && <span className="text-xs text-[var(--ink-blunder)]">That isn't a FEN or a PGN this board can read.</span>}
+          <details>
+            <summary className="cursor-pointer text-sm underline">Paste a position or a game</summary>
+            <div className="mt-3 space-y-2">
+              <textarea
+                className="input h-20 w-full resize-none font-mono text-xs"
+                placeholder="Paste a FEN or PGN"
+                value={paste}
+                onChange={(e) => {
+                  setPaste(e.target.value)
+                  setPasteError(false)
+                }}
+              />
+              <div className="flex items-center gap-2">
+                <button className="btn-ghost" onClick={load} disabled={!paste.trim()}>
+                  Load
+                </button>
+                {pasteError && <span className="text-xs text-[var(--ink-blunder)]">That isn't a FEN or a PGN this board can read.</span>}
+              </div>
             </div>
-          </div>
+          </details>
         </div>
 
-        {/* Engine panel */}
-        <div className="border-t border-black/5 p-3 dark:border-white/5">
+        {/* Engine panel: straight under the board on a phone. */}
+        <div className="border-t border-black/5 p-3 max-lg:order-1 max-lg:border-t-0 dark:border-white/5">
           <div className="mb-1 flex items-center justify-between">
             <label className="flex items-center gap-2 text-xs font-medium">
               <input type="checkbox" checked={liveOn} onChange={(e) => setLiveOn(e.target.checked)} />

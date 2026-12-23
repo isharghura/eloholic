@@ -6,12 +6,11 @@ import { useSettings } from '../settings'
 import { myGames } from '../stats/weekly'
 import { MIN_GAMES, RECENT, workOn, type WorkOn } from '../stats/workOn'
 import { track } from '../lib/analytics'
-import { Card } from './statsUi'
 
 const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'} ${san}`
 
 /** Your recent reviewed games, read from the database; undefined while loading. */
-function useWorkOn(): WorkOn | undefined {
+export function useWorkOn(): WorkOn | undefined {
   const accounts = useSettings((s) => s.accounts)
   return useLiveQuery(async () => {
     // Newest first; enough games that RECENT of them are likely reviewed.
@@ -22,12 +21,13 @@ function useWorkOn(): WorkOn | undefined {
   }, [accounts])
 }
 
-/** Home: the three habits costing you most, with an example and somewhere to practise. */
-export function WorkOnCard() {
+/** Stats: the three habits costing you most, with an example and somewhere to practise. */
+export function WorkOnList() {
   const w = useWorkOn()
   if (!w || (w.items.length === 0 && w.games === 0)) return null
   return (
-    <Card title="Things to work on" note={w.items.length ? `From your last ${w.games} reviewed games` : undefined}>
+    <section className="border-t border-black/10 pt-5 dark:border-white/10">
+      <h2 className="mb-3 text-lg">Things to work on</h2>
       {w.items.length === 0 ? (
         <p className="text-sm text-muted">
           {w.games < MIN_GAMES
@@ -35,34 +35,31 @@ export function WorkOnCard() {
             : 'Nothing stands out in your recent games. Keep it up.'}
         </p>
       ) : (
-        <ol className="divide-y divide-black/5 dark:divide-white/5">
-          {w.items.map((it, i) => (
-            <li key={it.theme} className="grid grid-cols-[1.75rem_1fr] gap-x-2 py-3 first:pt-0 last:pb-0">
-              <span className="font-display text-xl font-semibold text-muted">{i + 1}</span>
-              <div className="min-w-0 space-y-1">
-                <div className="font-semibold">{it.title}</div>
-                <div className="text-sm text-muted">{it.evidence}</div>
-                <p className="text-sm">{it.tip}</p>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-sm">
-                  <Link
-                    to={`/review/${encodeURIComponent(it.example.gameId)}?ply=${it.example.ply}`}
-                    className="underline"
-                    onClick={() => track('work_on_opened', { theme: it.theme, to: 'example' })}
-                  >
-                    See it: {moveLabel(it.example.ply, it.example.san)}
+        <ol className="grid gap-5 lg:grid-cols-3 lg:gap-10">
+          {w.items.map((it) => (
+            <li key={it.theme} className="space-y-1 text-sm">
+              <h3 className="text-base font-semibold">{it.title}</h3>
+              <p className="text-muted">{it.evidence}</p>
+              <p>{it.tip}</p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
+                <Link
+                  to={`/review/${encodeURIComponent(it.example.gameId)}?ply=${it.example.ply}`}
+                  className="underline"
+                  onClick={() => track('work_on_opened', { theme: it.theme, to: 'example' })}
+                >
+                  See {moveLabel(it.example.ply, it.example.san)}
+                </Link>
+                {it.practice && (
+                  <Link to={it.practice.to} className="underline" onClick={() => track('work_on_opened', { theme: it.theme, to: 'practice' })}>
+                    {it.practice.label}
                   </Link>
-                  {it.practice && (
-                    <Link to={it.practice.to} className="underline" onClick={() => track('work_on_opened', { theme: it.theme, to: 'practice' })}>
-                      {it.practice.label}
-                    </Link>
-                  )}
-                </div>
+                )}
               </div>
             </li>
           ))}
         </ol>
       )}
-    </Card>
+    </section>
   )
 }
 
