@@ -17,6 +17,17 @@
     <meta property="og:image:alt" content="A corner of a chess board with the queen sacrifice Qg8+ marked brilliant, next to the Eloholic logo and the words: See why your move was brilliant. Free reviews of your own chess games" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#131416" />
+    <script>
+      // The theme, before anything is drawn: no white flash, and Safari colours its toolbars from the first frame.
+      ;(() => {
+        let theme = 'dark'
+        try {
+          theme = JSON.parse(localStorage.getItem('chess-analysis-settings')).state.uiTheme || theme
+        } catch {}
+        if (theme === 'dark') document.documentElement.classList.add('dark')
+        else document.querySelector('meta[name=theme-color]').content = '#ececea'
+      })()
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />

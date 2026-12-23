@@ -47,8 +47,12 @@
   --color-blunder: #a62f2b;
 }
 
+/* Follows the app's own theme, not the phone's: scroll bars, menus and Safari's toolbars match the page. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
 }
 
 h1,
@@ -81,6 +85,8 @@ body,
 @media (max-width: 1023px) {
   html {
     height: 100%;
+    /* Safari shows this behind its own toolbar; a pinned body doesn't reach there. */
+    background: var(--page);
     overflow: hidden;
     overscroll-behavior: none;
   }
