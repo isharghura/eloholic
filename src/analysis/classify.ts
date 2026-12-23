@@ -106,6 +106,7 @@ export function classifyMove(m: ClassifyInput): MoveClass {
     !m.isRecapture &&
     !obviousCapture &&
     m.epBefore - m.epSecond >= T.greatGap &&
+    m.epSecond < T.greatMaxSecond &&
     m.epAfter >= T.greatMinWinAfter
   )
     return 'great'

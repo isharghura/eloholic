@@ -49,6 +49,12 @@ export const THRESHOLDS = {
   /** ...and that leaves the mover at least this well off. */
   greatMinWinAfter: 0.4,
   /**
+   * Great: not when the second-best move leaves the mover at least this well off
+   * too. With another way to win on the board, finding the best one wasn't critical:
+   * chess.com called 9 of 61 such moves great in 500 titled games.
+   */
+  greatMaxSecond: 0.8,
+  /**
    * Great: not for a player rated at least this whose move just wins material
    * (captureGain): taking it is the obvious move, and chess.com calls it best.
    * Of 699 such captures we called great, it agreed with 114, much the same at
