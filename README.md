@@ -34,7 +34,7 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 - **Human moves (Maia)**: what players at your rating actually play in each position, so you can tell a hard-to-find move from a careless one.
 - **Puzzles from your own mistakes**, with spaced repetition.
 - **Stats**: openings, time management, where your mistakes happen, and your week at a glance.
-- **Play a human-like bot** from 600 to 2600 that makes the mistakes real players make.
+- **Play on from any position** in a review against a human-like bot at your level. It makes the mistakes real players make.
 - **An AI coach** in any chat app, or one that draws on the board through Claude Code or any MCP agent.
 - **A browser extension** that adds Review on Eloholic to your chess.com and lichess games. See [the extension](docs/extension.md).
 

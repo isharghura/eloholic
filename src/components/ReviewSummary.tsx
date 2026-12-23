@@ -133,7 +133,7 @@ function Moment({ move: m, myColor, onClick }: { move: MoveReview; myColor: 'w' 
         <ClassIcon cls={m.cls} size={24} />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-sm">
-            <span className="font-semibold">{moveLabel(m.ply, m.san)}</span>{' '}
+            <span className="font-semibold">{moveLabel(m)}</span>{' '}
             <span className="font-medium" style={{ color: CLASS_META[m.cls].ink }}>
               {CLASS_PHRASE[m.cls]}
             </span>
@@ -149,7 +149,11 @@ function Moment({ move: m, myColor, onClick }: { move: MoveReview; myColor: 'w' 
 /** Separates the summary's sections: a hairline rule, as on the Stats page, rather than boxes. */
 const RULE = 'border-t border-black/10 pt-3 dark:border-white/10'
 
-const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'} ${san}`
+/** "6… Nf6". In a game that starts with Black to move, that move is 1… and White's first is 2, as in the move list. */
+const moveLabel = ({ ply, san, color }: Pick<MoveReview, 'ply' | 'san' | 'color'>) => {
+  const blackFirst = (color === 'b') === (ply % 2 === 1)
+  return `${Math.ceil((ply + (blackFirst ? 1 : 0)) / 2)}${color === 'w' ? '.' : '…'} ${san}`
+}
 
 /** "6… Nf6 is a mistake", as chess.com puts it. */
 const CLASS_PHRASE: Record<MoveClass, string> = {

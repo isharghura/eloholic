@@ -1,8 +1,8 @@
 import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Bot, Flag, Loader2, Play as PlayIcon, Repeat, RotateCcw, Search, Undo2 } from 'lucide-react'
+import { ArrowLeft, Bot, Flag, Loader2, Play as PlayIcon, Repeat, RotateCcw, Search, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Board, type Promotion } from '../components/board/Board'
 import { db } from '../db/db'
 import { useHeldGames } from '../db/library'
@@ -13,7 +13,7 @@ import { legalDests } from '../lib/chess'
 import { scrollWithin } from '../lib/scroll'
 import { useWakeLock } from '../lib/wakeLock'
 import { loadMaia, predictMaia, useMaiaStatus } from '../maia/client'
-import { botGameRecord, clockOf, outcomeOf, pickMove, thinkTime, TIME_CONTROLS, type Outcome } from '../play/bot'
+import { botGameRecord, botRatingFor, clockOf, outcomeOf, pickMove, readFromHere, thinkTime, TIME_CONTROLS, type FromReview, type Outcome } from '../play/bot'
 import { accountKey, useSettings } from '../settings'
 import { track } from '../lib/analytics'
 import { playSound, soundForSan } from '../theme/sound'
@@ -44,10 +44,12 @@ const START = new Chess().fen()
 const SETUP_KEY = 'play-setup'
 /** The game in progress, so leaving the page (or the phone unloading a background tab) doesn't lose it. */
 const CURRENT_KEY = 'play-current'
+/** The same for a game from a review, kept apart so starting one doesn't cost you the other. */
+const FROM_REVIEW_KEY = 'play-from-review'
 
-function restoreGame(): Game | null {
+function restoreGame(key: string): Game | null {
   try {
-    const g = JSON.parse(localStorage.getItem(CURRENT_KEY) ?? 'null') as Game | null
+    const g = JSON.parse(localStorage.getItem(key) ?? 'null') as Game | null
     if (!g || g.outcome || !Array.isArray(g.fens) || !g.fens.length || g.sans.length !== g.fens.length - 1) return null
     // The clock was paused while you were away.
     return { ...g, turnStart: Date.now() }
@@ -56,7 +58,32 @@ function restoreGame(): Game | null {
   }
 }
 
+const newGame = (o: { userColor: 'white' | 'black'; botRating: number; tc: string; startFen?: string }): Game => {
+  const base = clockOf(o.tc)?.base ?? 0
+  return {
+    userColor: o.userColor,
+    botRating: o.botRating,
+    tc: o.tc,
+    sans: [],
+    fens: [o.startFen ?? START],
+    clocks: [],
+    time: { w: base, b: base },
+    turnStart: Date.now(),
+    outcome: null,
+  }
+}
+
+/** Played on from a review's position, with nothing to set up: no clock, and a bot at your level. */
+const gameFrom = (from: FromReview): Game =>
+  newGame({ userColor: from.color, botRating: botRatingFor(from.rating ?? useSettings.getState().maiaRating), tc: '-', startFen: from.fen })
+
 export default function PlayPage() {
+  const [query] = useSearchParams()
+  const from = useMemo(() => readFromHere(query), [query])
+  return <PlayGame key={query.toString()} from={from} />
+}
+
+function PlayGame({ from }: { from: FromReview | null }) {
   const settings = useSettings()
   const navigate = useNavigate()
   const myRating = useMyRating() ?? settings.maiaRating
@@ -67,16 +94,24 @@ export default function PlayPage() {
       return { botRating: 1500, color: 'random', tc: '-' }
     }
   })
-  const [game, setGame] = useState<Game | null>(restoreGame)
+  const [game, setGame] = useState<Game | null>(() => {
+    if (!from) return restoreGame(CURRENT_KEY)
+    // Back at the position you were playing from: carry on.
+    const g = restoreGame(FROM_REVIEW_KEY)
+    return g && g.fens[0] === from.fen && g.userColor === from.color ? g : gameFrom(from)
+  })
+  const storageKey = from ? FROM_REVIEW_KEY : CURRENT_KEY
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [thinking, setThinking] = useState(false)
+  /** Goes up to ask the bot for its move again after its model failed to load. */
+  const [attempt, setAttempt] = useState(0)
   const maia = useMaiaStatus()
 
   useEffect(() => {
-    if (game && !game.outcome) localStorage.setItem(CURRENT_KEY, JSON.stringify(game))
-    else localStorage.removeItem(CURRENT_KEY)
-  }, [game])
+    if (game && !game.outcome) localStorage.setItem(storageKey, JSON.stringify(game))
+    else localStorage.removeItem(storageKey)
+  }, [game, storageKey])
   useWakeLock(!!game && !game.outcome)
 
   // ---- Clocks ----
@@ -97,28 +132,47 @@ export default function PlayPage() {
   }
 
   // ---- Game flow ----
-  const finish = useCallback(
-    async (g: Game, outcome: Outcome) => {
-      const userWon = outcome.result !== '1/2-1/2' && (outcome.result === '1-0') === (g.userColor === 'white')
-      playSound(outcome.result === '1/2-1/2' ? 'draw' : userWon ? 'victory' : 'defeat')
-      const s = useSettings.getState()
-      const rec = botGameRecord({
+  const record = useCallback(
+    (g: Game, outcome: Outcome) =>
+      botGameRecord({
+        startFen: g.fens[0] === START ? undefined : g.fens[0],
         sans: g.sans,
         clocks: clockOf(g.tc) ? g.clocks : null,
         userColor: g.userColor,
-        userName: s.accounts[0]?.username ?? 'You',
-        userRating: myRating,
+        userName: useSettings.getState().accounts[0]?.username ?? 'You',
+        userRating: from?.rating ?? myRating,
         botRating: g.botRating,
         timeControl: g.tc,
         outcome,
         date: Date.now(),
-      })
-      setGame({ ...g, outcome, savedId: g.sans.length >= 2 ? rec.id : undefined })
-      if (g.sans.length >= 2) await db.games.put(rec)
-      track('bot_game_finished', { bot_rating: g.botRating, time_control: g.tc, moves: g.sans.length })
-    },
-    [myRating],
+      }),
+    [from, myRating],
   )
+
+  const finish = useCallback(
+    async (g: Game, outcome: Outcome) => {
+      const userWon = outcome.result !== '1/2-1/2' && (outcome.result === '1-0') === (g.userColor === 'white')
+      playSound(outcome.result === '1/2-1/2' ? 'draw' : userWon ? 'victory' : 'defeat')
+      track('bot_game_finished', { bot_rating: g.botRating, time_control: g.tc, moves: g.sans.length, from_review: !!from })
+      // Tries from a review's position are only saved if you go on to review them, so they don't crowd out your games.
+      if (from || g.sans.length < 2) return setGame({ ...g, outcome })
+      const rec = record(g, outcome)
+      setGame({ ...g, outcome, savedId: rec.id })
+      await db.games.put(rec)
+    },
+    [from, record],
+  )
+
+  const review = async () => {
+    if (!game?.outcome) return
+    let id = game.savedId
+    if (!id) {
+      const rec = record(game, game.outcome)
+      await db.games.put(rec)
+      id = rec.id
+    }
+    navigate(`/review/${encodeURIComponent(id)}`)
+  }
 
   // Armed while your clock is above the low-time mark; plays once when it drops below.
   const lowTimeArmed = useRef(true)
@@ -170,8 +224,9 @@ export default function PlayPage() {
         clocks = [...g.clocks, time[side]]
       }
       playSound(soundForSan(mv.san))
-      const next: Game = { ...g, sans: [...g.sans, mv.san], fens: [...g.fens, c.fen()], lastMove: [mv.from, mv.to], clocks, time, turnStart: at }
-      const outcome = outcomeOf(c)
+      const fens = [...g.fens, c.fen()]
+      const next: Game = { ...g, sans: [...g.sans, mv.san], fens, lastMove: [mv.from, mv.to], clocks, time, turnStart: at }
+      const outcome = outcomeOf(c, fens)
       if (outcome) {
         finish(next, outcome)
         return { ...next, outcome }
@@ -191,7 +246,7 @@ export default function PlayPage() {
     ;(async () => {
       setThinking(true)
       try {
-        const [pred] = await predictMaia(settings.maiaModel, [{ fen, eloSelf: game.botRating, eloOppo: myRating }])
+        const [pred] = await predictMaia(settings.maiaModel, [{ fen, eloSelf: game.botRating, eloOppo: from?.rating ?? myRating }])
         const choice = pickMove(pred.moves)
         if (!choice || cancelled) return
         const g0 = gameRef.current
@@ -202,7 +257,7 @@ export default function PlayPage() {
         if (cancelled || !cur || cur.outcome || cur.sans.length !== plies) return
         apply(cur, { from: choice.uci.slice(0, 2), to: choice.uci.slice(2, 4), promotion: (choice.uci[4] as Promotion) || undefined })
       } catch (e) {
-        setLoadError((e as Error).message)
+        if (!cancelled) setLoadError((e as Error).message)
       } finally {
         if (!cancelled) setThinking(false)
       }
@@ -212,7 +267,7 @@ export default function PlayPage() {
     }
     // The move only depends on the position.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [botTurn, fen])
+  }, [botTurn, fen, attempt])
 
   const start = async (s: Setup) => {
     localStorage.setItem(SETUP_KEY, JSON.stringify(s))
@@ -227,19 +282,8 @@ export default function PlayPage() {
     }
     setLoading(false)
     const userColor = s.color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : s.color
-    const cl = clockOf(s.tc)
     playSound('notify')
-    setGame({
-      userColor,
-      botRating: s.botRating,
-      tc: s.tc,
-      sans: [],
-      fens: [START],
-      clocks: [],
-      time: { w: cl?.base ?? 0, b: cl?.base ?? 0 },
-      turnStart: Date.now(),
-      outcome: null,
-    })
+    setGame(newGame({ userColor, botRating: s.botRating, tc: s.tc }))
   }
 
   const onMove = (from: string, to: string, promotion?: Promotion) => {
@@ -255,18 +299,63 @@ export default function PlayPage() {
     setGame({ ...game, sans: game.sans.slice(0, -n), fens: game.fens.slice(0, -n), clocks: game.clocks.slice(0, -n), lastMove: undefined })
   }
 
+  // A game that isn't over is kept, and is here when you come back.
+  const leave = () => (from ? navigate(from.back, { replace: true }) : navigate('/games'))
+
   const chess = useMemo(() => new Chess(fen), [fen])
   const dests = game && !game.outcome && !botTurn ? legalDests(chess) : undefined
   const orientation = game?.userColor ?? (setup.color === 'black' ? 'black' : 'white')
   const botSide = orientation === 'white' ? 'b' : 'w'
   const userSide = orientation === 'white' ? 'w' : 'b'
 
+  const blackFirst = !!game && game.fens[0].split(' ')[1] === 'b'
+  const status = (
+    <>
+      {(loading || maia.status === 'downloading') && maia.progress && (
+        <div className="text-xs text-muted">
+          Downloading the Maia model… {Math.round((maia.progress.loaded / Math.max(1, maia.progress.total)) * 100)}%
+        </div>
+      )}
+      {loadError && (
+        <div className="flex items-center gap-3 rounded-md bg-[var(--loss)]/10 p-2 text-xs text-[var(--loss)]">
+          <span className="min-w-0 flex-1">{loadError}</span>
+          {botTurn && (
+            <button
+              className="shrink-0 underline"
+              onClick={() => {
+                setLoadError(null)
+                setAttempt((n) => n + 1)
+              }}
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  )
+
   // Phones: a game is a screen of its own, with these at the bottom. They're in the panel on desktop.
   useGameScreen(!!game)
-  const result = game?.outcome && <ResultCard game={game} onReview={() => game.savedId && navigate(`/review/${encodeURIComponent(game.savedId)}`)} />
+  const result = game?.outcome && <ResultCard game={game} onReview={game.sans.length >= 2 ? review : undefined} />
   const buttons =
     game &&
-    (game.outcome ? (
+    (game.outcome && from ? (
+      <>
+        <button
+          className="btn-ghost flex flex-1 items-center justify-center gap-1.5 max-lg:h-11"
+          onClick={() => {
+            playSound('notify')
+            setGame(gameFrom(from))
+          }}
+        >
+          <RotateCcw size={15} /> Try again
+        </button>
+        <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5 max-lg:h-11" onClick={leave}>
+          <ArrowLeft size={15} /> Back to review
+        </button>
+      </>
+    ) : game.outcome ? (
       <>
         <button className="btn-ghost flex flex-1 items-center justify-center gap-1.5 max-lg:h-11" onClick={() => start({ ...setup, color: game.userColor === 'white' ? 'black' : 'white' })}>
           <Repeat size={15} /> Rematch
@@ -292,8 +381,8 @@ export default function PlayPage() {
       <PhoneTopBar
         title="Bot game"
         note={`${TIME_CONTROLS.find((t) => t.id === game.tc)?.label} · you play ${game.userColor}`}
-        // A game that isn't over is kept, and is here when you come back.
-        onBack={() => navigate('/')}
+        onBack={leave}
+        backLabel={from ? 'Back to the review' : undefined}
       />
     )}
     <div className={`mx-auto grid w-full max-w-[1400px] gap-4 px-1.5 sm:px-3 lg:grid-cols-[min(calc(100%-396px),calc(100dvh-160px))_380px] lg:justify-center lg:p-5 lg:pb-3 ${game ? 'max-lg:min-h-0 max-lg:flex-1 max-lg:content-start max-lg:overflow-y-auto max-lg:pt-1' : 'py-3'}`}>
@@ -310,11 +399,11 @@ export default function PlayPage() {
         <div className="my-1.5">
           <Board fen={fen} orientation={orientation} lastMove={game?.lastMove} check={chess.inCheck()} turnColor={turn === 'w' ? 'white' : 'black'} dests={dests} onMove={onMove} />
         </div>
-        <Bar name={settings.accounts[0]?.username ?? 'You'} rating={myRating} clock={left(userSide)} active={!!game && !game.outcome && turn === userSide} />
+        <Bar name={settings.accounts[0]?.username ?? 'You'} rating={from?.rating ?? myRating} clock={left(userSide)} active={!!game && !game.outcome && turn === userSide} />
         {game && (
           <div className="mt-1 space-y-2 lg:hidden">
-            {result ?? <MoveLine sans={game.sans} />}
-            {loadError && <div className="rounded-md bg-[var(--loss)]/10 p-2 text-xs text-[var(--loss)]">{loadError}</div>}
+            {result ?? <MoveLine sans={game.sans} blackFirst={blackFirst} />}
+            {status}
           </div>
         )}
       </div>
@@ -325,6 +414,11 @@ export default function PlayPage() {
         ) : (
           <>
             <div>
+              {from && !game.outcome && (
+                <button className="mb-2 flex items-center gap-1.5 text-sm text-muted hover:underline" onClick={leave}>
+                  <ArrowLeft size={14} /> Back to the review
+                </button>
+              )}
               <div>
                 <div className="font-semibold">Maia bot · {game.botRating}</div>
                 <div className="text-xs text-muted">
@@ -334,16 +428,11 @@ export default function PlayPage() {
               </div>
             </div>
             {result}
-            <MoveTable sans={game.sans} />
+            <MoveTable sans={game.sans} blackFirst={blackFirst} />
             <div className="flex flex-wrap gap-2">{buttons}</div>
           </>
         )}
-        {(loading || maia.status === 'downloading') && maia.progress && (
-          <div className="text-xs text-muted">
-            Downloading the Maia model… {Math.round((maia.progress.loaded / Math.max(1, maia.progress.total)) * 100)}%
-          </div>
-        )}
-        {loadError && <div className="rounded-md bg-[var(--loss)]/10 p-2 text-xs text-[var(--loss)]">{loadError}</div>}
+        {status}
       </div>
     </div>
     {game && <PhoneFooter>{buttons}</PhoneFooter>}
@@ -460,7 +549,7 @@ function ResignButton({ onResign }: { onResign: () => void }) {
   )
 }
 
-function ResultCard({ game, onReview }: { game: Game; onReview: () => void }) {
+function ResultCard({ game, onReview }: { game: Game; onReview?: () => void }) {
   const o = game.outcome!
   const won = o.result !== '1/2-1/2' && (o.result === '1-0') === (game.userColor === 'white')
   const title = o.result === '1/2-1/2' ? 'Draw' : won ? 'You won' : 'You lost'
@@ -470,7 +559,7 @@ function ResultCard({ game, onReview }: { game: Game; onReview: () => void }) {
         <div className="font-display text-xl font-semibold">{title}</div>
         <div className="text-sm text-muted first-letter:uppercase">by {o.termination}</div>
       </div>
-      {game.savedId && (
+      {onReview && (
         <button className="btn-primary flex shrink-0 items-center justify-center gap-2" onClick={onReview}>
           <Search size={16} /> Review
         </button>
@@ -480,17 +569,18 @@ function ResultCard({ game, onReview }: { game: Game; onReview: () => void }) {
 }
 
 /** Phones: the moves so far on one line, kept at the latest. */
-function MoveLine({ sans }: { sans: string[] }) {
+function MoveLine({ sans, blackFirst }: { sans: string[]; blackFirst: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (box.current) box.current.scrollLeft = box.current.scrollWidth
   }, [sans.length])
   if (sans.length === 0) return <p className="px-1 text-sm text-muted">Make your move</p>
+  const off = blackFirst ? 1 : 0
   return (
     <div ref={box} className="no-scrollbar overflow-x-auto whitespace-nowrap px-1 font-mono text-[13px]">
       {sans.map((san, i) => (
         <span key={i} className={i === sans.length - 1 ? 'font-semibold' : 'text-muted'}>
-          {i % 2 === 0 && <span className="text-muted">{i / 2 + 1}. </span>}
+          {(i + off) % 2 === 0 ? <span className="text-muted">{(i + off) / 2 + 1}. </span> : i === 0 && <span className="text-muted">1… </span>}
           {san}{' '}
         </span>
       ))}
@@ -498,13 +588,14 @@ function MoveLine({ sans }: { sans: string[] }) {
   )
 }
 
-function MoveTable({ sans }: { sans: string[] }) {
+function MoveTable({ sans, blackFirst }: { sans: string[]; blackFirst: boolean }) {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     scrollWithin(end.current)
   }, [sans.length])
   const rows: [string, string?][] = []
-  for (let i = 0; i < sans.length; i += 2) rows.push([sans[i], sans[i + 1]])
+  const cells = blackFirst && sans.length ? ['…', ...sans] : sans
+  for (let i = 0; i < cells.length; i += 2) rows.push([cells[i], cells[i + 1]])
   return (
     <div className="max-h-64 min-h-24 overflow-y-auto rounded-lg bg-black/[0.03] p-2 font-mono text-[13px] dark:bg-white/[0.04]">
       {rows.length === 0 && <div className="p-2 text-center font-sans text-sm text-muted">Make your move</div>}

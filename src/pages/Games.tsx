@@ -98,13 +98,22 @@ export default function Games() {
           <Link to="/" className="text-accent underline">
             Import your games
           </Link>{' '}
-          or {paste}.
+          , {paste} or{' '}
+          <Link to="/play" className="underline">
+            play a bot
+          </Link>
+          .
         </div>
       ) : (
         <>
           <div className="flex justify-between text-sm text-muted">
             <span>{filtered.length} games</span>
-            {paste}
+            <span className="flex gap-4">
+              <Link to="/play" className="underline">
+                Play a bot
+              </Link>
+              {paste}
+            </span>
           </div>
           <div className="card divide-y divide-black/5 dark:divide-white/5">
             <GameListHeader />

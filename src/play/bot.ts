@@ -39,15 +39,52 @@ export interface Outcome {
   termination: string
 }
 
-/** The game's result from the position alone, or null if it goes on. */
-export function outcomeOf(chess: Chess): Outcome | null {
+/** What counts as the same position for a draw by repetition: all of a FEN but its move counters. */
+const samePosition = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
+
+/** The game's result, or null if it goes on. `fens`: every position so far, this one last, to see repetitions. */
+export function outcomeOf(chess: Chess, fens: string[] = []): Outcome | null {
   if (chess.isCheckmate()) return { result: chess.turn() === 'w' ? '0-1' : '1-0', termination: 'checkmate' }
   if (chess.isStalemate()) return { result: '1/2-1/2', termination: 'stalemate' }
   if (chess.isInsufficientMaterial()) return { result: '1/2-1/2', termination: 'insufficient material' }
-  if (chess.isThreefoldRepetition()) return { result: '1/2-1/2', termination: 'repetition' }
+  const now = samePosition(chess.fen())
+  if (fens.filter((f) => samePosition(f) === now).length >= 3) return { result: '1/2-1/2', termination: 'repetition' }
   if (chess.isDrawByFiftyMoves()) return { result: '1/2-1/2', termination: '50-move rule' }
   return null
 }
+
+/** A game played on from a position in a review. */
+export interface FromReview {
+  fen: string
+  color: 'white' | 'black'
+  /** Your rating in the reviewed game, when it's known: the bot plays at that level. */
+  rating?: number
+  /** The review to go back to, at the move it left from. */
+  back: string
+}
+
+/** The address of a bot game from a position in a review. Holding it all, it survives a reload. */
+export function playFromHere(o: FromReview): string {
+  const q = new URLSearchParams({ fen: o.fen, color: o.color, back: o.back })
+  if (o.rating) q.set('rating', String(o.rating))
+  return `/play?${q}`
+}
+
+/** Reads such an address. Null when it isn't one, or the game is already over in that position. */
+export function readFromHere(q: URLSearchParams): FromReview | null {
+  const fen = q.get('fen')
+  if (!fen) return null
+  try {
+    if (outcomeOf(new Chess(fen))) return null
+  } catch {
+    return null
+  }
+  const back = q.get('back') ?? ''
+  return { fen, color: q.get('color') === 'black' ? 'black' : 'white', rating: Number(q.get('rating')) || undefined, back: back.startsWith('/review/') ? back : '/' }
+}
+
+/** The bot's rating nearest to a player's: Maia knows 600–2600. */
+export const botRatingFor = (rating: number) => Math.max(600, Math.min(2600, Math.round(rating / 50) * 50))
 
 export const TIME_CONTROLS = [
   { id: '-', label: 'No clock' },
@@ -73,6 +110,8 @@ const clk = (ms: number) => {
 
 /** Build the saved game: a PGN (with clock comments when timed) and its record. */
 export function botGameRecord(opts: {
+  /** The position it started from, when that isn't the usual one. */
+  startFen?: string
   sans: string[]
   /** Clock after each move, in ms, when the game was timed. */
   clocks: number[] | null
@@ -84,7 +123,7 @@ export function botGameRecord(opts: {
   outcome: Outcome
   date: number
 }): GameRecord {
-  const c = new Chess()
+  const c = new Chess(opts.startFen)
   const botName = `Maia bot ${opts.botRating}`
   const white = opts.userColor === 'white' ? { name: opts.userName, rating: opts.userRating } : { name: botName, rating: opts.botRating }
   const black = opts.userColor === 'black' ? { name: opts.userName, rating: opts.userRating } : { name: botName, rating: opts.botRating }
@@ -106,7 +145,7 @@ export function botGameRecord(opts: {
     c.move(san)
     if (opts.clocks?.[i] !== undefined) c.setComment(`[%clk ${clk(opts.clocks[i])}]`)
   })
-  const opening = openingFromSans(opts.sans)
+  const opening = openingFromSans(opts.sans, opts.startFen)
   const won = (opts.outcome.result === '1-0') === (opts.userColor === 'white')
   return {
     id: `pgn:bot-${opts.date.toString(36)}`,
