@@ -5,7 +5,7 @@ import { useSettings } from '../settings'
 import { timeUsage, type Overview } from '../stats/compute'
 import { ARCHETYPES, playstyle, type Playstyle, type Traits } from '../stats/playstyle'
 import { Bars, Empty, WdlRow } from './statsUi'
-import { ScoreHeatmap } from './statsVisuals'
+import { ResultStrip, ScoreHeatmap } from './statsVisuals'
 
 const styleOf = remember(playstyle)
 const timeOf = remember(timeUsage)
@@ -38,6 +38,16 @@ export function StatsHabits({ games, analyses, o }: { games: GameRecord[]; analy
   return (
     <div className="grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-x-12 lg:gap-y-5">
       <Style style={style} />
+      {/* On desktop these are in the overview. */}
+      <section className="space-y-2.5 lg:hidden">
+        <h2 className="text-lg">Results</h2>
+        <WdlRow label="As White" w={o.byColor.white} />
+        <WdlRow label="As Black" w={o.byColor.black} />
+        <div className="flex justify-between gap-3 pt-1 text-sm">
+          <span className="text-muted">Latest</span>
+          <ResultStrip results={o.recent} />
+        </div>
+      </section>
       <section>
         <h2 className="mb-3 text-lg">When you play best</h2>
         <ScoreHeatmap grid={o.byWeekdayHour} dark={dark} />

@@ -14,8 +14,8 @@ import { MiniBoard } from './statsVisuals'
 
 const mineOf = remember(myGames)
 
-/** This week against last: results, accuracy, rating, puzzles and your best move. Step back through earlier weeks. */
-export function YourWeek() {
+/** This week against last: results, accuracy, rating, puzzles and your best move. Step back through earlier weeks. `alone`: on a screen that already has the title. */
+export function YourWeek({ alone }: { alone?: boolean }) {
   const all = useGames()
   const analyses = useDigests()
   const attempts = useLiveQuery(() => db.puzzleAttempts.toArray(), [])
@@ -35,10 +35,10 @@ export function YourWeek() {
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   const step = 'btn-ghost h-9 w-9 px-0'
   return (
-    <section className="border-t border-black/10 pt-4 dark:border-white/10">
+    <section className={alone ? '' : 'border-t border-black/10 pt-4 dark:border-white/10'}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg">
-          {weeksAgo === 0 ? 'Your week' : `${day(r.start)} to ${day(r.end - 1)}`}
+          {weeksAgo === 0 && !alone ? 'Your week' : `${day(r.start)} to ${day(r.end - 1)}`}
         </h2>
         <div className="flex gap-1 text-sm">
           {r.games > 0 && <ShareWeekButton r={r} />}

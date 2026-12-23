@@ -4,6 +4,7 @@ import { useBatch } from '../analysis/batch'
 import type { GameRecord } from '../db/db'
 import type { ReviewDigest } from '../stats/digest'
 import type { Phase } from '../lib/chess'
+import { useDesktop } from '../lib/section'
 import { dateTick, formatDate, niceTicks } from '../lib/format'
 import type { MistakeProfile } from '../stats/compute'
 import { ClassIcon } from './ClassIcon'
@@ -17,6 +18,7 @@ const PLURAL = { inaccuracy: 'Inaccuracies', mistake: 'Mistakes', miss: 'Misses'
 /** How often you go wrong, in which part of the game, and whether it's getting better. */
 export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRecord[]; analyses: Map<string, ReviewDigest>; mistakes: MistakeProfile }) {
   const batch = useBatch()
+  const desktop = useDesktop()
   const unreviewed = useMemo(() => games.filter((g) => !analyses.has(g.id)).sort((a, b) => b.date - a.date), [games, analyses])
   const phases = m.byPhase.map((p) => ({
     ...p,
@@ -150,7 +152,8 @@ export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRec
               </div>
             </section>
           </div>
-          <WorkOnList />
+          {/* A screen of its own on phones. */}
+          {desktop && <WorkOnList />}
         </>
       )}
     </div>

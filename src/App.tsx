@@ -11,6 +11,7 @@ import { unlockAudio } from './theme/sound'
 import { CoachAppLink } from './coach/AppLink'
 import { notePage } from './lib/backTo'
 import { useOwnScreen } from './lib/ownScreen'
+import { useSection } from './lib/section'
 import { scroller } from './lib/scroll'
 import { warmLibrary } from './db/library'
 
@@ -130,8 +131,10 @@ function Header() {
   const home = useLocation().pathname === '/'
   const tabs = useTabs()
   const ownScreen = useOwnScreen()
+  // An open section of Stats or Settings has a bar with a back button in place of this one, and keeps the tabs.
+  const section = useSection()
   return (
-    <header className={`${ownScreen ? 'hidden lg:block' : ''} sticky top-0 z-30 shrink-0 border-b pt-[env(safe-area-inset-top)] border-black/5 bg-bar dark:border-white/5`}>
+    <header className={`${ownScreen || section ? 'hidden lg:block' : ''} sticky top-0 z-30 shrink-0 border-b pt-[env(safe-area-inset-top)] border-black/5 bg-bar dark:border-white/5`}>
       <div className="mx-auto flex h-12 max-w-[1400px] items-center gap-1 px-3">
         <NavLink to="/" className="mr-auto flex shrink-0 items-center gap-2 font-bold md:mr-3">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
@@ -198,17 +201,19 @@ function Main({ children }: { children: ReactNode }) {
   )
 }
 
-/** Each page opens at the top; going back returns to where you were on it. */
+/** Each page, and on phones each section of one, opens at the top; going back returns to where you were on it. */
 function useScrollReset(box: RefObject<HTMLElement | null>) {
   const { key, pathname } = useLocation()
   const back = useNavigationType() === 'POP'
   const seen = useRef(new Map<string, number>())
-  const last = useRef(pathname)
+  const section = useSection()
+  const page = section ? `${pathname}#${section}` : pathname
+  const last = useRef(page)
   useLayoutEffect(() => {
     const el = scroller(box.current)
     // A change within a page (a filter, a tab) leaves the scroll alone.
-    if (last.current !== pathname) el.scrollTop = 0
-    last.current = pathname
+    if (last.current !== page) el.scrollTop = 0
+    last.current = page
     const was = back ? seen.current.get(key) : undefined
     // The page may still be loading its games, and be too short to scroll that far yet.
     let tries = 0
@@ -227,7 +232,7 @@ function useScrollReset(box: RefObject<HTMLElement | null>) {
       cancelAnimationFrame(frame)
       target.removeEventListener('scroll', note)
     }
-  }, [key, pathname, back, box])
+  }, [key, page, back, box])
 }
 
 export default function App() {

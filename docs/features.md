@@ -30,7 +30,7 @@
 - **Import**:
   - chess.com and lichess by username, with incremental sync.
   - Or paste a PGN, from the Games page.
-- **Stats**, in four tabs:
+- **Stats**, in four tabs. A phone opens on your rating and results, with Openings, Mistakes, Habits, Your week and Things to work on each a screen of its own:
   - **Overview**: rating history, results as each colour, the two findings most worth knowing, and your week against the last one (with a picture to share).
   - **Openings**: every opening you play in one list, with your score and which to keep or fix, judged from the ratings and where you stand after move 12. Open one for its variations, a puzzle or an explorer of your own moves. Beside it, the slips you repeat, each with a game to look at and a puzzle to practise.
   - **Mistakes**: how many in a typical game, in which phase, your accuracy over time, and the three habits costing you most.

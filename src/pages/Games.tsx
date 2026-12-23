@@ -1,8 +1,10 @@
+import { SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GameRow } from '../components/GameRow'
 import { PgnForm } from '../components/PgnForm'
 import { RefreshAllButton, SyncStatus } from '../components/AccountSync'
+import { scroller } from '../lib/scroll'
 import { isFriendGame } from '../import/owner'
 import type { TimeClass } from '../db/db'
 import { useDigests, useGames } from '../db/library'
@@ -15,6 +17,7 @@ export default function Games() {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [pasting, setPasting] = useState(false)
+  const [filtering, setFiltering] = useState(false)
   const games = useGames()
   const analysed = useDigests()
 
@@ -38,29 +41,53 @@ export default function Games() {
     </button>
   )
 
+  /** A changed search or filter shows its results from the top. */
+  const narrow = (change: () => void) => {
+    change()
+    setPage(1)
+    scroller().scrollTop = 0
+  }
+  const select = `input flex-1 sm:flex-none ${filtering ? '' : 'max-sm:hidden'}`
+
   if (!games) return <div className="p-8 text-muted">Loading…</div>
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Phones: stays put while the list scrolls. */}
+      <div className="-mx-4 -mt-4 flex flex-wrap items-center gap-2 bg-bar px-4 pt-4 pb-2 max-lg:sticky max-lg:top-0 max-lg:z-10 lg:m-0 lg:p-0">
         <h1 className="mr-auto text-3xl">Games</h1>
         <div className="sm:order-last">
           <RefreshAllButton />
         </div>
         <div className="w-full sm:hidden" />
-        <input className="input order-last w-full sm:order-none sm:w-56" placeholder="Search player or opening" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select className="input flex-1 sm:flex-none" value={timeClass} onChange={(e) => setTimeClass(e.target.value as TimeClass | 'all')}>
-          {['all', 'bullet', 'blitz', 'rapid', 'classical', 'daily'].map((t) => (
-            <option key={t} value={t}>
-              {t === 'all' ? 'All time controls' : t}
-            </option>
-          ))}
+        <input
+          className="input min-w-0 flex-1 sm:w-56 sm:flex-none"
+          type="search"
+          placeholder="Search player or opening"
+          value={query}
+          onChange={(e) => narrow(() => setQuery(e.target.value))}
+        />
+        <button
+          className={`btn-ghost h-10 w-10 px-0 sm:hidden ${timeClass !== 'all' || result !== 'all' ? 'ring-2 ring-accent' : ''}`}
+          aria-label="Filters"
+          aria-expanded={filtering}
+          onClick={() => setFiltering(!filtering)}
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden />
+        </button>
+        {filtering && <div className="w-full sm:hidden" />}
+        <select aria-label="Time control" className={select} value={timeClass} onChange={(e) => narrow(() => setTimeClass(e.target.value as TimeClass | 'all'))}>
+            {['all', 'bullet', 'blitz', 'rapid', 'classical', 'daily'].map((t) => (
+              <option key={t} value={t}>
+                {t === 'all' ? 'All time controls' : t}
+              </option>
+            ))}
         </select>
-        <select className="input flex-1 sm:flex-none" value={result} onChange={(e) => setResult(e.target.value as typeof result)}>
-          <option value="all">All results</option>
-          <option value="win">Wins</option>
-          <option value="loss">Losses</option>
-          <option value="draw">Draws</option>
+        <select aria-label="Result" className={select} value={result} onChange={(e) => narrow(() => setResult(e.target.value as typeof result))}>
+            <option value="all">All results</option>
+            <option value="win">Wins</option>
+            <option value="loss">Losses</option>
+            <option value="draw">Draws</option>
         </select>
       </div>
       <SyncStatus />

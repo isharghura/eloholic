@@ -85,7 +85,7 @@ function TopHabit() {
         <p className="line-clamp-2 text-sm text-muted">{top.evidence}</p>
       </div>
       <Link
-        to={top.practice?.to ?? '/stats?tab=mistakes'}
+        to={top.practice?.to ?? '/stats?tab=work'}
         className="btn-ghost shrink-0"
         onClick={() => track('work_on_opened', { theme: top.theme, to: top.practice ? 'practice' : 'stats' })}
       >
