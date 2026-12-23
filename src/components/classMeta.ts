@@ -105,3 +105,11 @@ export function classBadgeSvg(cls: MoveClass): string {
     ${glyphMarkup(cls)}
   </g>`
 }
+
+/** The puzzle's verdict on a square: a green tick or a red cross, placed like a class badge. */
+export function resultBadgeSvg(ok: boolean): string {
+  return `<g transform="translate(64 -2) scale(1.5)">
+    <path d="${BADGE_PATH}" fill="${ok ? '#4f7f26' : '#a62f2b'}" stroke="#fff" stroke-width="1.6"/>
+    <path d="${ok ? 'M6.8 12.6l3.6 3.6 7-8' : 'M7.6 7.6l8.8 8.8M16.4 7.6l-8.8 8.8'}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>`
+}

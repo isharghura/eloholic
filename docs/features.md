@@ -43,6 +43,7 @@
   - **Opening drill**: the places where you left the best path in your openings.
   - **Your openings**: puzzles from lichess's public-domain database, picked from the openings you play most or recently.
   - Spaced-repetition review queue and a local puzzle rating.
+  - Runs of ten that end with a score and a retry of the ones you missed. The puzzle fills one screen, so nothing scrolls on a phone.
 - **Look and feel**:
   - lichess-style board (Chessground) with 9 board themes and 12 piece sets.
   - Board and game sounds (wooden pieces, marimba for game events). Light and dark UI, keyboard navigation (← → ↑ ↓, `f` to flip, space to play the best move).
