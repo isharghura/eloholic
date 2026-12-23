@@ -64,7 +64,7 @@ describe('refreshAccuracy', () => {
     const chess = new Chess()
     const moves: MoveReview[] = []
     for (const san of ['e4', 'e5', 'Qh5', 'Nc6']) {
-      moves.push(move(chess.fen(), san))
+      moves.push(move(chess.fen(), san, { cls: 'good', ...(san === 'Qh5' && { bestUci: 'g1f3' }) }))
       chess.move(san)
     }
     // White's second move, Qh5, gives away a pawn's worth; nothing else changes.
@@ -77,7 +77,7 @@ describe('refreshAccuracy', () => {
     refreshAccuracy(review)
     const { white, black } = review.summary.accuracy
     expect(black).toBe(100)
-    expect(white!).toBeGreaterThan(20)
+    expect(white!).toBeGreaterThan(50)
     expect(white!).toBeLessThan(100)
   })
 })

@@ -410,6 +410,9 @@ describe.skipIf(!process.env.BENCH)('accuracy vs chess.com', () => {
   // Refitted 2026-12-22 on the even games, checked on the odd ones: a geometric
   // mean on a gentler curve took the odd games from 4.34 to 3.72. Leaving book
   // moves out made it worse (3.89).
+  // Replaced 2026-12-23 by chess.com's own method (see gameAccuracy). Its numbers
+  // are fitted to 1,932 sides: these games, 250 titled ones, two events and the
+  // Game Rating set. Out of fold these games went from 3.72 to 2.88.
   it("compares our game accuracy with chess.com's", { timeout: 3 * 60 * 60_000 }, async () => {
     mkdirSync(CACHE, { recursive: true })
     await loadBook()

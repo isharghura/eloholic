@@ -2,7 +2,7 @@
 
 - **Game review**:
   - Move classifications: Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder.
-  - Per-side accuracy (fitted to chess.com's) and an estimated game rating.
+  - Per-side accuracy (worked out the way chess.com does it) and an estimated game rating.
   - Eval bar and a clickable eval graph.
   - Short coach notes ("hangs your knight on f6", "misses mate in 2").
   - Key moments, **Retry mistakes**, live multi-line engine, and exploring variations on the board.

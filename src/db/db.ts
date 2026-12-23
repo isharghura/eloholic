@@ -153,6 +153,15 @@ class ChessDb extends Dexie {
           refreshAccuracy(a)
         }),
     )
+    // v6: game accuracy follows chess.com's own formula; recompute it once more.
+    this.version(6).stores({}).upgrade((tx) =>
+      tx
+        .table<AnalysisRecord, 'gameId'>('analyses')
+        .toCollection()
+        .modify((a) => {
+          refreshAccuracy(a)
+        }),
+    )
   }
 }
 
@@ -180,7 +189,7 @@ export async function importData(file: File) {
     const analyses: AnalysisRecord[] = data.analyses ?? []
     for (const a of analyses) {
       demoteStaleBrilliants(a) // backups made before v2
-      refreshAccuracy(a) // and before v5
+      refreshAccuracy(a) // and before v6
     }
     await db.analyses.bulkPut(analyses)
     await db.sync.bulkPut(data.sync ?? [])

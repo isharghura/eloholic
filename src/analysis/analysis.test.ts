@@ -2,9 +2,11 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { OPERA, QF5_GAME } from './fixtures'
 import { formatGameRating, gameAccuracy, gameRating, moveAccuracy, phaseAccuracy, phaseGrade } from './accuracy'
+import type { PositionEval } from '../engine/types'
 import { phaseOf, START_FEN } from '../lib/chess'
 import { classifyMove, lossBand } from './classify'
 import { offeredMaterial, sacrificeValue } from './sacrifice'
+import type { MoveClass } from './types'
 import { ratingScale, winPercent } from './winChance'
 
 describe('winPercent', () => {
@@ -31,25 +33,62 @@ describe('accuracy', () => {
     expect(moveAccuracy(80, 75)).toBeGreaterThan(80)
     expect(moveAccuracy(80, 30)).toBeLessThan(15)
   })
-  it('computes a per-side game accuracy', () => {
-    const steady = Array.from({ length: 41 }, () => 50)
-    const acc = gameAccuracy(steady)
-    expect(acc.white).toBeCloseTo(100, 0)
-    expect(acc.black).toBeCloseTo(100, 0)
-    // White blunders on move 11 (index 20 → 21).
-    const swing = steady.map((w, i) => (i > 20 ? 10 : w))
-    const acc2 = gameAccuracy(swing)
-    expect(acc2.white!).toBeLessThan(acc2.black!)
+  const evalAt = (score: number | { mate: number }): PositionEval => ({
+    depth: 16,
+    source: 'engine',
+    lines: [{ move: '', pv: [], ...(typeof score === 'number' ? { cp: score } : score) }],
+  })
+  /** Accuracy of a game with these evaluations (White's view); `cls` labels moves by index, and `best` ones are the engine's. */
+  const accuracyOf = (scores: (number | { mate: number })[], cls: Record<number, MoveClass> = {}, best: number[] = []) =>
+    gameAccuracy(
+      scores.map(evalAt),
+      scores.slice(1).map((_, i) => ({
+        color: i % 2 === 0 ? ('w' as const) : ('b' as const),
+        cls: cls[i] ?? 'good',
+        uci: 'e2e4',
+        bestUci: best.includes(i) ? 'e2e4' : 'd2d4',
+      })),
+    )
+  it('averages a score for every move', () => {
+    expect(accuracyOf(Array(41).fill(0))).toEqual({ white: 100, black: 100 })
+    // White gives away 0.028 of worth (level to -75) in one of two moves: 100 - 28 - 8/30 * 35.
+    const acc = accuracyOf([0, 0, 0, -75, -75])
+    expect(acc.white).toBeCloseTo((100 + (72 - (0.008 / 0.03) * 35)) / 2, 5)
+    expect(acc.black).toBe(100)
+  })
+  it('scores blunders below zero, but never a whole game', () => {
+    // Level to -900 loses 0.28: about -82, so one in four moves costs far more than 25 points.
+    expect(accuracyOf([0, 0, 0, 0, 0, 0, 0, -900]).white).toBeCloseTo((300 - 68 - 0.8 * 18) / 4, 5)
+    expect(accuracyOf([0, -900, 0, -900, 0]).white).toBe(0)
+  })
+  it("gives book moves and the engine's choice full marks and leaves forced moves out", () => {
+    const scores = [0, -75, -75, -75, -75]
+    const bad = accuracyOf(scores).white!
+    expect(bad).toBeLessThan(90)
+    expect(accuracyOf(scores, { 0: 'book' }).white).toBe(100)
+    expect(accuracyOf(scores, {}, [0]).white).toBe(100)
+    expect(accuracyOf(scores, { 2: 'forced' }).white).toBeCloseTo(2 * bad - 100, 5)
+    expect(accuracyOf(scores, { 0: 'forced', 2: 'forced' }).white).toBe(100)
+  })
+  it('handles forced mates', () => {
+    // A slower mate is a small slip; letting the mate go and being mated is a blunder.
+    expect(accuracyOf([{ mate: 2 }, { mate: 5 }]).white).toBe(76)
+    expect(accuracyOf([{ mate: -2 }, { mate: -1 }]).white).toBe(76)
+    expect(accuracyOf([{ mate: 2 }, { mate: -0.5 }]).white).toBe(0)
+  })
+  it('has no accuracy for a side that never moved', () => {
+    expect(accuracyOf([0, 0])).toEqual({ white: 100, black: null })
+    expect(accuracyOf([0])).toEqual({ white: null, black: null })
   })
   it('starts a game rating from the listed rating and moves it by the accuracy', () => {
-    const typical = gameRating(75.5, 1500)
+    const typical = gameRating(73.5, 1500)
     expect(typical).toEqual({ rating: 1500 })
     const good = gameRating(90, 1500)
     const bad = gameRating(55, 1500)
-    expect(good).toEqual({ rating: 2000 })
-    expect(bad).toEqual({ rating: 800 })
+    expect(good).toEqual({ rating: 2100 })
+    expect(bad).toEqual({ rating: 850 })
     // The same accuracy means a stronger game from a weaker player.
-    expect(gameRating(80, 800)).toEqual({ rating: 1100 })
+    expect(gameRating(80, 800)).toEqual({ rating: 1200 })
     expect(gameRating(80, 2400)).toEqual({ rating: 2400 })
     // Never outside the ratings chess.com hands out.
     expect(gameRating(5, 500)).toEqual({ rating: 100 })
@@ -63,24 +102,6 @@ describe('accuracy', () => {
     expect(formatGameRating(r)).toMatch(/^\d+–\d+$/)
     expect(formatGameRating(gameRating(80, 1200))).toMatch(/^\d+$/)
     expect(gameRating(5)).toMatchObject({ low: 100 })
-  })
-  it('lets one blunder cost a good game points, not the whole game', () => {
-    // White plays 20 moves without losing anything, then its 21st drops 50% to 10%.
-    const wins = [...Array(41).fill(50), 10]
-    // Geometric mean of twenty 100s and the floor of 10.
-    expect(gameAccuracy(wins).white).toBeCloseTo((100 ** 20 * 10) ** (1 / 21), 5)
-  })
-  it('never goes below the per-move floor', () => {
-    // Each side throws away 40% with every move.
-    const wins = Array.from({ length: 41 }, (_, i) => (i % 2 === 0 ? 90 : 50))
-    expect(gameAccuracy(wins).white).toBeCloseTo(10, 5)
-    expect(gameAccuracy(wins).black).toBeCloseTo(10, 5)
-  })
-  it('handles forced mates, where the win% is exactly 0 or 100', () => {
-    // White has mate, lets it go, and is mated.
-    const acc = gameAccuracy([100, 100, 100, 0, 0])
-    expect(acc.white).toBeCloseTo(Math.sqrt(100 * 10), 5)
-    expect(acc.black).toBe(100)
   })
 })
 
