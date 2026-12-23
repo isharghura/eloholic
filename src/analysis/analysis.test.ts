@@ -177,6 +177,10 @@ describe('classification', () => {
     expect(classifyMove({ ...base, epBefore: 0.85, epAfter: 0.6 })).toBe('mistake')
     // Handing the gift straight back is still a miss, wherever it leaves the game.
     expect(classifyMove({ ...base, epBefore: 0.5, epAfter: 0.25, prevOpponentLoss: 0.3 })).toBe('miss')
+    // Someone still losing after their best move had no chance to miss.
+    const lost = { ...base, epBefore: 0.34, epAfter: 0.2, prevOpponentLoss: 0.2 }
+    expect(classifyMove(lost)).toBe('mistake')
+    expect(classifyMove({ ...lost, epBefore: 0.35 })).toBe('miss')
     // Giving back far more than the opponent handed over is a blunder of its own.
     expect(classifyMove({ ...base, epBefore: 0.85, epAfter: 0.3, prevOpponentLoss: 0.12 })).toBe('blunder')
   })
@@ -191,6 +195,19 @@ describe('classification', () => {
     expect(classifyMove({ ...won, mateBefore: 6 })).toBe('good')
     expect(classifyMove({ ...won, mateBefore: 6, epAfter: 0.6, afterCp: 110 })).toBe('miss')
     expect(classifyMove({ ...won, mateBefore: 2, epAfter: 0.1, afterCp: -500 })).toBe('miss')
+  })
+  it('calls letting the opponent mate quickly a mistake, however lost the position was', () => {
+    const lost = { ...base, epBefore: 0.03, epAfter: 0 }
+    expect(classifyMove({ ...lost, mateAfter: -3 })).toBe('mistake')
+    expect(classifyMove({ ...lost, epBefore: 0, mateAfter: -1 })).toBe('mistake')
+    // A longer mate is judged by the loss, like any other move,
+    expect(classifyMove({ ...lost, mateAfter: -4 })).toBe('excellent')
+    // one that was coming anyway doesn't count,
+    expect(classifyMove({ ...lost, mateBefore: -3, mateAfter: -2 })).toBe('excellent')
+    // the engine's own choice is still best,
+    expect(classifyMove({ ...lost, playedIsBest: true, mateAfter: -3 })).toBe('best')
+    // and throwing away a good position stays a blunder.
+    expect(classifyMove({ ...base, epBefore: 0.5, epAfter: 0, mateAfter: -2 })).toBe('blunder')
   })
   it('labels a slower mate by the moves it costs', () => {
     const mating = { ...base, epBefore: 1, epAfter: 1 }

@@ -77,6 +77,14 @@ function mateLabel(m: ClassifyInput): MoveClass | null {
   return (m.afterCp ?? Infinity) >= T.missMateStillWinningCp ? 'good' : 'miss'
 }
 
+/**
+ * Does the move let the opponent force a quick mate that wasn't there? In a lost
+ * position win chances hardly move, so the loss alone can't tell.
+ */
+function allowsQuickMate({ mateBefore, mateAfter }: ClassifyInput): boolean {
+  return mateBefore === undefined && mateAfter !== undefined && mateAfter < 0 && -mateAfter <= T.mistakeMateIn
+}
+
 export function classifyMove(m: ClassifyInput): MoveClass {
   const loss = Math.max(0, m.epBefore - m.epAfter)
   if (m.isBook && !m.unnamedBook) return 'book'
@@ -116,15 +124,17 @@ export function classifyMove(m: ClassifyInput): MoveClass {
   if (m.playedIsBest) return 'best'
   const mate = mateLabel(m)
   if (mate) return mate
-  if (loss < 0.001) return 'best'
+  if (loss < 0.001 && !allowsQuickMate(m)) return 'best'
 
   if (
     m.prevOpponentLoss !== undefined &&
     m.prevOpponentLoss >= T.missOpponentLoss &&
+    m.epBefore >= T.missMinBest &&
     loss >= T.missLoss &&
     loss <= m.prevOpponentLoss + T.missGiveBack
   )
     return 'miss'
 
-  return lossBand(loss, m.plainLoss)
+  const band = lossBand(loss, m.plainLoss)
+  return allowsQuickMate(m) && band !== 'blunder' ? 'mistake' : band
 }
