@@ -11,7 +11,7 @@ import { unlockAudio } from './theme/sound'
 import { CoachAppLink } from './coach/AppLink'
 import { notePage } from './lib/backTo'
 import { useOwnScreen } from './lib/ownScreen'
-import { useSection } from './lib/section'
+import { useOpeningsView, useSection } from './lib/section'
 import { scroller } from './lib/scroll'
 import { warmLibrary } from './db/library'
 
@@ -207,7 +207,8 @@ function useScrollReset(box: RefObject<HTMLElement | null>) {
   const back = useNavigationType() === 'POP'
   const seen = useRef(new Map<string, number>())
   const section = useSection()
-  const page = section ? `${pathname}#${section}` : pathname
+  const view = useOpeningsView()
+  const page = [pathname, section, view?.kind, view?.name].join('#')
   const last = useRef(page)
   useLayoutEffect(() => {
     const el = scroller(box.current)

@@ -15,7 +15,7 @@ import { isFriendGame } from '../import/owner'
 import type { ReviewDigest } from '../stats/digest'
 import { remember } from '../lib/remember'
 import { accountKey, useSettings, type Account } from '../settings'
-import { useDesktop, useSection, useSectionBack } from '../lib/section'
+import { useDesktop, useOpeningsView, useSection, useSectionBack } from '../lib/section'
 import { mistakeProfile, overview } from '../stats/compute'
 import { RANGES, TIME_CLASSES } from '../stats/filters'
 
@@ -34,6 +34,8 @@ const SECTIONS = [
   { id: 'week', label: 'Your week' },
   { id: 'work', label: 'Things to work on' },
 ]
+
+const VIEWS = { opening: 'Opening', all: 'All openings', slips: 'Slips you repeat', moves: 'Your moves' }
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
@@ -63,6 +65,7 @@ export default function Stats() {
   const [params, setParams] = useSearchParams()
   const section = useSection()
   const back = useSectionBack()
+  const view = useOpeningsView()
   const desktop = useDesktop()
   // On desktop the things to work on are under Mistakes, and your week is in the overview.
   const asked = params.get('tab') === 'work' ? 'mistakes' : params.get('tab')
@@ -125,10 +128,15 @@ export default function Stats() {
 
   if (section)
     return (
-      <>
-        <PhoneTopBar title={SECTIONS.find((s) => s.id === section)?.label} note={section !== 'week' && section !== 'work' && active.join(', ')} onBack={back} />
-        <div className="mx-auto max-w-3xl px-4 py-4">{content}</div>
-      </>
+      <div className="flex min-h-full flex-col">
+        <PhoneTopBar
+          title={view ? (view.name ?? VIEWS[view.kind]) : SECTIONS.find((s) => s.id === section)?.label}
+          note={section !== 'week' && section !== 'work' && [view && `As ${capital(view.color)}`, ...active].filter(Boolean).join(', ')}
+          onBack={back}
+        />
+        {/* A section can fill the rest of the screen. */}
+        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-4 short:py-2.5">{content}</div>
+      </div>
     )
 
   return (

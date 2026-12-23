@@ -144,7 +144,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
     setAdding(null)
     setAdded({ account: { platform: account.platform, username: account.username.trim().toLowerCase() }, newGames })
   }
-  const page = useRef<HTMLDivElement>(null)
+  const [page, setPage] = useState<HTMLDivElement | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const shown = (games ?? []).slice(0, useFit('home', page, list, FEWEST, SHOWN))
   const syncing = !!imp.running || !!imp.queue
@@ -162,7 +162,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
   }
 
   return (
-    <div ref={page} className="mx-auto max-w-4xl space-y-3 px-4 py-3 lg:space-y-4 lg:pt-4">
+    <div ref={setPage} className="mx-auto max-w-4xl space-y-3 px-4 py-3 lg:space-y-4 lg:pt-4">
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <div className="min-w-0 max-w-full space-y-0.5">
