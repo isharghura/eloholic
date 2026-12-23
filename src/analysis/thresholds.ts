@@ -67,6 +67,12 @@ export const THRESHOLDS = {
   missLoss: 0.1,
   /** ...and no more than the opponent's loss plus this (beyond that it's a plain mistake or blunder). */
   missGiveBack: 0.15,
+  /**
+   * ...and the best move would have left the mover at least this well off. Someone
+   * still losing whatever they play had no chance to miss: chess.com calls it a
+   * mistake. Below this it agreed with 16 of our 184 misses, and above it with most.
+   */
+  missMinBest: 0.35,
   /** Miss: letting go of a forced mate in this many moves or fewer, however good the position still is. */
   missMateIn: 2,
   /** The same for a strong player: chess.com lets a club player off a mate in 3 when the win is still easy. */
@@ -74,6 +80,12 @@ export const THRESHOLDS = {
   missMateStrongRating: 2000,
   /** A longer mate let go is a miss too, unless it leaves the mover at least this far ahead (then it's good). */
   missMateStillWinningCp: 230,
+  /**
+   * Letting the opponent force mate in this many moves or fewer is a mistake at least,
+   * however lost the position already was. chess.com says so for 63 of 68 such moves,
+   * and for 1 of 22 that allow mate in 4.
+   */
+  mistakeMateIn: 3,
   /** Still mating, but this many moves slower at most is excellent, by the length of the mate (1 to 4; any for longer ones). */
   mateSlowerExcellent: [1, 1, 2, 4],
 } as const

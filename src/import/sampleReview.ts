@@ -34,8 +34,8 @@ export const SAMPLE_REVIEW: { san: string; cls: MoveClass; note: string; eval: {
   { san: 'Rd1', cls: 'great', note: "Rd1! The only good move here.", eval: { cp: 787 } },
   { san: 'Qe6', cls: 'excellent', note: "Qe6 is excellent.", eval: { cp: 1164 } },
   { san: 'Bxd7+', cls: 'best', note: "Bxd7+ is the best move.", eval: { cp: 1093 } },
-  { san: 'Nxd7', cls: 'excellent', note: "Nxd7 is excellent.", eval: { mate: 2 } },
+  { san: 'Nxd7', cls: 'mistake', note: "Nxd7 allows mate in 2. Best was Qxd7.", eval: { mate: 2 } },
   { san: 'Qb8+', cls: 'brilliant', note: "Qb8+!! A brilliant sacrifice that forces mate.", eval: { mate: 1 } },
   { san: 'Nxb8', cls: 'forced', note: "Nxb8 was the only legal move.", eval: { mate: 1 } },
-  { san: 'Rd8#', cls: 'great', note: "Rd8#! The only good move here.", eval: { mate: 0.5 } },
+  { san: 'Rd8#', cls: 'best', note: "Rd8# is best: mate in 1.", eval: { mate: 0.5 } },
 ]
