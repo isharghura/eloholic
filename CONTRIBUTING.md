@@ -1,15 +1,35 @@
 # Contributing
 
-Thanks for helping. Bug reports, ideas and pull requests are all welcome.
+Thanks for helping. Bug reports, ideas and pull requests are all welcome, and you don't need to be good at chess.
 
 ## Run it
 
+You need [Node 24](https://nodejs.org) and Git. No account, API key or database: everything runs in your browser.
+
 ```bash
+git clone https://github.com/isharghura/eloholic.git
+cd eloholic
 npm install      # also copies the engines and builds the opening book
 npm run dev      # http://localhost:5173
 ```
 
-Node 24 (see `.node-version`).
+To get a game on the board, click **Or try it on Morphy's Opera Game** on the home page, or import a chess.com or lichess username.
+
+If something here doesn't work or doesn't make sense, that's a bug in this page. Please [open an issue](https://github.com/isharghura/eloholic/issues/new/choose).
+
+## Your first pull request
+
+1. **Pick an issue.** [Good first issues](https://github.com/isharghura/eloholic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) name the files to change and how to check the result. Comment on the one you want so nobody doubles up. For a small fix with no issue, go straight to a pull request; for a new feature, open an issue first so we can agree on it.
+2. **Fork the repo**, clone your fork, and make a branch: `git switch -c short-name`.
+3. **Make the change**, with `npm run dev` open. The page updates as you save.
+4. **Check it.** `npm run test:quick` takes a few seconds; run it as often as you like.
+5. **Push and open a pull request.** Say what changed and how you checked it, with a screenshot if it's something you can see. A draft is fine if you want early feedback.
+
+Stuck, or not sure where something lives? Ask on the issue.
+
+## What it's built with
+
+React and TypeScript, built with Vite and styled with Tailwind CSS. Stockfish runs as WebAssembly in a web worker, and Maia through onnxruntime-web. Games are stored in IndexedDB with Dexie, settings with Zustand. Tests use Vitest, linting uses oxlint.
 
 ## Where things are
 
@@ -29,11 +49,11 @@ Node 24 (see `.node-version`).
 
 ```bash
 npm run lint
-npm test         # unit tests + a Stockfish end-to-end test
+npm test         # every test, including two slow ones (one runs Stockfish)
 npm run build
 ```
 
-CI runs the same three commands on every pull request.
+CI runs the same three commands on every pull request. Lint prints some warnings that were there before you; only errors fail it.
 
 ## Changing move labels or accuracy
 

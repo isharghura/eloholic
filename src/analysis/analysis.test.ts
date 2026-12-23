@@ -336,7 +336,7 @@ describe('phases', () => {
 })
 
 describe('buildReview with reuse', () => {
-  it('re-labels only the moves next to a changed position, as a full rebuild would', { timeout: 60_000 }, async () => {
+  it('re-labels only the moves next to a changed position, as a full rebuild would', { timeout: 60_000, tags: ['slow'] }, async () => {
     const { loadBook } = await import('../openings/book')
     const { buildReview, parseGame } = await import('./reviewGame')
     await loadBook()
