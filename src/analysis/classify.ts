@@ -19,10 +19,16 @@ export interface ClassifyInput {
    * first, its first otherwise.
    */
   alternativeCp?: number
-  /** Moves to mate the mover had with best play, when there was a forced mate. */
+  /** Moves to mate the mover had with best play, when there was a forced mate; negative when being mated. */
   mateBefore?: number
-  /** Moves to mate the mover has after the played move, when there still is one. */
+  /** Moves to mate the mover has after the played move, when there still is one; negative when being mated. */
   mateAfter?: number
+  /** The move is checkmate. */
+  givesMate?: boolean
+  /** Evaluation after the move in centipawns, from the mover's side. */
+  afterCp?: number
+  /** The mover's rating, when known. */
+  rating?: number
   /** The move recaptures on the square the opponent just captured on. */
   isRecapture: boolean
   /** Expected-points loss of the opponent's previous move, if any. */
@@ -42,10 +48,29 @@ export function lossBand(loss: number, plainLoss = loss): MoveClass {
   return plainLoss > T.blunder ? 'blunder' : 'mistake'
 }
 
-/** A quick forced mate was there and the move lost it, or at least doubled its length. */
-function missedMate(m: ClassifyInput): boolean {
-  if (m.mateBefore === undefined || m.mateBefore <= 0 || m.mateBefore > T.missMateIn) return false
-  return m.mateAfter === undefined || m.mateAfter <= 0 || m.mateAfter >= 2 * m.mateBefore
+/**
+ * chess.com's label for a move that isn't the engine's when a forced mate was on the
+ * board, or null when the usual loss bands apply. Win chances can't tell: every
+ * forced mate is a sure win on them. Read off its labels of 1,005 games, where the
+ * number of moves lost decides it almost without exception (tables in the PR).
+ */
+function mateLabel(m: ClassifyInput): MoveClass | null {
+  const { mateBefore: had, mateAfter: has } = m
+  if (had === undefined || had === 0) return null
+  if (had < 0) {
+    // Being mated either way: at worst it comes sooner.
+    return has !== undefined && has < 0 ? (has > had ? 'excellent' : 'best') : null
+  }
+  if (has !== undefined && has > 0) {
+    // The best move leaves one move fewer to mate.
+    const slower = m.givesMate ? 0 : has - (had - 1)
+    if (slower <= 0) return 'best'
+    if (had <= 2 && slower > had) return 'miss'
+    if (slower <= T.mateSlowerExcellent[had - 1] || had > T.mateSlowerExcellent.length) return 'excellent'
+    return had === 1 ? 'miss' : 'good'
+  }
+  if (had <= ((m.rating ?? 0) >= T.missMateStrongRating ? T.missMateInStrong : T.missMateIn)) return 'miss'
+  return (m.afterCp ?? Infinity) >= T.missMateStillWinningCp ? 'good' : 'miss'
 }
 
 export function classifyMove(m: ClassifyInput): MoveClass {
@@ -78,7 +103,8 @@ export function classifyMove(m: ClassifyInput): MoveClass {
     return 'great'
 
   if (m.playedIsBest) return 'best'
-  if (missedMate(m)) return 'miss'
+  const mate = mateLabel(m)
+  if (mate) return mate
   if (loss < 0.001) return 'best'
 
   if (

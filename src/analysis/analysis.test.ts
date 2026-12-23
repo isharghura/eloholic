@@ -167,14 +167,30 @@ describe('classification', () => {
     // Giving back far more than the opponent handed over is a blunder of its own.
     expect(classifyMove({ ...base, epBefore: 0.85, epAfter: 0.3, prevOpponentLoss: 0.12 })).toBe('blunder')
   })
-  it('labels a quick mate passed up as a miss', () => {
-    const won = { ...base, epBefore: 1, epAfter: 0.96 }
+  it('labels a mate let go by how short it was and what is left', () => {
+    const won = { ...base, epBefore: 1, epAfter: 0.96, afterCp: 900 }
     expect(classifyMove({ ...won, mateBefore: 1 })).toBe('miss')
-    // Still mating, but in twice as many moves.
-    expect(classifyMove({ ...won, epAfter: 1, mateBefore: 1, mateAfter: 2 })).toBe('miss')
-    expect(classifyMove({ ...won, epAfter: 1, mateBefore: 2, mateAfter: 3 })).toBe('best')
-    // A long mate is not held against the mover.
+    expect(classifyMove({ ...won, mateBefore: 2 })).toBe('miss')
+    // Mate in 3: held against a strong player only.
+    expect(classifyMove({ ...won, mateBefore: 3 })).toBe('good')
+    expect(classifyMove({ ...won, mateBefore: 3, rating: 2500 })).toBe('miss')
+    // A longer one is only a miss when the win goes with it.
     expect(classifyMove({ ...won, mateBefore: 6 })).toBe('good')
+    expect(classifyMove({ ...won, mateBefore: 6, epAfter: 0.6, afterCp: 110 })).toBe('miss')
+    expect(classifyMove({ ...won, mateBefore: 2, epAfter: 0.1, afterCp: -500 })).toBe('miss')
+  })
+  it('labels a slower mate by the moves it costs', () => {
+    const mating = { ...base, epBefore: 1, epAfter: 1 }
+    // The best move leaves one move fewer, so mate in 2 → mate in 1 loses nothing.
+    expect(classifyMove({ ...mating, mateBefore: 2, mateAfter: 1 })).toBe('best')
+    expect(classifyMove({ ...mating, mateBefore: 2, mateAfter: 2 })).toBe('excellent')
+    // Taking a knight with mate in 2 on the board, and still mating in 3.
+    expect(classifyMove({ ...mating, mateBefore: 2, mateAfter: 3 })).toBe('good')
+    expect(classifyMove({ ...mating, mateBefore: 2, mateAfter: 4 })).toBe('miss')
+    expect(classifyMove({ ...mating, mateBefore: 1, mateAfter: 1 })).toBe('excellent')
+    expect(classifyMove({ ...mating, mateBefore: 1, mateAfter: 2 })).toBe('miss')
+    expect(classifyMove({ ...mating, mateBefore: 1, mateAfter: 1, givesMate: true })).toBe('best')
+    expect(classifyMove({ ...mating, mateBefore: 8, mateAfter: 14 })).toBe('excellent')
   })
   it('judges a strong player on a steeper curve', () => {
     expect(ratingScale()).toBe(1)

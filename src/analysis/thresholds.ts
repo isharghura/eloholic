@@ -54,6 +54,13 @@ export const THRESHOLDS = {
   missLoss: 0.1,
   /** ...and no more than the opponent's loss plus this (beyond that it's a plain mistake or blunder). */
   missGiveBack: 0.15,
-  /** Miss: passing up a forced mate in this many moves or fewer. */
+  /** Miss: letting go of a forced mate in this many moves or fewer, however good the position still is. */
   missMateIn: 2,
+  /** The same for a strong player: chess.com lets a club player off a mate in 3 when the win is still easy. */
+  missMateInStrong: 3,
+  missMateStrongRating: 2000,
+  /** A longer mate let go is a miss too, unless it leaves the mover at least this far ahead (then it's good). */
+  missMateStillWinningCp: 230,
+  /** Still mating, but this many moves slower at most is excellent, by the length of the mate (1 to 4; any for longer ones). */
+  mateSlowerExcellent: [1, 1, 2, 4],
 } as const

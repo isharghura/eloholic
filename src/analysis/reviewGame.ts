@@ -120,10 +120,11 @@ export function buildReview(
   let prevLoss: number | undefined
   // Labels are judged on the win-chance curve for each player's rating; the stored
   // expected points and the accuracy stay on the plain curve.
-  const scales = {
-    w: ratingScale(Number(game.headers.WhiteElo) || undefined),
-    b: ratingScale(Number(game.headers.BlackElo) || undefined),
+  const ratings = {
+    w: Number(game.headers.WhiteElo) || undefined,
+    b: Number(game.headers.BlackElo) || undefined,
   }
+  const scales = { w: ratingScale(ratings.w), b: ratingScale(ratings.b) }
 
   game.moves.forEach((move, i) => {
     const color = move.color
@@ -150,7 +151,8 @@ export function buildReview(
     const prev = game.moves[i - 1]
     const isRecapture = !!prev?.captured && !!move.captured && prev.to === move.to
     const mateBefore = moverMate(before, color)
-    const mateAfter = after.source === 'terminal' && after.lines[0]?.mate !== undefined ? 1 : moverMate(after, color)
+    const givesMate = after.source === 'terminal' && after.lines[0]?.mate !== undefined
+    const mateAfter = givesMate ? 1 : moverMate(after, color)
     // Only a near-best move can be brilliant, and the offer check costs a few scans
     // of the legal moves: skip it for the rest.
     const nearBest = playedIsBest || ratedBefore - ratedAfter <= T.brilliantMaxLoss
@@ -167,6 +169,9 @@ export function buildReview(
       alternativeCp: other && (color === 'w' ? 1 : -1) * scoreToCp(other),
       mateBefore,
       mateAfter,
+      givesMate,
+      afterCp: after.lines[0] && (color === 'w' ? 1 : -1) * scoreToCp(after.lines[0]),
+      rating: ratings[color],
       isRecapture,
       prevOpponentLoss: prevLoss,
       plainLoss: Math.max(0, epBefore - epAfter),
