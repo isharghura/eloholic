@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { formatGameRating, gameRating, phaseAccuracy, phaseGrade } from '../analysis/accuracy'
-import { ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { CLASS_ORDER, type MoveClass, type MoveReview, type ReviewSummary as Summary } from '../analysis/types'
 import type { GameRecord, Player } from '../db/db'
 import { PHASES, type Phase } from '../lib/chess'
@@ -11,8 +11,12 @@ import { profilePlatform, usePlayerProfile } from '../import/useProfile'
 import { PlayerAvatar } from './PlayerAvatar'
 import { WorkOnInGame } from './WorkOn'
 
-/** Shared by the class table and the rating/phase rows so the columns line up. */
-const COLS = 'grid grid-cols-[1fr_5rem_1.75rem_5rem] items-center gap-x-1.5'
+/** White's figure, what it counts, black's: the columns line up under the two players. */
+const COLS = 'grid grid-cols-[1fr_9rem_1fr] items-center'
+
+/** The labels worth a look at a glance; the everyday ones are under "More detail". */
+const NOTABLE = new Set<MoveClass>(['brilliant', 'great', 'best', 'inaccuracy', 'mistake', 'miss', 'blunder'])
+const TOP_MOMENTS = 3
 
 const PHASE_LABEL: Record<Phase, string> = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' }
 
@@ -23,126 +27,122 @@ export function ReviewSummary(props: {
   onKeyMoment: (ply: number) => void
 }) {
   const { summary, game, moves } = props
-  const [showAll, setShowAll] = useState(false)
+  const [open, setOpen] = useState(false)
   const phases = useMemo(() => ({ w: phaseAccuracy(moves, 'w'), b: phaseAccuracy(moves, 'b') }), [moves])
 
   const used = CLASS_ORDER.filter((c) => (summary.counts.white[c] ?? 0) + (summary.counts.black[c] ?? 0) > 0)
-  const rows = showAll ? CLASS_ORDER : used
-  const hidden = CLASS_ORDER.length - used.length
   const myColor = game.userColor === 'white' ? 'w' : game.userColor === 'black' ? 'b' : null
-  // Your moments first, each side's in the order they were played.
+  // Your moments before the opponent's, then in the order they were played.
   const moments = summary.keyMoments
     .map((p) => moves[p - 1])
     .filter((m): m is MoveReview => !!m)
     .sort((a, b) => Number(b.color === myColor) - Number(a.color === myColor) || a.ply - b.ply)
 
+  const countRow = (c: MoveClass) => (
+    <CountRow key={c} cls={c} white={summary.counts.white[c] ?? 0} black={summary.counts.black[c] ?? 0} />
+  )
+  const momentRow = (m: MoveReview) => <Moment key={m.ply} move={m} myColor={myColor} onClick={() => props.onKeyMoment(m.ply)} />
+
   return (
-    <div className="space-y-4">
-      <h2 className="text-center text-lg font-bold tracking-tight">Summary</h2>
-      <div className="-mt-3 text-center text-xs text-muted">
-        {summary.opening ? `${summary.opening.eco} · ${summary.opening.name}` : 'Unknown opening'} ·{' '}
-        <span className="whitespace-nowrap">
-          {formatDate(game.date)}
-          {/* Pasted PGNs usually carry only a date (stored as midnight), so no time for them. */}
-          {game.platform !== 'pgn' && ` at ${formatTime(game.date)}`}
-        </span>
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <PlayerTile game={game} side="w" accuracy={summary.accuracy.white} />
+        <PlayerTile game={game} side="b" accuracy={summary.accuracy.black} />
       </div>
 
-      {/* Players and accuracy */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-y-3">
-        <PlayerHead game={game} side="w" />
-        <div />
-        <PlayerHead game={game} side="b" />
-        <AccuracyRing value={summary.accuracy.white} side="w" />
-        <div className="text-center text-xs text-muted">Accuracy</div>
-        <AccuracyRing value={summary.accuracy.black} side="b" />
-      </div>
-
-      {/* Move classes */}
-      <div className={RULE}>
-        {rows.map((c) => {
-          const w = summary.counts.white[c] ?? 0
-          const b = summary.counts.black[c] ?? 0
-          const color = CLASS_META[c].ink
-          return (
-            <div key={c} className={`${COLS} py-[3px] text-sm`}>
-              <span className="pl-1 font-medium">{CLASS_META[c].label}</span>
-              <span className={`text-center text-base font-bold tabular-nums ${w ? '' : 'opacity-25'}`} style={{ color }}>
-                {w}
-              </span>
-              <span className="flex justify-center">
-                <ClassIcon cls={c} size={22} />
-              </span>
-              <span className={`text-center text-base font-bold tabular-nums ${b ? '' : 'opacity-25'}`} style={{ color }}>
-                {b}
-              </span>
-            </div>
-          )
-        })}
-        {hidden > 0 && (
-          <button
-            className="mt-1 flex w-full items-center justify-center gap-1 rounded-md py-1 text-xs text-muted hover:bg-black/5 dark:hover:bg-white/5"
-            onClick={() => setShowAll(!showAll)}
-            aria-expanded={showAll}
-          >
-            <svg width="12" height="12" viewBox="0 0 12 12" className={showAll ? 'rotate-180' : ''} aria-hidden>
-              <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            {showAll ? 'Hide empty' : `Show all ${CLASS_ORDER.length}`}
-          </button>
-        )}
-      </div>
-
-      {/* Game rating and phases */}
-      <div className={`space-y-1.5 ${RULE}`}>
-        <div className={`${COLS} text-sm`}>
-          <span className="pl-1 font-medium" title="A rough guide to how this game was played, not an official rating">
-            Game rating
-          </span>
-          <RatingPill accuracy={summary.accuracy.white} listed={game.white.rating} side="w" />
-          <span />
-          <RatingPill accuracy={summary.accuracy.black} listed={game.black.rating} side="b" />
-        </div>
-        {PHASES.map((p) => (
-          <div key={p} className={`${COLS} text-sm`}>
-            <span className="pl-1 font-medium">{PHASE_LABEL[p]}</span>
-            <PhaseCell value={phases.w[p]} />
-            <span />
-            <PhaseCell value={phases.b[p]} />
-          </div>
-        ))}
-      </div>
+      <div>{used.filter((c) => NOTABLE.has(c)).map(countRow)}</div>
 
       {moments.length > 0 && (
         <section className={RULE}>
-          <h3 className="mb-1 pl-1 text-sm font-semibold">Key moments</h3>
-          <ul className="divide-y divide-black/5 dark:divide-white/5">
-            {moments.map((m) => (
-              <li key={m.ply}>
-                <button
-                  className="flex w-full items-center gap-3 rounded-md px-1 py-2 text-left hover:bg-black/5 dark:hover:bg-white/5"
-                  onClick={() => props.onKeyMoment(m.ply)}
-                >
-                  <ClassIcon cls={m.cls} size={24} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">
-                      <span className="font-semibold">{moveLabel(m.ply, m.san)}</span>{' '}
-                      <span className="font-medium" style={{ color: CLASS_META[m.cls].ink }}>
-                        {CLASS_PHRASE[m.cls]}
-                      </span>
-                    </span>
-                    <span className="block truncate text-xs text-muted">{momentDetail(m, myColor)}</span>
-                  </span>
-                  <ChevronRight size={16} className="shrink-0 text-stone-400" aria-hidden />
-                </button>
-              </li>
-            ))}
+          <h3 className="mb-0.5 text-base">Key moments</h3>
+          {/* One fewer on a short phone, to keep it near one screen. */}
+          <ul className="divide-y divide-black/5 max-lg:[@media(max-height:600px)]:[&>*:nth-child(n+3)]:hidden dark:divide-white/5">
+            {moments.slice(0, TOP_MOMENTS).map(momentRow)}
           </ul>
         </section>
       )}
 
-      <WorkOnInGame game={game} onJump={props.onKeyMoment} />
+      <button
+        className="flex h-10 w-full items-center justify-center gap-1 rounded-md text-sm text-muted hover:bg-black/5 dark:hover:bg-white/5"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
+        {open ? 'Less detail' : 'More detail'}
+        <ChevronDown size={16} className={open ? 'rotate-180' : ''} aria-hidden />
+      </button>
+
+      {open && (
+        <>
+          {moments.length > TOP_MOMENTS && (
+            <section className={RULE}>
+              <h3 className="mb-0.5 text-base">More moments</h3>
+              <ul className="divide-y divide-black/5 dark:divide-white/5">{moments.slice(TOP_MOMENTS).map(momentRow)}</ul>
+            </section>
+          )}
+          <section className={RULE}>
+            <h3 className="mb-1 text-base">Other moves</h3>
+            {used.filter((c) => !NOTABLE.has(c)).map(countRow)}
+          </section>
+          <section className={RULE}>
+            <h3 className="mb-1 text-base">By phase</h3>
+            {PHASES.map((p) => (
+              <div key={p} className={`${COLS} py-0.5 text-sm`}>
+                <PhaseCell value={phases.w[p]} />
+                <span className="text-center">{PHASE_LABEL[p]}</span>
+                <PhaseCell value={phases.b[p]} />
+              </div>
+            ))}
+          </section>
+          <WorkOnInGame game={game} onJump={props.onKeyMoment} />
+          <div className="text-center text-xs text-muted">
+            {summary.opening ? `${summary.opening.eco} ${summary.opening.name}` : 'Unknown opening'} ·{' '}
+            <span className="whitespace-nowrap">
+              {formatDate(game.date)}
+              {/* Pasted PGNs usually carry only a date (stored as midnight), so no time for them. */}
+              {game.platform !== 'pgn' && ` at ${formatTime(game.date)}`}
+            </span>
+          </div>
+        </>
+      )}
     </div>
+  )
+}
+
+function CountRow({ cls, white, black }: { cls: MoveClass; white: number; black: number }) {
+  const figure = (n: number) => (
+    <span className={`text-center text-base font-bold tabular-nums ${n ? '' : 'opacity-25'}`} style={{ color: CLASS_META[cls].ink }}>
+      {n}
+    </span>
+  )
+  return (
+    <div className={`${COLS} h-7 text-sm`}>
+      {figure(white)}
+      <span className="flex items-center gap-2 pl-4">
+        <ClassIcon cls={cls} size={20} />
+        {CLASS_META[cls].label}
+      </span>
+      {figure(black)}
+    </div>
+  )
+}
+
+function Moment({ move: m, myColor, onClick }: { move: MoveReview; myColor: 'w' | 'b' | null; onClick: () => void }) {
+  return (
+    <li>
+      <button className="flex h-12 w-full items-center gap-3 rounded-md px-1 text-left hover:bg-black/5 dark:hover:bg-white/5" onClick={onClick}>
+        <ClassIcon cls={m.cls} size={24} />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-sm">
+            <span className="font-semibold">{moveLabel(m.ply, m.san)}</span>{' '}
+            <span className="font-medium" style={{ color: CLASS_META[m.cls].ink }}>
+              {CLASS_PHRASE[m.cls]}
+            </span>
+          </span>
+          <span className="block truncate text-xs text-muted">{momentDetail(m, myColor)}</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden />
+      </button>
+    </li>
   )
 }
 
@@ -173,64 +173,35 @@ function momentDetail(m: MoveReview, myColor: 'w' | 'b' | null): string {
   return !good && m.bestSan && m.bestSan !== m.san ? `${who} · ${m.bestSan} was best` : who
 }
 
-function PlayerHead({ game, side }: { game: GameRecord; side: 'w' | 'b' }) {
+/**
+ * One side: who, how accurate, and the rating it played like. One figure when the game lists the
+ * player's rating; a range when accuracy is all there is to go on.
+ */
+function PlayerTile({ game, side, accuracy }: { game: GameRecord; side: 'w' | 'b'; accuracy: number | null }) {
   const player: Player = side === 'w' ? game.white : game.black
   const you = game.userColor === (side === 'w' ? 'white' : 'black')
   const profile = usePlayerProfile(profilePlatform(game), player.name)
-  return (
-    <div className="flex min-w-0 flex-col items-center gap-1">
-      <PlayerAvatar src={profile.avatar} name={player.name} side={side} initial className="h-14 w-14 rounded-xl text-xl" />
-      <div className="max-w-full truncate text-sm font-semibold" title={player.name}>
-        {player.name}
-      </div>
-      <div className="text-xs text-muted">
-        {player.rating ?? '–'}
-        {you && <span className="ml-1 rounded bg-accent/20 px-1 font-semibold text-accent">you</span>}
-      </div>
-    </div>
-  )
-}
-
-/** Donut showing accuracy, coloured by the grade it would get as a phase. */
-function AccuracyRing({ value, side }: { value: number | null; side: 'w' | 'b' }) {
-  const r = 30
-  const c = 2 * Math.PI * r
-  const color = value === null ? '#8f8f8f' : CLASS_META[phaseGrade(value)].color
-  const frac = value === null ? 0 : value / 100
-  return (
-    <div className="relative mx-auto h-[76px] w-[76px]">
-      <svg viewBox="0 0 76 76" className="h-full w-full -rotate-90" aria-hidden>
-        <circle cx="38" cy="38" r={r} fill={side === 'w' ? '#fff' : '#26282b'} stroke="currentColor" strokeWidth="7" className="text-black/10 dark:text-white/10" />
-        <circle cx="38" cy="38" r={r} fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${frac * c} ${c}`} />
-      </svg>
-      <div className={`absolute inset-0 flex items-center justify-center text-xl font-extrabold tabular-nums ${side === 'w' ? 'text-stone-900' : 'text-white'}`}>
-        {value === null ? '–' : value.toFixed(1)}
-      </div>
-    </div>
-  )
-}
-
-/**
- * The rating a side played like. One figure when the game lists the player's
- * rating; a range, in smaller type, when accuracy is all there is to go on.
- */
-function RatingPill({ accuracy, listed, side }: { accuracy: number | null; listed?: number; side: 'w' | 'b' }) {
-  const rating = accuracy === null ? null : gameRating(accuracy, listed)
-  const exact = rating === null || 'rating' in rating
+  const rating = accuracy === null ? null : gameRating(accuracy, player.rating)
+  const quiet = side === 'w' ? 'text-stone-600' : 'text-stone-300'
   return (
     <div
-      className={`rounded-lg text-center font-bold tabular-nums ${exact ? 'py-1.5 text-base' : 'py-2 text-xs'} ${
-        side === 'w' ? 'bg-white text-stone-900 ring-1 ring-black/10' : 'bg-[var(--black-side)] text-white'
+      className={`min-w-0 rounded-lg p-2.5 text-center ring-1 ${
+        side === 'w' ? 'bg-white text-stone-900 ring-black/15' : 'bg-[var(--black-side)] text-white ring-black/15 dark:ring-white/20'
       }`}
-      title={
-        rating === null
-          ? undefined
-          : exact
-            ? `Their rating of ${listed}, moved by how accurate this game was for a player of that rating`
-            : 'No rating is listed for this player, and accuracy alone only narrows it to a range'
-      }
     >
-      {rating ? formatGameRating(rating) : '–'}
+      <div className="flex min-w-0 items-center justify-center gap-1.5 text-sm font-semibold">
+        <PlayerAvatar src={profile.avatar} name={player.name} side={side} initial className="h-5 w-5 rounded text-xs" />
+        <span className="truncate" title={player.name}>
+          {you ? 'You' : player.name}
+        </span>
+      </div>
+      <div className="font-display text-3xl tabular-nums">{accuracy === null ? '–' : accuracy.toFixed(1)}</div>
+      <div
+        className={`truncate text-xs ${quiet}`}
+        title="Accuracy, and the rating this game was played like: a rough guide, not an official rating"
+      >
+        {rating ? `accuracy, like ${formatGameRating(rating)}` : 'accuracy'}
+      </div>
     </div>
   )
 }

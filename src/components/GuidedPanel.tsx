@@ -86,7 +86,13 @@ export function GuidedBody({ view }: { view: GuideView }) {
           Grading <b>{view.san}</b>…
         </div>
       )
-    case 'graded':
+    case 'graded': {
+      const evals = view.evals && (
+        <span className="text-xs whitespace-nowrap tabular-nums text-muted">
+          {' '}
+          {view.evals[0]} → {view.evals[1]}
+        </span>
+      )
       return (
         <div className="flex gap-3 rounded-lg p-3" style={{ background: `${CLASS_META[view.tried.cls].color}22` }}>
           <ClassIcon cls={view.tried.cls} size={28} />
@@ -99,58 +105,42 @@ export function GuidedBody({ view }: { view: GuideView }) {
             {view.verdict !== 'solved' && (
               <>
                 {view.reason && <div className="text-stone-600 dark:text-stone-300">{view.reason}</div>}
-                {view.reply && (
-                  <div className="text-stone-600 dark:text-stone-300">
-                    The reply: {view.reply}. <StepHint />
-                  </div>
-                )}
+                {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.{evals}</div>}
               </>
             )}
-            {view.verdict === 'solved' && (
-              <div className="text-stone-600 dark:text-stone-300">
-                <StepHint />
-              </div>
-            )}
-            {view.evals && (
-              <div className="mt-1 text-xs tabular-nums text-muted">
-                Eval {view.evals[0]} → {view.evals[1]}
-              </div>
-            )}
+            {!view.reply && evals && <div>{evals}</div>}
           </div>
         </div>
       )
+    }
     case 'lineMove':
       return <CoachCard review={view.review} />
     case 'shown':
       return (
         <div className="text-sm">
-          The best move was <b>{view.target.bestSan}</b>. <StepHint />
+          The best move was <b>{view.target.bestSan}</b>.
         </div>
       )
     case 'done':
       return (
-        <div className="space-y-3">
-          <div className="text-center text-base font-bold">Review done</div>
-          <div className="grid grid-cols-2 gap-2 text-center text-sm">
-            {view.players.map((p) => {
-              const r = p.accuracy === null ? null : gameRating(p.accuracy, p.rating)
-              return (
-                <div key={p.name} className={`rounded-lg p-2 ${p.you ? 'bg-accent/15' : 'bg-black/5 dark:bg-white/5'}`}>
-                  <div className="truncate font-semibold">{p.you ? 'You' : p.name}</div>
-                  <div className="text-lg font-extrabold tabular-nums">{p.accuracy === null ? '–' : p.accuracy.toFixed(1)}</div>
-                  <div className="text-xs text-muted">accuracy</div>
-                  {r && <div className="mt-1 text-xs">played like <b className="tabular-nums">{formatGameRating(r)}</b></div>}
-                </div>
-              )
-            })}
-          </div>
+        <div className="space-y-0.5 text-sm">
+          <div className="font-display text-base">Review done</div>
+          {view.players.map((p, i) => {
+            const r = p.accuracy === null ? null : gameRating(p.accuracy, p.rating)
+            return (
+              <div key={i} className="flex items-baseline gap-2">
+                <span className="min-w-0 flex-1 truncate">{p.you ? 'You' : p.name}</span>
+                {r && <span className="text-xs whitespace-nowrap text-muted">played like {formatGameRating(r)}</span>}
+                <b className="w-12 text-right tabular-nums">{p.accuracy === null ? '–' : p.accuracy.toFixed(1)}</b>
+              </div>
+            )
+          })}
         </div>
       )
   }
 }
 
-/** The guided review's buttons for the view it's on. */
-/** `compact`: the phone footer, where Try again is an icon to leave room for a back button. */
+/** The guided review's buttons for the view it's on. `compact`: the phone footer, where Try again is an icon to leave room for a back button. */
 export function GuidedActions(props: GuideProps & { compact?: boolean }) {
   const { view } = props
   const tryAgain = props.compact ? (
@@ -218,12 +208,14 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
         <Buttons>
           {/* Found it too: worth another go, from the same position. */}
           {tryAgain}
-          {view.target.bestUci && view.tried.uci !== view.target.bestUci && (
+          {/* One of the two, so there are never more than three; redo steps through the line after a miss. */}
+          {view.verdict !== 'solved' && view.target.bestUci ? (
             <button className="btn-ghost flex-1" onClick={props.onBest}>
               Best move
             </button>
+          ) : (
+            <LineButton line={props.line} onClick={props.onPlayLine} />
           )}
-          <LineButton line={props.line} onClick={props.onPlayLine} />
           <button className="btn-primary flex-1" onClick={props.onContinue}>
             {next}
           </button>
@@ -269,7 +261,7 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
   }
 }
 
-// Labels stay on one line; on a narrow phone a fourth button goes to a second row.
+// Labels stay on one line.
 const Buttons = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap gap-2 [&>*]:whitespace-nowrap">{children}</div>
 
 /** Plays the line on the board by itself, at the guided review's pace; once it has played, plays it again. */
@@ -281,15 +273,5 @@ function LineButton({ line, onClick }: { line?: LineState; onClick: () => void }
       <Icon className="h-4 w-4 shrink-0" aria-hidden />
       {line.playing ? 'Pause' : line.atEnd ? 'Replay' : 'Play line'}
     </button>
-  )
-}
-
-/** Phones have no arrow buttons here: the board swipes instead. */
-function StepHint() {
-  return (
-    <>
-      Play the line, or step through it <span className="lg:hidden">by swiping the board</span>
-      <span className="hidden lg:inline">with the arrows</span>.
-    </>
   )
 }

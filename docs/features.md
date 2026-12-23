@@ -5,7 +5,7 @@
   - Per-side accuracy (worked out the way chess.com does it) and an estimated game rating.
   - Eval bar and a clickable eval graph.
   - Short coach notes ("hangs your knight on f6", "misses mate in 2").
-  - Key moments, **Retry mistakes**, live multi-line engine, and exploring variations on the board.
+  - Key moments, **Retry mistakes**, live multi-line engine, and exploring variations on the board with undo and redo (Ctrl or Cmd+Z).
 - **Engines**:
   - Stockfish 19 Lite (multi- or single-threaded) or Full NNUE.
   - Depth presets: 12, 16, 20 or 24, or a custom depth.

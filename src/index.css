@@ -61,6 +61,8 @@ h2,
 /* The bar at the top of a full-height screen. */
 :root {
   --bar: calc(3rem + 1px + env(safe-area-inset-top));
+  /* The review's board on a phone: as big as leaves room for the players, the moves, a comment and the footer. */
+  --phone-board: min(100vw - 12px, max(16rem, 100dvh - 20rem));
 }
 
 html,
