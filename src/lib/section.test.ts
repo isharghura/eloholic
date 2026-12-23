@@ -4,6 +4,8 @@ import { sectionIn, sectionLink } from './section'
 it('reads the open section from the address', () => {
   expect(sectionIn('/stats', '?tab=week')).toBe('week')
   expect(sectionIn('/settings', '?section=data')).toBe('data')
+  expect(sectionIn('/puzzles', '?view=past')).toBe('past')
+  expect(sectionIn('/puzzles', '?train=daily')).toBeNull()
   expect(sectionIn('/settings', '', '#advanced')).toBe('advanced')
 })
 

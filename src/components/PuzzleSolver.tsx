@@ -127,13 +127,15 @@ export function PuzzleSolver(props: {
   onResult: (success: boolean) => void
   onNext: () => void
   nextLabel: string
+  /** Looking back at a puzzle you've done: play the solution straight away. */
+  showAnswer?: boolean
 }) {
-  const { puzzle } = props
+  const { puzzle, showAnswer } = props
   const solverColor = new Chess(puzzle.fen).turn() === 'w' ? 'white' : 'black'
-  const [fen, setFen] = useState(puzzle.prevFen ?? puzzle.fen)
+  const [fen, setFen] = useState(showAnswer ? puzzle.fen : (puzzle.prevFen ?? puzzle.fen))
   const [lastMove, setLastMove] = useState<[string, string] | undefined>()
   const [step, setStep] = useState(0)
-  const [status, setStatus] = useState<Status>(puzzle.prevFen ? 'intro' : 'play')
+  const [status, setStatus] = useState<Status>(showAnswer ? 'shown' : puzzle.prevFen ? 'intro' : 'play')
   const [hint, setHint] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   /** The wrong move on the board, and the position to go back to for another try. */
@@ -158,7 +160,7 @@ export function PuzzleSolver(props: {
 
   // Animate the opponent's last move into the puzzle position.
   useEffect(() => {
-    if (!puzzle.prevFen || !puzzle.lastMove) return
+    if (showAnswer || !puzzle.prevFen || !puzzle.lastMove) return
     later(() => {
       const m = parseUci(puzzle.lastMove!)
       setFen(puzzle.fen)
@@ -256,6 +258,24 @@ export function PuzzleSolver(props: {
     })
   }
 
+  useEffect(() => {
+    if (showAnswer) showSolution()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** From the answer back to the puzzle, to find it yourself. */
+  const startOver = () => {
+    timers.current.forEach(clearTimeout)
+    timers.current = []
+    const m = puzzle.lastMove ? parseUci(puzzle.lastMove) : null
+    setFen(puzzle.fen)
+    setLastMove(m ? [m.from, m.to] : undefined)
+    setPlayed([])
+    setStep(0)
+    setMissed(false)
+    setStatus('play')
+  }
+
   const analyze = () => {
     timers.current.forEach(clearTimeout)
     timers.current = []
@@ -322,6 +342,11 @@ export function PuzzleSolver(props: {
       actions={
         finished ? (
           <>
+            {showAnswer && status === 'shown' && (
+              <button className="btn-ghost flex-1" onClick={startOver}>
+                Try it
+              </button>
+            )}
             <button className="btn-ghost flex-1" onClick={analyze}>
               Analyze
             </button>
@@ -386,7 +411,7 @@ export function PuzzleSolver(props: {
         >
           <span className="text-muted">
             {status === 'shown'
-              ? lineText(puzzle.fen, played)
+              ? `${lineText(puzzle.fen, played)}${showAnswer && puzzle.playedSan ? `. You played ${puzzle.playedSan} in the game.` : ''}`
               : puzzle.playedSan
                 ? `You played ${puzzle.playedSan} here. Find something better.`
                 : 'Find the best move.'}

@@ -1,4 +1,4 @@
-import type { PuzzleRecord } from '../db/db'
+import type { PuzzleAttempt, PuzzleRecord } from '../db/db'
 
 /** auto = everything ready, reviews first; the others are one kind each. */
 export type Filter = 'auto' | 'tactic' | 'drill' | 'due'
@@ -15,6 +15,9 @@ export function schedule(p: PuzzleRecord, success: boolean, now = Date.now()): P
   const streak = p.streak + 1
   return { due: now + intervals[Math.min(streak - 1, intervals.length - 1)] * DAY, streak, lastAttempt: now }
 }
+
+/** Kept to look back on, but never due: a lichess puzzle you solved first time. */
+export const NOT_DUE = Number.MAX_SAFE_INTEGER
 
 /** In the review queue: attempted before and due again. */
 const isDueReview = (p: PuzzleRecord, now: number) => p.lastAttempt !== undefined && p.due <= now
@@ -43,10 +46,30 @@ export type Mode =
   | { kind: 'opening'; family: string; color: 'white' | 'black' }
   | { kind: 'daily' }
   | { kind: 'one'; id: string }
+  | { kind: 'past'; id: string }
 
 export const KIND_TITLE: Record<Filter, string> = {
   auto: 'Your puzzles',
   tactic: 'Missed tactics',
   drill: 'Opening slips',
   due: 'Due again today',
+}
+
+/** A puzzle you've done: how it went last time, and when. */
+export interface PastPuzzle {
+  puzzle: PuzzleRecord
+  solved: boolean
+  at: number
+}
+
+/** Every puzzle you've done, the latest first, once each. */
+export function pastPuzzles(puzzles: PuzzleRecord[], attempts: PuzzleAttempt[]): PastPuzzle[] {
+  const last = new Map<string, PuzzleAttempt>()
+  for (const a of attempts) if (a.at >= (last.get(a.puzzleId)?.at ?? 0)) last.set(a.puzzleId, a)
+  return puzzles
+    .flatMap((puzzle) => {
+      const a = last.get(puzzle.id)
+      return a ? [{ puzzle, solved: a.success, at: a.at }] : []
+    })
+    .sort((a, b) => b.at - a.at)
 }
