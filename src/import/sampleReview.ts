@@ -29,7 +29,7 @@ export const SAMPLE_REVIEW: { san: string; cls: MoveClass; note: string; eval: {
   { san: 'Nbd7', cls: 'best', note: "Nbd7 is the best move.", eval: { cp: 707 } },
   { san: 'O-O-O', cls: 'great', note: "O-O-O! The only good move here.", eval: { cp: 703 } },
   { san: 'Rd8', cls: 'best', note: "Rd8 is the best move.", eval: { cp: 676 } },
-  { san: 'Rxd7', cls: 'best', note: "Rxd7 is the best move.", eval: { cp: 742 } },
+  { san: 'Rxd7', cls: 'brilliant', note: "Rxd7!! A brilliant sacrifice.", eval: { cp: 742 } },
   { san: 'Rxd7', cls: 'excellent', note: "Rxd7 is excellent.", eval: { cp: 780 } },
   { san: 'Rd1', cls: 'great', note: "Rd1! The only good move here.", eval: { cp: 787 } },
   { san: 'Qe6', cls: 'excellent', note: "Qe6 is excellent.", eval: { cp: 1164 } },

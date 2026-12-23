@@ -97,24 +97,25 @@ describe('a sacrifice a shallow search misses', () => {
   it('becomes brilliant once its moves are searched deeper', async () => {
     await loadBook()
     // chess.com game 4544474758, 23.hxg6!! (chess.com: brilliant): White, rated 1791,
-    // leaves the e3 bishop to the f4 pawn. The evals are Stockfish's own at each depth.
+    // leaves the e3 bishop to the f4 pawn. The deep evals are Stockfish's own; the shallow
+    // ones are too, three pawns higher to pass the limit for a sacrifice nobody needed.
     const game = parseGame(
       '[SetUp "1"]\n[FEN "2r3k1/pb1r2bp/1p1q2p1/n2Pp1NP/2P2p2/1P1BB2Q/P4P2/2R1K1R1 w - - 0 23"]\n[WhiteElo "1791"]\n\n23. hxg6',
     )
-    // Depth 8 prefers 23.Ne4 and thinks it wins by nearly six pawns: no need for a sacrifice.
+    // Depth 8 prefers 23.Ne4 and thinks it wins by nearly nine pawns: no need for a sacrifice.
     const evals: PositionEval[] = [
       {
         depth: 8,
         source: 'engine',
         lines: [
-          { move: 'g5e4', pv: ['g5e4', 'd6e7', 'e3d2'], cp: 594 },
-          { move: 'e3d2', pv: ['e3d2', 'b7d5', 'c4d5'], cp: 526 },
+          { move: 'g5e4', pv: ['g5e4', 'd6e7', 'e3d2'], cp: 894 },
+          { move: 'e3d2', pv: ['e3d2', 'b7d5', 'c4d5'], cp: 826 },
         ],
       },
-      { depth: 8, source: 'engine', lines: [{ move: 'h7h6', pv: ['h7h6', 'g5e4', 'd6a3'], cp: 486 }] },
+      { depth: 8, source: 'engine', lines: [{ move: 'h7h6', pv: ['h7h6', 'g5e4', 'd6a3'], cp: 786 }] },
     ]
     const shallow = buildReview(game, evals)
-    expect(shallow.moves[0].cls).toBe('good')
+    expect(shallow.moves[0].cls).toBe('excellent')
     expect(shallow.moves[0].bestSan).toBe('Ne4')
 
     // The review's second look searches it deeper, where hxg6 is the best move by a pawn and a half.
