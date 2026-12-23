@@ -94,7 +94,7 @@ describe('gamePrompt', () => {
     const t = gamePrompt(base)
     expect(t).toContain('alice (1500) (White) vs bob (1480) (Black)')
     expect(t).toContain('I played Black.')
-    expect(t).toContain('Black: accuracy 41.5%, played this game like ~800; 1 blunder.')
+    expect(t).toContain('Black: accuracy 41.5%, played this game like ~300; 1 blunder.')
     expect(t).toContain('- 3... Nf6?? (Blunder, Black). Best was g6 (line: g6 Qf3). Eval +0.3 → M1.')
     expect(t).toContain(`after 3... Nf6. FEN: ${parsed.fens[6]}`)
     expect(t).toContain('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#')

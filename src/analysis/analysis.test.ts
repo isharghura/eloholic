@@ -46,12 +46,14 @@ describe('accuracy', () => {
     expect(typical).toEqual({ rating: 1500 })
     const good = gameRating(90, 1500)
     const bad = gameRating(55, 1500)
-    expect('rating' in good && good.rating).toBeGreaterThan(1650)
-    expect('rating' in good && good.rating).toBeLessThan(2000)
-    expect('rating' in bad && bad.rating).toBeLessThan(1250)
+    expect(good).toEqual({ rating: 2000 })
+    expect(bad).toEqual({ rating: 800 })
     // The same accuracy means a stronger game from a weaker player.
-    expect(gameRating(80, 800)).toEqual({ rating: 950 })
+    expect(gameRating(80, 800)).toEqual({ rating: 1100 })
     expect(gameRating(80, 2400)).toEqual({ rating: 2400 })
+    // Never outside the ratings chess.com hands out.
+    expect(gameRating(5, 500)).toEqual({ rating: 100 })
+    expect(gameRating(100, 3300)).toEqual({ rating: 3500 })
   })
   it('gives a range when the game lists no rating', () => {
     const r = gameRating(80)

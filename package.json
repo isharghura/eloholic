@@ -12,6 +12,7 @@
     "bench:classify": "BENCH=1 vitest run src/analysis/classify.benchmark.test.ts -t classification --silent=false",
     "bench:accuracy": "BENCH=1 vitest run src/analysis/classify.benchmark.test.ts -t accuracy --silent=false",
     "bench:depth": "BENCH=1 vitest run src/analysis/depth.benchmark.test.ts --silent=false",
+    "bench:game-rating": "BENCH=1 vitest run src/analysis/classify.benchmark.test.ts -t 'game rating' --silent=false",
     "bench:rating": "BENCH=1 vitest run src/analysis/classify.benchmark.test.ts -t 'rating estimate' --silent=false",
     "lint": "oxlint",
     "coach": "node coach/bridge.ts",
