@@ -73,11 +73,11 @@ const roundTo50 = (rating: number) => Math.round(Math.max(100, Math.min(3200, ra
 /**
  * Game rating from accuracy. Accuracy alone says little about rating: over 600
  * rated chess.com players, spread evenly from under 800 to over 2000 (npm run
- * bench:rating), the two correlate at only 0.27, and the best formula we could
- * fit landed 534 points from the player's real rating on average, against 601
+ * bench:rating), the two correlate at only 0.31, and the best formula we could
+ * fit landed 479 points from the player's real rating on average, against 601
  * for guessing the same rating for everyone. So when the game lists the player's
  * rating, that is the starting point, moved by how the accuracy compares with
- * what's typical at that rating (166 points on average). Without one, the answer
+ * what's typical at that rating (148 points on average). Without one, the answer
  * is a range, which held the real rating of half of those players.
  */
 export function gameRating(accuracy: number, listedRating?: number): GameRating {
