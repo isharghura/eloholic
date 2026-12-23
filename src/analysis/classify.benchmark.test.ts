@@ -1,7 +1,8 @@
 // How often do our move labels and accuracy match chess.com's Game Review? Opt-in
 // and slow the first time (it runs Stockfish on every position):
-// `npm run bench:classify` (labels), `npm run bench:accuracy` (accuracy) and
-// `npm run bench:rating` (the rating estimate).
+// `npm run bench:classify` (labels), `npm run bench:accuracy` (accuracy),
+// `npm run bench:game-rating` (Game Rating) and `npm run bench:rating` (how much
+// accuracy says about a player's real rating).
 // Evals are cached in .bench-cache/, so later runs only rerun the classifier,
 // which makes trying a threshold change take seconds. Like the app's review, it
 // searches depth 16 and then gives doubtful moves a deeper second look.
@@ -24,6 +25,13 @@
 //   saw for every move, with raw engine scores, for fitting thresholds offline.
 // - For accuracy: recent reviewed games of the players in Chessigma's set, from
 //   chess.com's public API, which reports chess.com's accuracy for each side.
+// - For Game Rating, which that API leaves out: .bench-cache/game-ratings.json, 51
+//   games with the numbers chess.com showed, collected 2026-12-22 from what people
+//   published on GitHub (jsantos15/firstmove 34, abokel/chess-coach 5,
+//   nitrimandylis/postmortem 5, JahleelFrancis/chess-review-bot 3,
+//   JohanBruns/chess-game-review 2, Filiposakkq/Vektra 1) plus one of our own.
+//   Mostly unlicensed, so never committed. An array of { source, pgn, white, black
+//   (the players' ratings), accuracy: [w, b], gameRating: [w, b] }.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
@@ -555,6 +563,56 @@ describe.skipIf(!process.env.BENCH)('rating estimate vs chess.com ratings', () =
         `Line through our accuracy: ${onAccuracy([0]).toFixed(0)} + ${slope.toFixed(1)} a point, so ${onAccuracy([75.5]).toFixed(0)} at 75.5`,
         `The range the app gives without a listed rating holds ${pct(inRange, test.length)} of the players`,
         `With a listed rating the app moves it by ${Math.round(mean(test.map((s) => Math.abs(shift(s)))))} points on average, ${Math.round(Math.max(...test.map((s) => Math.abs(shift(s)))))} at most`,
+      ].join('\n'),
+    )
+  })
+})
+
+interface GameRatingGame {
+  source: string
+  pgn: string
+  white: number
+  black: number
+  accuracy: [number, number]
+  gameRating: [number, number]
+}
+
+const GAME_RATINGS = join(CACHE, 'game-ratings.json')
+
+describe.skipIf(!process.env.BENCH || !existsSync(GAME_RATINGS))('game rating vs chess.com', () => {
+  it("compares our game rating with chess.com's", { timeout: 3 * 60 * 60_000 }, async () => {
+    await loadBook()
+    const games = (JSON.parse(readFileSync(GAME_RATINGS, 'utf8')) as GameRatingGame[]).map((g) => ({ ...g, parsed: parseGame(g.pgn) }))
+    const pool = lazyPool()
+    const evals = await evaluate([...new Set(games.flatMap((g) => g.parsed.fens))], DEPTH, pool)
+    await pool.close()
+
+    const sides = games.flatMap((g) => {
+      const { summary } = buildReview(g.parsed, g.parsed.fens.map((fen) => terminalEval(fen) ?? evals[fenKey(fen)]))
+      return (['white', 'black'] as const).map((side, i) => {
+        const ours = (accuracy: number) => (gameRating(accuracy, g[side]) as { rating: number }).rating
+        return {
+          source: g.source,
+          rating: g[side],
+          theirs: g.gameRating[i],
+          ours: ours(summary.accuracy[side] ?? 0),
+          onTheirAccuracy: ours(g.accuracy[i]),
+        }
+      })
+    })
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)
+    const gap = (rows: typeof sides, guess: (s: (typeof sides)[number]) => number = (s) => s.ours) =>
+      `${Math.round(mean(rows.map((s) => Math.abs(guess(s) - s.theirs))))} (${rows.length})`
+    const sources = [...new Set(sides.map((s) => s.source))]
+    console.log(
+      [
+        `${games.length} games. Average gap to chess.com's Game Rating: ${gap(sides)}`,
+        `  from chess.com's own accuracy instead of ours: ${gap(sides, (s) => s.onTheirAccuracy)}`,
+        `  just repeating the player's rating: ${gap(sides, (s) => s.rating)}`,
+        `Within 200 points: ${pct(sides.filter((s) => Math.abs(s.ours - s.theirs) <= 200).length, sides.length)}`,
+        `Ours minus chess.com on average: ${Math.round(mean(sides.map((s) => s.ours - s.theirs)))}`,
+        `By player rating: ${BANDS.slice(0, -1).map((lo, i) => `${lo}+ ${gap(sides.filter((s) => band(s.rating) === i))}`).join(', ')}`,
+        `By source: ${sources.map((src) => `${src} ${gap(sides.filter((s) => s.source === src))}`).join(', ')}`,
       ].join('\n'),
     )
   })
