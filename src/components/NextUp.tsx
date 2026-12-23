@@ -9,15 +9,18 @@ import { useWorkOn } from './WorkOn'
 /** Home, after your games: today's puzzle and the one habit most worth fixing. */
 export function NextUp() {
   return (
-    <section className="grid gap-3 lg:grid-cols-2">
+    <section className="card divide-y divide-black/5 lg:grid lg:grid-cols-2 lg:divide-x lg:divide-y-0 dark:divide-white/5">
       <DailyPuzzle />
-      <TopHabit />
+      {/* A small phone keeps the room for your games. */}
+      <div className="short:hidden">
+        <TopHabit />
+      </div>
     </section>
   )
 }
 
 function Tile({ children }: { children: ReactNode }) {
-  return <div className="card flex min-w-0 items-center gap-3 p-3">{children}</div>
+  return <div className="flex min-w-0 items-center gap-3 px-3 py-2.5">{children}</div>
 }
 
 /** Today's puzzle, one tap from solving it, and your streak. */
@@ -49,7 +52,9 @@ function DailyPuzzle() {
     }
   }, [])
 
-  if (failed || !puzzle) return null
+  if (failed) return null
+  // Holds its place while it loads, so the list above doesn't resize.
+  if (!puzzle) return <div className="h-[84px]" aria-hidden />
   const toMove = puzzle.fen.split(' ')[1] === 'w' ? 'white' : 'black'
   return (
     <Tile>

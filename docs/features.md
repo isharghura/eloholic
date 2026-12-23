@@ -26,10 +26,10 @@
   - Pick a rating (600–2600) and the bot plays the moves real players at that rating tend to play, mistakes included. It samples from Maia-3's predictions.
   - Optional clock (1 min to 15|10), take-backs in untimed games, rematch.
   - Finished games are saved with clock data, one click from a full review. They don't count toward your stats.
-- **Home**: your five latest games, then today's puzzle and the one habit most worth fixing.
+- **Home**: your latest games, then today's puzzle and the one habit most worth fixing. On a phone it lists as many games as fit on one screen.
 - **Import**:
   - chess.com and lichess by username, with incremental sync.
-  - Or paste a PGN.
+  - Or paste a PGN, from the Games page.
 - **Stats**, in four tabs:
   - **Overview**: rating history, results as each colour, the two findings most worth knowing, and your week against the last one (with a picture to share).
   - **Openings**: every opening you play in one list, with your score and which to keep or fix, judged from the ratings and where you stand after move 12. Open one for its variations, a puzzle or an explorer of your own moves. Beside it, the slips you repeat, each with a game to look at and a puzzle to practise.

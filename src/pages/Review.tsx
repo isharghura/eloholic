@@ -19,7 +19,9 @@ import { HumanMoves } from '../components/HumanMoves'
 import { MoveList } from '../components/MoveList'
 import { MoveStrip } from '../components/MoveStrip'
 import { OpeningName } from '../components/OpeningName'
-import { ReviewMenu, type MenuItem } from '../components/ReviewMenu'
+import type { MenuItem } from '../components/MoreMenu'
+import { PhoneTopBar } from '../components/PhoneBars'
+import { ReviewMenu } from '../components/ReviewMenu'
 import { ReviewSummary } from '../components/ReviewSummary'
 import { CoachCard, SHOW_BETTER, VERDICT } from '../components/CoachCard'
 import { NavButton } from '../components/NavButton'
@@ -999,29 +1001,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   return (
     <>
-    <div className="sticky top-0 z-30 border-b border-black/5 bg-bar pt-[env(safe-area-inset-top)] lg:hidden dark:border-white/5">
-      <div className="mx-auto flex h-12 max-w-3xl items-center gap-1 px-1.5">
-        {guideProps ? (
-          <button
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md"
-            onClick={guideProps.onExit}
-            aria-label={drill ? 'Back to summary' : 'Exit the review'}
-            title={drill ? 'Back to summary' : 'Exit the review'}
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-        ) : (
-          <button className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md" onClick={() => navigate(backTo())} aria-label="Back" title="Back">
-            <ArrowLeft className="h-5 w-5" aria-hidden />
-          </button>
-        )}
-        <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-sm font-semibold">{opponentLabel(game)}</div>
-          {guideProps && <div className="truncate text-xs text-muted">{guideTitle}</div>}
-        </div>
-        {reviewMenu}
-      </div>
-    </div>
+    <PhoneTopBar
+      title={opponentLabel(game)}
+      note={guideProps && guideTitle}
+      onBack={guideProps ? guideProps.onExit : () => navigate(backTo())}
+      close={!!guideProps}
+      backLabel={!guideProps ? undefined : drill ? 'Back to summary' : 'Exit the review'}
+    >
+      {reviewMenu}
+    </PhoneTopBar>
     <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 pt-1.5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-3 lg:grid-cols-[min(calc(100%-416px),calc(100dvh-190px))_400px] lg:justify-center lg:p-5 lg:pb-3">
       {/* Board column */}
       {/* Phones leave room under the board for the move's comment above the footer; a short screen gets a smaller board.

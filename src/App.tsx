@@ -1,6 +1,6 @@
 import { Bot, ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
-import { BrowserRouter, NavLink, Route, Routes, useLocation, useMatch, useNavigationType } from 'react-router-dom'
+import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { useBatch } from './analysis/batch'
 import { useImport } from './import/importStore'
 import { useAutoPuzzles, usePuzzleFinder } from './puzzles/find'
@@ -10,6 +10,7 @@ import { applyBoardStyle } from './theme/boards'
 import { unlockAudio } from './theme/sound'
 import { CoachAppLink } from './coach/AppLink'
 import { notePage } from './lib/backTo'
+import { useOwnScreen } from './lib/ownScreen'
 import { scroller } from './lib/scroll'
 import { warmLibrary } from './db/library'
 
@@ -77,13 +78,6 @@ function GitHubMark({ className }: { className?: string }) {
   )
 }
 
-/** Below desktop, a review and a puzzle are screens of their own, with their own back button and footer. */
-function useOwnScreen() {
-  const { pathname, state } = useLocation()
-  const review = useMatch('/review/:id')
-  return !!review || (pathname === '/puzzles' && !!(state as { mode?: unknown } | null)?.mode)
-}
-
 /** Which tab is lit. A tapped one lights up at once, without waiting for its page to draw. */
 function useTabs() {
   const { key } = useLocation()
@@ -132,6 +126,8 @@ function Header() {
   const imp = useImport()
   const batch = useBatch()
   const finder = usePuzzleFinder()
+  // Home shows imports under its title and reviews in its rows.
+  const home = useLocation().pathname === '/'
   const tabs = useTabs()
   const ownScreen = useOwnScreen()
   return (
@@ -170,17 +166,17 @@ function Header() {
           </a>
         </nav>
         {imp.running && imp.progress && (
-          <div className="ml-auto truncate text-xs text-muted">
+          <div className={`${home ? 'max-md:hidden' : ''} ml-auto truncate text-xs text-muted`}>
             Importing {imp.running.friend ? `friend ${imp.running.username}` : imp.running.username}: {imp.progress.games} games…
           </div>
         )}
         {!imp.running && batch.total > 0 && (
-          <div className="ml-auto truncate text-xs text-muted">
+          <div className={`${home ? 'max-md:hidden' : ''} ml-auto truncate text-xs text-muted`}>
             Reviewing games {batch.done}/{batch.total}…
           </div>
         )}
         {!imp.running && batch.total === 0 && finder.running && (
-          <NavLink to="/puzzles" className="ml-auto truncate text-xs text-muted hover:underline">
+          <NavLink to="/puzzles" className={`${home ? 'max-md:hidden' : ''} ml-auto truncate text-xs text-muted hover:underline`}>
             Finding puzzles…{finder.found > 0 && ` ${finder.found} ready`}
           </NavLink>
         )}
