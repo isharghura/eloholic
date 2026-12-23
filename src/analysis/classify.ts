@@ -11,6 +11,8 @@ export interface ClassifyInput {
   playedIsBest: boolean
   legalMoves: number
   isBook: boolean
+  /** Theory, but not on the way to a named line: a sacrifice there can still be brilliant, as on chess.com. */
+  unnamedBook?: boolean
   /** Material the move offers (from offeredMaterial). */
   sacrifice: number
   /**
@@ -75,8 +77,8 @@ function mateLabel(m: ClassifyInput): MoveClass | null {
 
 export function classifyMove(m: ClassifyInput): MoveClass {
   const loss = Math.max(0, m.epBefore - m.epAfter)
-  if (m.isBook) return 'book'
-  if (m.legalMoves === 1) return 'forced'
+  if (m.isBook && !m.unnamedBook) return 'book'
+  if (m.legalMoves === 1) return m.isBook ? 'book' : 'forced'
 
   const nearBest = m.playedIsBest || loss <= T.brilliantMaxLoss
   const mating = (m.mateAfter ?? 0) > 0
@@ -92,6 +94,7 @@ export function classifyMove(m: ClassifyInput): MoveClass {
     (mating || (m.alternativeCp ?? -Infinity) < T.brilliantMaxAlternativeCp)
   )
     return 'brilliant'
+  if (m.isBook) return 'book'
 
   if (
     m.playedIsBest &&

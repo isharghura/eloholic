@@ -2,24 +2,31 @@ import { fenKey } from '../lib/chess'
 
 interface BookData {
   names: Record<string, [string, string]>
-  book: string[]
+  named: string[]
+  masters: string[]
 }
 
-let loaded: { names: Map<string, [string, string]>; book: Set<string> } | null = null
+let loaded: { names: Map<string, [string, string]>; named: Set<string>; masters: Set<string> } | null = null
 let loading: Promise<void> | null = null
 
-/** Lazily load the opening book (~1 MB, split into its own chunk). */
+/** Lazily load the opening book (~2.4 MB, 260 KB compressed, split into its own chunk). */
 export async function loadBook() {
   if (loaded) return
   loading ??= import('./book.json').then((m) => {
     const data = (m.default ?? m) as unknown as BookData
-    loaded = { names: new Map(Object.entries(data.names)), book: new Set(data.book) }
+    loaded = { names: new Map(Object.entries(data.names)), named: new Set(data.named), masters: new Set(data.masters) }
   })
   await loading
 }
 
+/** Do master games reach this position often enough to call it theory? */
 export function isBookPosition(fen: string): boolean {
-  return loaded?.book.has(fenKey(fen)) ?? false
+  return loaded?.masters.has(fenKey(fen)) ?? false
+}
+
+/** Is this position on the way to an opening line with a name? */
+export function isNamedLine(fen: string): boolean {
+  return loaded?.named.has(fenKey(fen)) ?? false
 }
 
 export function openingName(fen: string): { eco: string; name: string } | null {
