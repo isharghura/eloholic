@@ -1,7 +1,8 @@
+import type { PositionEval } from '../engine/types'
 import { phaseOf, type Phase } from '../lib/chess'
 import type { MoveClass, MoveReview } from './types'
 
-// Per-move accuracy is lichess's formula; game accuracy is fitted to chess.com's.
+// Per-move accuracy is lichess's formula; game accuracy follows chess.com's.
 // https://github.com/lichess-org/lila/blob/master/modules/analyse/src/main/AccuracyPercent.scala
 
 /** Accuracy of a single move given the mover's win% before and after it. */
@@ -12,45 +13,88 @@ export function moveAccuracy(winBefore: number, winAfter: number): number {
   return Math.max(0, Math.min(100, raw + 1)) // +1 uncertainty bonus, as lichess does
 }
 
-/** How steep the win% curve is for game accuracy, against lichess's: gentler, so swings in lopsided positions count for more. */
-const GAME_CURVE = 0.8
-/** How much faster a move's score falls with lost win% in game accuracy than in moveAccuracy. */
-const GAME_DECAY = 2
-/** The lowest score one move can get in game accuracy. */
-const GAME_FLOOR = 10
-
-/** A win% on lichess's curve, moved to the gentler GAME_CURVE. */
-const gameWin = (win: number) => 100 / (1 + (100 / win - 1) ** GAME_CURVE)
-
-/** One move's score for game accuracy: moveAccuracy's curve, steeper and floored. */
-function gameMoveScore(winBefore: number, winAfter: number): number {
-  const lost = gameWin(winBefore) - gameWin(winAfter)
-  if (lost <= 0) return 100
-  const raw = 103.1668100711649 * Math.exp(-0.04354415386753951 * GAME_DECAY * lost) - 3.166924740191411
-  return Math.max(GAME_FLOOR, Math.min(100, raw + 1))
+/** A function given by points on it: straight lines between them, flat after the last. */
+const interpolate = (points: readonly (readonly [number, number])[], x: number) => {
+  const i = points.findIndex(([px]) => px >= x)
+  if (i <= 0) return i === 0 ? points[0][1] : points[points.length - 1][1]
+  const [[x0, y0], [x1, y1]] = [points[i - 1], points[i]]
+  return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0)
 }
 
 /**
- * Game accuracy per colour, fitted to chess.com's: the geometric mean of every
- * move's score, on a gentler win% curve than moveAccuracy's, where a score falls
- * twice as fast with lost win% and never drops below 10. Fitted on half of 300
- * chess.com games across ratings (npm run bench:accuracy), it lands 3.7 points
- * from chess.com's accuracy on average on the other half. The harmonic mean used
- * before was 4.3 points off, and 2 points too low for players rated 1200 to 1600;
- * lichess's own formula, before that, was 7.8 off.
- * @param whiteWin White's win% for every position, starting with the initial one.
- * @param whiteToMoveFirst Whether the first move in the list was played by White.
+ * What an evaluation is worth in game accuracy, by centipawns ahead (behind is the
+ * same, negative). Flatter than a win% curve and never quite level: chess.com still
+ * charges for sloppiness in a won game.
  */
-export function gameAccuracy(whiteWin: number[], whiteToMoveFirst = true): { white: number | null; black: number | null } {
-  const scores: Record<'white' | 'black', number[]> = { white: [], black: [] }
-  for (let i = 0; i + 1 < whiteWin.length; i++) {
-    const white = (i % 2 === 0) === whiteToMoveFirst
-    const [before, after] = white ? [whiteWin[i], whiteWin[i + 1]] : [100 - whiteWin[i], 100 - whiteWin[i + 1]]
-    scores[white ? 'white' : 'black'].push(gameMoveScore(before, after))
+const GAME_WORTH = [
+  [0, 0],
+  [75, 0.028],
+  [150, 0.077],
+  [250, 0.135],
+  [400, 0.203],
+  [600, 0.252],
+  [900, 0.28],
+  [1400, 0.304],
+  [3000, 0.353],
+] as const
+/** A move's score by the worth it lost. Bad moves go well below zero, as chess.com's do. */
+const GAME_SCORE = [
+  [0, 100],
+  [0.02, 72],
+  [0.05, 37],
+  [0.1, -23],
+  [0.15, -41],
+  [0.2, -68],
+  [0.3, -86],
+] as const
+/** Score of a move that isn't the engine's when there is a forced mate, for either side, before and after it. */
+const GAME_SCORE_MATE = 76
+
+/** The mover's evaluation in centipawns (a mate counts as the end of GAME_WORTH), and whether it is a mate. */
+function moverScore(position: PositionEval, color: 'w' | 'b') {
+  const top = position.lines[0]
+  const sign = color === 'w' ? 1 : -1
+  if (top?.mate !== undefined) return { cp: Math.sign(top.mate) * sign * 3000, mate: true }
+  return { cp: (top?.cp ?? 0) * sign, mate: false }
+}
+
+const worth = (cp: number) => Math.sign(cp) * interpolate(GAME_WORTH, Math.abs(cp))
+
+type AccuracyMove = Pick<MoveReview, 'color' | 'cls' | 'uci' | 'bestUci'>
+
+/** One move's score for game accuracy, at most 100. */
+function gameMoveScore(move: AccuracyMove, before: PositionEval, after: PositionEval): number {
+  if (move.cls === 'book' || move.uci === move.bestUci) return 100
+  const b = moverScore(before, move.color)
+  const a = moverScore(after, move.color)
+  if (b.mate && a.mate && Math.sign(b.cp) === Math.sign(a.cp)) return GAME_SCORE_MATE
+  return interpolate(GAME_SCORE, Math.max(0, worth(b.cp) - worth(a.cp)))
+}
+
+/**
+ * Game accuracy per colour, worked out the way chess.com does it: the plain average
+ * of a score for every move, leaving out forced ones. Book moves and the engine's
+ * choice score 100; a blunder scores below zero, so one costs far more than a
+ * formula that stops at zero can show.
+ *
+ * chess.com doesn't publish this. A review its server sent, with the score of every
+ * move, averages to its accuracy for White (64.88) and to within 0.5 for Black; and
+ * with chess.com's own evaluations of 1,005 games the same average lands 0.7 points
+ * from its accuracy on games left out of the fit. The numbers above are that formula
+ * refitted to our engine's evaluations, which is where the remaining gap comes from
+ * (npm run bench:accuracy). The player's rating makes no difference.
+ * @param positions The evaluation of every position, starting with the initial one.
+ * @param moves The moves between them.
+ */
+export function gameAccuracy(positions: PositionEval[], moves: AccuracyMove[]): { white: number | null; black: number | null } {
+  const side = (color: 'w' | 'b') => {
+    const scores = moves.flatMap((m, i) =>
+      m.color === color && m.cls !== 'forced' ? [gameMoveScore(m, positions[i], positions[i + 1])] : [],
+    )
+    if (!scores.length) return moves.some((m) => m.color === color) ? 100 : null
+    return Math.max(0, scores.reduce((sum, x) => sum + x, 0) / scores.length)
   }
-  // Capped because the logs of a perfect game can round to a hair over 100.
-  const geometric = (xs: number[]) => (xs.length ? Math.min(100, Math.exp(xs.reduce((s, x) => s + Math.log(x), 0) / xs.length)) : null)
-  return { white: geometric(scores.white), black: geometric(scores.black) }
+  return { white: side('w'), black: side('b') }
 }
 
 /**
@@ -59,11 +103,11 @@ export function gameAccuracy(whiteWin: number[], whiteToMoveFirst = true): { whi
  */
 export type GameRating = { rating: number } | { low: number; high: number }
 
-/** The accuracy a player of this rating typically scores. */
-const typicalAccuracy = (rating: number) => TYPICAL_AT_1500 + TYPICAL_PER_RATING_POINT * (rating - 1500)
+/** The accuracy at which chess.com's Game Rating equals the player's own rating. */
+const parAccuracy = (rating: number) => 73.5 + 0.0077 * (rating - 1500)
+/** The accuracy players rated about 1500 average. */
 const TYPICAL_AT_1500 = 75.5
-const TYPICAL_PER_RATING_POINT = 0.0048
-/** Rating points chess.com's Game Rating moves per accuracy point away from typical (npm run bench:game-rating). */
+/** Rating points chess.com's Game Rating moves per accuracy point away from par (npm run bench:game-rating). */
 const GAME_RATING_PER_ACCURACY_POINT = 35
 /** Rating points one accuracy point says about an unknown rating: the least-squares slope of rating on accuracy. */
 const RATING_PER_ACCURACY_POINT = 20
@@ -75,12 +119,13 @@ const roundTo50 = (rating: number) => Math.round(Math.max(100, Math.min(3500, ra
 /**
  * Game rating from accuracy, fitted to chess.com's. chess.com publishes no formula,
  * only that it compares a game with what's expected at the player's rating, so when
- * the game lists that rating it is the starting point, moved by how the accuracy
- * compares with what's typical there. On 51 games whose chess.com Game Ratings
- * people have published (npm run bench:game-rating), 35 points per accuracy point
- * lands about 170 from chess.com's number on average; 20, used before, was 211.
- * The players' result, the opponent's rating and accuracy, and playing down moves
- * made in decided positions were all tried and didn't help on held-out games.
+ * the game lists that rating it is the starting point, moved by how far the accuracy
+ * is from par there. The line was fitted to chess.com's own accuracies in 51 games
+ * whose Game Ratings people have published (npm run bench:game-rating), so it doesn't
+ * depend on our engine. It lands about 160 from chess.com's number on average with
+ * our accuracy and 130 with theirs. The players' result, the opponent's rating and
+ * accuracy, and playing down moves made in decided positions were all tried and
+ * didn't help on held-out games.
  *
  * Without a listed rating the answer is a range, because accuracy alone says little:
  * over 600 rated chess.com players (npm run bench:rating) the two correlate at only
@@ -89,7 +134,7 @@ const roundTo50 = (rating: number) => Math.round(Math.max(100, Math.min(3500, ra
  * real rating of half of those players.
  */
 export function gameRating(accuracy: number, listedRating?: number): GameRating {
-  if (listedRating) return { rating: roundTo50(listedRating + GAME_RATING_PER_ACCURACY_POINT * (accuracy - typicalAccuracy(listedRating))) }
+  if (listedRating) return { rating: roundTo50(listedRating + GAME_RATING_PER_ACCURACY_POINT * (accuracy - parAccuracy(listedRating))) }
   const middle = 1500 + RATING_PER_ACCURACY_POINT * (accuracy - TYPICAL_AT_1500)
   return { low: roundTo50(middle - UNRATED_SPREAD), high: roundTo50(middle + UNRATED_SPREAD) }
 }

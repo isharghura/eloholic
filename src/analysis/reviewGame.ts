@@ -11,7 +11,7 @@ import { coachText } from './coach'
 import { offeredMaterial } from './sacrifice'
 import { THRESHOLDS as T } from './thresholds'
 import type { MoveClass, MoveReview, ReviewSummary } from './types'
-import { ratingScale, scoreToCp, whiteWin, winPercent } from './winChance'
+import { ratingScale, scoreToCp, winPercent } from './winChance'
 
 export interface ParsedGame {
   startFen: string
@@ -206,9 +206,7 @@ export function buildReview(
     prevLoss = Math.max(0, ratedBefore - ratedAfter)
   })
 
-  const whiteWins = evals.map(whiteWin)
-  const whiteFirst = game.startFen.split(' ')[1] === 'w'
-  const accuracy = gameAccuracy(whiteWins, whiteFirst)
+  const accuracy = gameAccuracy(evals, reviews)
   const counts: ReviewSummary['counts'] = { white: {}, black: {} }
   for (const r of reviews) {
     const side = r.color === 'w' ? counts.white : counts.black

@@ -5,7 +5,6 @@ import { coachText } from './coach'
 import { offeredMaterial } from './sacrifice'
 import { THRESHOLDS as T } from './thresholds'
 import type { MoveReview, ReviewSummary } from './types'
-import { whiteWin } from './winChance'
 
 /**
  * Reviews saved under an older Brilliant rule can hold brilliants the current one
@@ -39,5 +38,5 @@ export function demoteStaleBrilliants(review: { moves: MoveReview[]; summary: Re
  */
 export function refreshAccuracy(review: { positions: PositionEval[]; moves: MoveReview[]; summary: ReviewSummary }) {
   if (!review.positions?.length || !review.moves.length) return
-  review.summary.accuracy = gameAccuracy(review.positions.map(whiteWin), review.moves[0].color === 'w')
+  review.summary.accuracy = gameAccuracy(review.positions, review.moves)
 }

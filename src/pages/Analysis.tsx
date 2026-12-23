@@ -8,6 +8,7 @@ import { terminalEval } from '../analysis/reviewGame'
 import { addLine, deleteMove, lineThrough, newTree, onMainLine, parentOf, parseTree, pathTo, promote, ROOT, serializeTree, type MoveTree } from '../analysis/moveTree'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
+import type { PositionEval } from '../engine/types'
 import { Board, type Promotion } from '../components/board/Board'
 import { CoachCard, SHOW_BETTER } from '../components/CoachCard'
 import { classBadgeSvg } from '../components/classMeta'
@@ -207,17 +208,18 @@ export default function AnalysisPage() {
   const lineReviews = useMemo(() => line.map((id) => reviews.get(id)), [line, reviews])
   const startsWithBlack = startFen.split(' ')[1] === 'b'
   // The eval graph runs as far as the positions evaluated so far.
-  const whiteWins = useMemo(() => {
-    const out: number[] = []
+  const lineEvals = useMemo(() => {
+    const out: PositionEval[] = []
     for (const f of [startFen, ...line.map((id) => tree.nodes.get(id)!.fen)]) {
       const e = evalOf(f)
       if (!e) break
-      out.push(whiteWin(e))
+      out.push(e)
     }
     return out
   }, [startFen, line, tree, evalOf])
+  const whiteWins = useMemo(() => lineEvals.map(whiteWin), [lineEvals])
   const allGraded = line.length > 0 && lineReviews.every(Boolean)
-  const accuracy = allGraded ? gameAccuracy(whiteWins, !startsWithBlack) : null
+  const accuracy = allGraded && lineEvals.length === line.length + 1 ? gameAccuracy(lineEvals, lineReviews as MoveReview[]) : null
   const pending = shownMove && !review
   const hasMoves = node.children.length > 0 || current !== ROOT
 
