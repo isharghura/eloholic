@@ -22,6 +22,7 @@ Win-probability and accuracy formulas follow [lichess](https://github.com/liches
 | Data | Source | License |
 | --- | --- | --- |
 | Opening names (`data/openings/*.tsv`) | [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) | CC0 |
+| Book positions (`data/openings/master-book.txt`), counted from [over-the-board games](https://huggingface.co/datasets/Lichess/tournament-chess-games) | [lichess broadcasts](https://lichess.org/broadcast) | CC BY-SA 4.0 |
 | Opening puzzles (fetched live, one at a time) | [lichess puzzle database](https://database.lichess.org/#puzzles) | Public domain (CC0) |
 | Cloud evaluations, endgame tablebase | lichess.org APIs | n/a |
 | Maia-3 human-move models (downloaded at runtime) | [CSSLab, University of Toronto](https://github.com/CSSLab) ([paper](https://openreview.net/forum?id=2ltBRzEHyd)); ONNX export by [bqrio](https://huggingface.co/bqrio/maia3-onnx) | AGPL-3.0 |

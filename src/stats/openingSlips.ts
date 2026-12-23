@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import type { GameRecord, OpeningEvalRecord } from '../db/db'
 import { fenKey, moveToUci, uciLineToSan } from '../lib/chess'
-import { isBookPosition } from '../openings/book'
+import { isNamedLine } from '../openings/book'
 import { openingFamily } from './compute'
 import { openingMoves, toPawns } from './openingReport'
 
@@ -80,7 +80,7 @@ function habits(games: GameRecord[], color: 'white' | 'black'): Habit[] {
         if (h) {
           h.reached.push(...list)
           h.played.push(...played)
-        } else found.set(key, { line: [...line], fen, color, san, book: isBookPosition(chess.fen()), reached: [...list], played: [...played] })
+        } else found.set(key, { line: [...line], fen, color, san, book: isNamedLine(chess.fen()), reached: [...list], played: [...played] })
       }
       line.push(san)
       walk(played)

@@ -4,7 +4,7 @@ import type { Searcher } from '../engine/pool'
 import { cloudEval, tablebaseEval } from '../engine/remote'
 import type { PositionEval } from '../engine/types'
 import { fenKey, moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
-import { identifyOpening, isBookPosition, loadBook } from '../openings/book'
+import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
 import { gameAccuracy, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
 import { coachText } from './coach'
@@ -116,7 +116,6 @@ export function buildReview(
   reuse?: { moves: MoveReview[]; redo: Set<number> },
 ): { moves: MoveReview[]; summary: ReviewSummary } {
   const reviews: MoveReview[] = []
-  let inBook = true
   let prevLoss: number | undefined
   // Labels are judged on the win-chance curve for each player's rating; the stored
   // expected points and the accuracy stay on the plain curve.
@@ -134,7 +133,6 @@ export function buildReview(
     const ratedAfter = (moverWin(after, color, 0, scale) ?? 50) / 100
     const kept = reuse && !reuse.redo.has(i) ? reuse.moves[i] : undefined
     if (kept) {
-      inBook = inBook && isBookPosition(move.after)
       reviews.push(kept)
       prevLoss = Math.max(0, ratedBefore - ratedAfter)
       return
@@ -146,7 +144,9 @@ export function buildReview(
     const best = before.lines[0]
     const playedIsBest = !!best && best.move === uci
     const legalMoves = new Chess(move.before).moves().length
-    inBook = inBook && isBookPosition(move.after)
+    // A game can leave theory and come back to it by another move order.
+    const isBook = isBookPosition(move.before) && isBookPosition(move.after)
+    const unnamedBook = isBook && !isNamedLine(move.after)
     const prev = game.moves[i - 1]
     const isRecapture = !!prev?.captured && !!move.captured && prev.to === move.to
     const mateBefore = moverMate(before, color)
@@ -162,8 +162,9 @@ export function buildReview(
       epSecond: second === undefined ? undefined : second / 100,
       playedIsBest,
       legalMoves,
-      isBook: inBook,
-      sacrifice: nearBest && !inBook ? offeredMaterial(move.before, move.after, move.to) : 0,
+      isBook,
+      unnamedBook,
+      sacrifice: nearBest && (!isBook || unnamedBook) ? offeredMaterial(move.before, move.after, move.to) : 0,
       alternativeCp: other && (color === 'w' ? 1 : -1) * scoreToCp(other),
       mateBefore,
       mateAfter,
