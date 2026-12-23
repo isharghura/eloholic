@@ -20,9 +20,12 @@
 //     blunder, so those games say "covers" instead of "complete".
 //   - scripts/bench/public-labels.mjs writes fully labelled reviews that other
 //     people have published on GitHub.
-//   BENCH_ONLY=<source> (chessigma, own, events-titled, ...) scores one set alone.
+//   - scripts/bench/annotated-labels.mjs writes games saved with their review's
+//     marks (club-1200, club-1600, club-2000, by average rating; club-otb).
+//   BENCH_ONLY=<source>,... (chessigma, own, events-titled, ...) scores those sets alone.
 //   BENCH_FEATURES=1 also writes .bench-cache/features.json: what the classifier
-//   saw for every move, with raw engine scores, for fitting thresholds offline.
+//   saw for every move, with raw engine scores, for fitting thresholds offline;
+//   BENCH_FEATURES=<name>.json picks the file, so sets can run side by side.
 // - For accuracy: recent reviewed games of the players in Chessigma's set, from
 //   chess.com's public API, which reports chess.com's accuracy for each side.
 // - For Game Rating, which that API leaves out: .bench-cache/game-ratings.json, 51
@@ -189,8 +192,8 @@ describe.skipIf(!process.env.BENCH)('classification vs chess.com', () => {
   it('scores our labels against chess.com Game Review', { timeout: 3 * 60 * 60_000 }, async () => {
     mkdirSync(CACHE, { recursive: true })
     await loadBook()
-    const only = process.env.BENCH_ONLY
-    const games = [...(await chessigmaGames()), ...ownGames(), ...cachedGames()].filter((g) => !only || g.source === only)
+    const only = process.env.BENCH_ONLY?.split(',')
+    const games = [...(await chessigmaGames()), ...ownGames(), ...cachedGames()].filter((g) => !only || only.includes(g.source ?? ''))
     expect(games.length).toBeGreaterThan(0)
 
     // Evaluate every position, reusing earlier runs, then give the moves a deeper
@@ -228,7 +231,7 @@ describe.skipIf(!process.env.BENCH)('classification vs chess.com', () => {
         return l.mate !== undefined ? { mate: sign * l.mate } : { cp: sign * (l.cp ?? 0) }
       }
       writeFileSync(
-        join(CACHE, 'features.json'),
+        join(CACHE, process.env.BENCH_FEATURES === '1' ? 'features.json' : process.env.BENCH_FEATURES),
         JSON.stringify(
           reviewed.map(({ game, parsed: p, evals, moves }) => ({
             name: game.name,

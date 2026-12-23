@@ -8,7 +8,7 @@ import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openi
 import { gameAccuracy, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
 import { coachText } from './coach'
-import { offeredMaterial } from './sacrifice'
+import { captureGain, offeredMaterial } from './sacrifice'
 import { THRESHOLDS as T } from './thresholds'
 import type { MoveClass, MoveReview, ReviewSummary } from './types'
 import { ratingScale, scoreToCp, winPercent } from './winChance'
@@ -174,6 +174,8 @@ export function buildReview(
       afterCp: after.lines[0] && (color === 'w' ? 1 : -1) * scoreToCp(after.lines[0]),
       rating: ratings[color],
       isRecapture,
+      // Only decides between great and best, so only the best move needs it.
+      materialWon: playedIsBest && move.captured ? captureGain(move.after, move.to, move.captured) : 0,
       prevOpponentLoss: prevLoss,
       plainLoss: Math.max(0, epBefore - epAfter),
     })

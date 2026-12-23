@@ -33,6 +33,8 @@ export interface ClassifyInput {
   rating?: number
   /** The move recaptures on the square the opponent just captured on. */
   isRecapture: boolean
+  /** Material the move wins by capturing, after the best recaptures (from captureGain). 0 when it isn't a capture. */
+  materialWon?: number
   /** Expected-points loss of the opponent's previous move, if any. */
   prevOpponentLoss?: number
   /**
@@ -96,10 +98,13 @@ export function classifyMove(m: ClassifyInput): MoveClass {
     return 'brilliant'
   if (m.isBook) return 'book'
 
+  // Without a rating, judge it as most players' moves are judged.
+  const obviousCapture = (m.materialWon ?? 0) > 0 && (m.rating ?? Infinity) >= T.greatWinsMaterialRating
   if (
     m.playedIsBest &&
     m.epSecond !== undefined &&
     !m.isRecapture &&
+    !obviousCapture &&
     m.epBefore - m.epSecond >= T.greatGap &&
     m.epAfter >= T.greatMinWinAfter
   )

@@ -1,4 +1,4 @@
-import { Chess, type Color, type Square } from 'chess.js'
+import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { fenKey, PIECE_VALUE } from '../lib/chess'
 
 /** The position with `by` to move, so its legal captures can be listed. */
@@ -64,6 +64,14 @@ function exchangeGain(chess: Chess, square: Square): number {
   const gain = taken - exchangeGain(chess, square)
   chess.undo()
   return Math.max(0, gain)
+}
+
+/**
+ * What a capture wins once the opponent has taken back as well as it can on that
+ * square: `captured` in full when nothing can, 0 or less for an even or losing trade.
+ */
+export function captureGain(fenAfter: string, to: Square, captured: PieceSymbol): number {
+  return PIECE_VALUE[captured] - exchangeGain(new Chess(fenAfter), to)
 }
 
 /**
