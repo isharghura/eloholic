@@ -1,12 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useBatch } from '../analysis/batch'
+import { PAST_PAGE, PastPuzzles } from '../components/PastPuzzles'
 import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { db } from '../db/db'
 import { useGames } from '../db/library'
+import { sectionIn, sectionLink } from '../lib/section'
 import { usePuzzleFinder } from '../puzzles/find'
-import { inQueue, KIND_TITLE, RUN_SIZE, type Filter, type Mode } from '../puzzles/run'
+import { inQueue, KIND_TITLE, pastPuzzles, RUN_SIZE, type Filter, type Mode } from '../puzzles/run'
 import { accountKey, useSettings } from '../settings'
 import { openingStats } from '../stats/compute'
 
@@ -32,6 +34,10 @@ export default function Puzzles() {
   const games = useGames()
   const myGames = useMemo(() => (games ?? []).filter((g) => g.userColor && owners.has(g.owner)), [games, owners])
   const puzzles = useLiveQuery(() => db.puzzles.toArray(), [])
+  const attempts = useLiveQuery(() => db.puzzleAttempts.toArray(), [])
+  const past = useMemo(() => puzzles && attempts && pastPuzzles(puzzles, attempts), [puzzles, attempts])
+  /** How much of the past list is showing. Kept here, so it's the same after looking at a puzzle. */
+  const [shown, setShown] = useState(PAST_PAGE)
 
   // Counted on every render (cheap), so puzzles found after the page opened count as ready.
   const now = Date.now()
@@ -70,6 +76,8 @@ export default function Puzzles() {
     )
   }
 
+  if (sectionIn(location.pathname, location.search) === 'past') return <PastPuzzles past={past} shown={shown} onMore={() => setShown(shown + PAST_PAGE)} />
+
   return (
     <div className="mx-auto max-w-5xl space-y-3 px-4 py-3 lg:space-y-6 lg:pt-8">
       <div className="flex items-baseline justify-between gap-3">
@@ -87,7 +95,7 @@ export default function Puzzles() {
         </div>
       ) : (
         <div className="grid gap-4 wide:grid-cols-2 lg:gap-10">
-          <FromMyGames counts={counts} recentIds={myGames.slice(0, 20).map((g) => g.id)} onTrain={(filter) => train({ kind: 'mine', filter })} />
+          <FromMyGames counts={counts} past={past?.length ?? 0} recentIds={myGames.slice(0, 20).map((g) => g.id)} onTrain={(filter) => train({ kind: 'mine', filter })} />
           {openings.length > 0 && (
             <section>
               <h2 className="mb-1.5 text-lg">Your openings</h2>
@@ -120,7 +128,7 @@ type Counts = Record<Filter | 'total', number>
 
 const KINDS = ['tactic', 'drill', 'due'] as const
 
-function FromMyGames(props: { counts: Counts; recentIds: string[]; onTrain: (filter: Filter) => void }) {
+function FromMyGames(props: { counts: Counts; past: number; recentIds: string[]; onTrain: (filter: Filter) => void }) {
   const batch = useBatch()
   const finder = usePuzzleFinder()
   const { counts } = props
@@ -169,20 +177,32 @@ function FromMyGames(props: { counts: Counts; recentIds: string[]; onTrain: (fil
       ) : (
         <div className="text-sm text-muted">{note}</div>
       )}
-      {counts.total > 0 && (
+      {(counts.total > 0 || props.past > 0) && (
         <ul className="card divide-y divide-black/5 dark:divide-white/5">
-          {KINDS.map((k) => (
+          {counts.total > 0 && KINDS.map((k) => (
             <li key={k}>
               <button
                 disabled={counts[k] === 0}
                 onClick={() => props.onTrain(k)}
-                className="flex h-12 w-full items-center justify-between gap-3 px-4 text-left font-medium enabled:hover:bg-black/5 disabled:text-muted dark:enabled:hover:bg-white/5"
+                className="flex h-12 w-full items-center justify-between gap-3 px-4 text-left font-medium max-lg:h-11 short:h-10 enabled:hover:bg-black/5 disabled:text-muted dark:enabled:hover:bg-white/5"
               >
                 {KIND_TITLE[k]}
                 <span className="tabular-nums text-muted">{counts[k]}</span>
               </button>
             </li>
           ))}
+          {props.past > 0 && (
+            <li>
+              <Link
+                to={sectionLink('/puzzles', 'past')}
+                state={{ listed: true }}
+                className="flex h-12 items-center justify-between gap-3 px-4 font-medium max-lg:h-11 short:h-10 hover:bg-black/5 dark:hover:bg-white/5"
+              >
+                Past puzzles
+                <span className="tabular-nums text-muted">{props.past}</span>
+              </Link>
+            </li>
+          )}
         </ul>
       )}
     </section>

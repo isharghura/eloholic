@@ -4,7 +4,7 @@ import { db, type PuzzleRecord } from '../db/db'
 import { track } from '../lib/analytics'
 import { dailyPuzzle, dailyStreak, loadLog, markDailyDone, todayEntry } from '../puzzles/daily'
 import { fetchOpeningPuzzle } from '../puzzles/lichessPuzzles'
-import { KIND_TITLE, pickRun, schedule, type Mode } from '../puzzles/run'
+import { KIND_TITLE, NOT_DUE, pickRun, schedule, type Mode } from '../puzzles/run'
 import { useSettings } from '../settings'
 import { PuzzleSolver } from './PuzzleSolver'
 
@@ -26,7 +26,7 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
   /** First-try results in this run, by position: true, false, or not there if skipped. */
   const [results, setResults] = useState<Record<number, boolean>>({})
   /** Going over the misses again: practice, so it doesn't touch the schedule or your rating. */
-  const [practice, setPractice] = useState(false)
+  const [practice, setPractice] = useState(mode.kind === 'past')
   const [more, setMore] = useState(0)
   const request = useRef(0)
   const endless = mode.kind === 'opening'
@@ -54,10 +54,10 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
         if (todayEntry()?.done) return setFinished(true)
         const p = await dailyPuzzle()
         if (!stale()) startRun([p], false)
-      } else if (mode.kind === 'one') {
+      } else if (mode.kind === 'one' || mode.kind === 'past') {
         const p = await db.puzzles.get(mode.id)
         if (stale()) return
-        if (p) startRun([p], false)
+        if (p) startRun([p], mode.kind === 'past')
         else setError('That puzzle is gone.')
       } else {
         const list = pickRun(await db.puzzles.toArray(), mode.filter, Date.now())
@@ -85,7 +85,7 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
       setPuzzle(queue[index + 1])
       return
     }
-    if (queue.length === 1 && mode.kind === 'one') return onExit()
+    if (mode.kind === 'one' || mode.kind === 'past') return onExit()
     if (mode.kind === 'mine') setMore(pickRun(await db.puzzles.toArray(), mode.filter, Date.now()).length)
     setPuzzle(null)
     setFinished(true)
@@ -104,8 +104,11 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
     } else if (!success) {
       // Missed opening puzzles go into the review queue.
       await db.puzzles.put({ ...puzzle, ...schedule(puzzle, false) })
-    } else if (await db.puzzles.get(puzzle.id)) {
-      await db.puzzles.update(puzzle.id, schedule(puzzle, true))
+    } else {
+      const saved = await db.puzzles.get(puzzle.id)
+      if (saved && saved.due !== NOT_DUE) await db.puzzles.update(puzzle.id, schedule(puzzle, true))
+      // Solved first time: nothing to review, but it belongs with your past puzzles.
+      else await db.puzzles.put({ ...puzzle, ...schedule(puzzle, true), due: NOT_DUE })
     }
   }
 
@@ -116,6 +119,8 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
         ? mode.family
         : mode.kind === 'one'
           ? 'Opening slip'
+          : mode.kind === 'past'
+            ? 'Past puzzle'
           : practice
             ? 'Your misses'
             : KIND_TITLE[mode.filter]
@@ -186,6 +191,7 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
         header={header}
         onResult={onResult}
         onNext={next}
+        showAnswer={mode.kind === 'past'}
         nextLabel={!last ? 'Next puzzle' : mode.kind === 'mine' ? 'See score' : 'Done'}
       />
     )
