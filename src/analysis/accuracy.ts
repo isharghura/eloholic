@@ -63,25 +63,33 @@ export type GameRating = { rating: number } | { low: number; high: number }
 const typicalAccuracy = (rating: number) => TYPICAL_AT_1500 + TYPICAL_PER_RATING_POINT * (rating - 1500)
 const TYPICAL_AT_1500 = 75.5
 const TYPICAL_PER_RATING_POINT = 0.0048
-/** Rating points one accuracy point is worth: the least-squares slope of rating on accuracy. */
+/** Rating points chess.com's Game Rating moves per accuracy point away from typical (npm run bench:game-rating). */
+const GAME_RATING_PER_ACCURACY_POINT = 35
+/** Rating points one accuracy point says about an unknown rating: the least-squares slope of rating on accuracy. */
 const RATING_PER_ACCURACY_POINT = 20
 /** Half the width of the range given when the game lists no rating. */
 const UNRATED_SPREAD = 500
 
-const roundTo50 = (rating: number) => Math.round(Math.max(100, Math.min(3200, rating)) / 50) * 50
+const roundTo50 = (rating: number) => Math.round(Math.max(100, Math.min(3500, rating)) / 50) * 50
 
 /**
- * Game rating from accuracy. Accuracy alone says little about rating: over 600
- * rated chess.com players, spread evenly from under 800 to over 2000 (npm run
- * bench:rating), the two correlate at only 0.31, and the best formula we could
- * fit landed 479 points from the player's real rating on average, against 601
- * for guessing the same rating for everyone. So when the game lists the player's
- * rating, that is the starting point, moved by how the accuracy compares with
- * what's typical at that rating (148 points on average). Without one, the answer
- * is a range, which held the real rating of half of those players.
+ * Game rating from accuracy, fitted to chess.com's. chess.com publishes no formula,
+ * only that it compares a game with what's expected at the player's rating, so when
+ * the game lists that rating it is the starting point, moved by how the accuracy
+ * compares with what's typical there. On 51 games whose chess.com Game Ratings
+ * people have published (npm run bench:game-rating), 35 points per accuracy point
+ * lands about 170 from chess.com's number on average; 20, used before, was 211.
+ * The players' result, the opponent's rating and accuracy, and playing down moves
+ * made in decided positions were all tried and didn't help on held-out games.
+ *
+ * Without a listed rating the answer is a range, because accuracy alone says little:
+ * over 600 rated chess.com players (npm run bench:rating) the two correlate at only
+ * 0.31, and the best formula we could fit landed 479 points from the real rating on
+ * average, against 601 for guessing the same rating for everyone. The range held the
+ * real rating of half of those players.
  */
 export function gameRating(accuracy: number, listedRating?: number): GameRating {
-  if (listedRating) return { rating: roundTo50(listedRating + RATING_PER_ACCURACY_POINT * (accuracy - typicalAccuracy(listedRating))) }
+  if (listedRating) return { rating: roundTo50(listedRating + GAME_RATING_PER_ACCURACY_POINT * (accuracy - typicalAccuracy(listedRating))) }
   const middle = 1500 + RATING_PER_ACCURACY_POINT * (accuracy - TYPICAL_AT_1500)
   return { low: roundTo50(middle - UNRATED_SPREAD), high: roundTo50(middle + UNRATED_SPREAD) }
 }
