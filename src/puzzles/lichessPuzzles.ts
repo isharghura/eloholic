@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { moveToUci } from '../lib/chess'
+import { moveToUci, standardCastling } from '../lib/chess'
 import type { PuzzleRecord } from '../db/db'
 
 /** lichess opening key: "Queen's Pawn Game" → "Queens_Pawn_Game". */
@@ -38,7 +38,7 @@ export async function fetchOpeningPuzzle(family: string, color: 'white' | 'black
     prevFen: last?.before,
     lastMove: last ? moveToUci(last) : undefined,
     fen: chess.fen(),
-    solution: data.puzzle.solution,
+    solution: standardCastling(chess.fen(), data.puzzle.solution),
     rating: data.puzzle.rating,
     themes: data.puzzle.themes,
     opening: family,

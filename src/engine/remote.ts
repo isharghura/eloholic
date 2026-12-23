@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js'
+import { standardCastling } from '../lib/chess'
 import type { PositionEval } from './types'
 
 let cloudDisabledUntil = 0
@@ -21,13 +22,26 @@ export async function cloudEval(fen: string, minDepth: number, multiPv: number):
       depth: data.depth,
       source: 'cloud',
       lines: data.pvs.map((p) => {
-        const pv = p.moves.split(' ')
+        const pv = standardCastling(fen, p.moves.split(' '))
         return { move: pv[0], pv, cp: p.cp, mate: p.mate }
       }),
     }
   } catch {
     return null
   }
+}
+
+/** Rewrite lichess's castling in a saved eval, in place. Returns whether anything changed. */
+export function fixEvalCastling(fen: string, pe: PositionEval): boolean {
+  let changed = false
+  for (const l of pe.lines) {
+    const pv = standardCastling(fen, l.pv)
+    if (pv === l.pv) continue
+    l.pv = pv
+    l.move = pv[0]
+    changed = true
+  }
+  return changed
 }
 
 interface TbMove {

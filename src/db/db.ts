@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { PositionEval } from '../engine/types'
+import { fixPuzzleCastling, fixReviewCastling } from '../analysis/fixCastling'
 import { demoteStaleBrilliants, refreshAccuracy } from '../analysis/fixStaleReview'
 import type { MoveReview, ReviewSummary } from '../analysis/types'
 import { digestOf, type ReviewDigest } from '../stats/digest'
@@ -169,6 +170,20 @@ class ChessDb extends Dexie {
     )
     // v7: digests of reviews, so stats don't have to read whole ones.
     this.version(7).stores({ digests: 'gameId, v' })
+    // v8: castling from lichess's cloud evals was saved as e1h1, which no board here can play.
+    this.version(8).stores({}).upgrade(async (tx) => {
+      const repaired: string[] = []
+      await tx
+        .table<AnalysisRecord, 'gameId'>('analyses')
+        .toCollection()
+        .modify((a) => {
+          if (!fixReviewCastling(a)) return false // nothing to write back
+          repaired.push(a.gameId)
+        })
+      // Rebuilt from the repaired reviews when stats next need them.
+      await tx.table('digests').bulkDelete(repaired)
+      await tx.table<PuzzleRecord, 'id'>('puzzles').toCollection().modify((p) => (fixPuzzleCastling(p) ? undefined : false))
+    })
   }
 }
 
@@ -205,10 +220,13 @@ export async function importData(file: File) {
     for (const a of analyses) {
       demoteStaleBrilliants(a) // backups made before v2
       refreshAccuracy(a) // and before v6
+      fixReviewCastling(a) // and before v8
     }
     await saveReviews(analyses)
     await db.sync.bulkPut(data.sync ?? [])
-    await db.puzzles.bulkPut(data.puzzles ?? [])
+    const puzzles: PuzzleRecord[] = data.puzzles ?? []
+    puzzles.forEach(fixPuzzleCastling)
+    await db.puzzles.bulkPut(puzzles)
     await db.puzzleAttempts.bulkPut(data.puzzleAttempts ?? [])
   })
 }
