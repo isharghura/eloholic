@@ -1,4 +1,5 @@
-import type { AnalysisRecord, GameRecord } from '../db/db'
+import type { ReviewDigest } from './digest'
+import type { GameRecord } from '../db/db'
 import type { Account } from '../settings'
 import { emptyWdl, mistakeProfile, score, timeUsage, total, userAccuracy, type OpeningRow, type Wdl } from './compute'
 
@@ -76,7 +77,7 @@ function endings(games: GameRecord[], result: 'win' | 'loss') {
 }
 
 /** A few numbers that describe how someone plays, for side-by-side comparison. */
-export function styleProfile(games: GameRecord[], analyses: Map<string, AnalysisRecord>): StyleProfile {
+export function styleProfile(games: GameRecord[], analyses: Map<string, ReviewDigest>): StyleProfile {
   const played = games.filter((g) => g.userColor && g.userResult)
   const time = timeUsage(played)
   const timedMoves = time.perMove.reduce((s, b) => s + b.n, 0)

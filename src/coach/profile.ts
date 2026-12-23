@@ -1,4 +1,5 @@
 import { db } from '../db/db'
+import { readDigests } from '../db/library'
 import { isFriendGame } from '../import/owner'
 import { accountKey, useSettings } from '../settings'
 import { insights } from '../stats/insights'
@@ -15,7 +16,7 @@ export async function coachProfile() {
   const all = await db.games.toArray()
   const games = all.filter((g) => g.userColor && !isFriendGame(g) && (owners.size === 0 || owners.has(g.owner)))
   if (games.length === 0) return 'The student has not imported any of their own games yet.'
-  const analyses = new Map((await db.analyses.toArray()).map((a) => [a.gameId, a]))
+  const analyses = await readDigests()
   const o = overview(games)
   const mistakes = mistakeProfile(games, analyses)
   const style = playstyle(games, analyses)

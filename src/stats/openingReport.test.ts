@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AnalysisRecord, GameRecord, OpeningEvalRecord } from '../db/db'
+import { digestOf } from './digest'
 import { CHECK_PLY, MIN_GAMES, expectedScore, openingMoves, openingReport, pawnsText, type OpeningReportRow } from './openingReport'
 
 const RUY = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 11. Nbd2 Bb7 12. Bc2 Re8 13. Nf1 Bf8'
@@ -117,7 +118,7 @@ describe('opening report', () => {
     const games = run(10, 5, { userColor: 'black' })
     // White is a pawn and a half up after move 12.
     const positions = Array.from({ length: 27 }, (_, i) => ({ depth: 12, source: 'engine', lines: [{ move: '', pv: [], cp: i === CHECK_PLY ? 150 : 0 }] }))
-    const analyses = new Map(games.map((g) => [g.id, { gameId: g.id, positions } as unknown as AnalysisRecord]))
+    const analyses = new Map(games.map((g) => [g.id, digestOf({ gameId: g.id, positions, moves: [], summary: {} } as unknown as AnalysisRecord)]))
     const r = openingReport(games, analyses, new Map())
     expect(r.missing).toEqual([])
     const row = r.slots.find((s) => s.id === 'e4')!.rows[0]

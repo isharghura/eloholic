@@ -1,7 +1,7 @@
-import type { AnalysisRecord, GameRecord, TimeClass } from '../db/db'
-import type { MoveClass } from '../analysis/types'
+import type { GameRecord, TimeClass } from '../db/db'
 import { parseClocks, sanTokens } from '../import/pgn'
-import { phaseOf, type Phase } from '../lib/chess'
+import type { Phase } from '../lib/chess'
+import { movesOf, type ReviewDigest } from './digest'
 
 export interface Wdl {
   win: number
@@ -22,9 +22,9 @@ export const userRating = (g: GameRecord) => (g.userColor === 'white' ? g.white.
 export const oppRating = (g: GameRecord) => (g.userColor === 'white' ? g.black.rating : g.white.rating)
 
 /** The user's accuracy for a game: our own review if present, else the platform's. */
-export function userAccuracy(g: GameRecord, a?: AnalysisRecord): number | undefined {
+export function userAccuracy(g: GameRecord, a?: ReviewDigest): number | undefined {
   if (!g.userColor) return undefined
-  const ours = a?.summary.accuracy[g.userColor]
+  const ours = a?.accuracy[g.userColor]
   if (ours !== null && ours !== undefined) return ours
   return g.platformAccuracy?.[g.userColor]
 }
@@ -42,7 +42,7 @@ export interface OpeningRow {
   variations: Map<string, { games: number; wdl: Wdl }>
 }
 
-export function openingStats(games: GameRecord[], analyses: Map<string, AnalysisRecord>): OpeningRow[] {
+export function openingStats(games: GameRecord[], analyses: Map<string, ReviewDigest>): OpeningRow[] {
   const rows = new Map<string, OpeningRow & { accSum: number; accN: number }>()
   for (const g of games) {
     if (!g.userColor || !g.userResult) continue
@@ -201,7 +201,7 @@ export interface MistakeProfile {
 const PHASE_LABEL = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' } as const
 
 /** Mistakes by game phase and clock, from games we've reviewed. */
-export function mistakeProfile(games: GameRecord[], analyses: Map<string, AnalysisRecord>): MistakeProfile {
+export function mistakeProfile(games: GameRecord[], analyses: Map<string, ReviewDigest>): MistakeProfile {
   const perGame = { inaccuracy: 0, mistake: 0, miss: 0, blunder: 0 }
   const phases = { Opening: { b: 0, m: 0, n: 0 }, Middlegame: { b: 0, m: 0, n: 0 }, Endgame: { b: 0, m: 0, n: 0 } }
   const accSum: Record<Phase, number> = { opening: 0, middlegame: 0, endgame: 0 }
@@ -215,16 +215,14 @@ export function mistakeProfile(games: GameRecord[], analyses: Map<string, Analys
     const a = analyses.get(g.id)
     if (!a || !g.userColor) continue
     analysed++
-    const me = g.userColor === 'white' ? 'w' : 'b'
     const clocks = parseClocks(g.pgn)
-    for (const m of a.moves) {
-      if (m.color !== me) continue
-      const ph = phaseOf(m.ply, m.fenBefore)
+    for (const m of movesOf(a, g.userColor)) {
+      const ph = m.phase
       accSum[ph] += m.accuracy
       accN[ph]++
       const p = phases[PHASE_LABEL[ph]]
       p.n++
-      const cls: MoveClass = m.cls
+      const { cls } = m
       if (cls in perGame) perGame[cls as keyof typeof perGame]++
       if (cls === 'blunder') {
         p.b++

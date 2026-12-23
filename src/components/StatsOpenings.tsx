@@ -3,7 +3,8 @@ import { ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useOpeningCheck, type OpeningJob } from '../analysis/openingCheck'
-import { db, type AnalysisRecord, type GameRecord } from '../db/db'
+import { db, type GameRecord } from '../db/db'
+import type { ReviewDigest } from '../stats/digest'
 import { track } from '../lib/analytics'
 import { familyFen, loadBook } from '../openings/book'
 import { slipPuzzle } from '../puzzles/slip'
@@ -23,7 +24,7 @@ const SHOWN = 6
 const SLIPS_SHOWN = 3
 
 /** Every opening you play in one list, with what the engine makes of it, and the slips you repeat. */
-export function StatsOpenings({ games, analyses }: { games: GameRecord[]; analyses: Map<string, AnalysisRecord> }) {
+export function StatsOpenings({ games, analyses }: { games: GameRecord[]; analyses: Map<string, ReviewDigest> }) {
   const [color, setColor] = useState<'white' | 'black'>('white')
   const [explore, setExplore] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)

@@ -1,7 +1,7 @@
-import type { AnalysisRecord, GameRecord } from '../db/db'
-import type { MoveReview } from '../analysis/types'
+import type { GameRecord } from '../db/db'
 import { parseClocks } from '../import/pgn'
-import { phaseOf, type Phase } from '../lib/chess'
+import type { Phase } from '../lib/chess'
+import { movesOf, type DigestMove, type ReviewDigest } from './digest'
 
 /**
  * "Things to work on": the habits that cost you the most in your recent reviewed games,
@@ -43,16 +43,6 @@ export const RECENT = 20
 export const MIN_GAMES = 5
 
 const ERROR_CLASSES = new Set(['mistake', 'miss', 'blunder'])
-
-/** The theme of one error, from its coach note (see coachText in analysis/coach.ts). */
-export function errorTheme(m: Pick<MoveReview, 'coach' | 'cls'>): 'hanging' | 'tactics' | 'mateThreats' | 'missedMate' | null {
-  const t = m.coach
-  if (/ allows mate in /.test(t)) return 'mateThreats'
-  if (/ misses mate in | still mates, but there was mate/.test(t)) return 'missedMate'
-  if (/ hangs your | loses material\./.test(t)) return 'hanging'
-  if (/ misses a fork | misses a chance to win material | misses the chance to punish/.test(t) || m.cls === 'miss') return 'tactics'
-  return null
-}
 
 const COPY: Record<Theme, { title: string; tip: string; weight: number }> = {
   hanging: {
@@ -103,7 +93,7 @@ function lowClock(g: GameRecord): number {
   return base > 0 ? Math.min(30, base * 0.1) : 30
 }
 
-export function workOn(allGames: GameRecord[], analyses: Map<string, AnalysisRecord>, max = 3): WorkOn {
+export function workOn(allGames: GameRecord[], analyses: Map<string, ReviewDigest>, max = 3): WorkOn {
   const games = allGames
     .filter((g) => g.userColor && analyses.has(g.id))
     .sort((a, b) => b.date - a.date)
@@ -111,7 +101,7 @@ export function workOn(allGames: GameRecord[], analyses: Map<string, AnalysisRec
   if (games.length < MIN_GAMES) return { games: games.length, items: [] }
 
   const seen = new Map<Theme, { games: Set<string>; errors: number; example: WorkOnItem['example']; exampleDate: number; byGame: WorkOnItem['byGame'] }>()
-  const hit = (theme: Theme, g: GameRecord, m: MoveReview) => {
+  const hit = (theme: Theme, g: GameRecord, m: DigestMove) => {
     const s = seen.get(theme) ?? { games: new Set(), errors: 0, example: { gameId: g.id, ply: m.ply, san: m.san }, exampleDate: -Infinity, byGame: {} }
     s.games.add(g.id)
     s.errors++
@@ -128,18 +118,15 @@ export function workOn(allGames: GameRecord[], analyses: Map<string, AnalysisRec
   const phaseMoves: Record<Phase, number> = { opening: 0, middlegame: 0, endgame: 0 }
   for (const g of games) {
     const a = analyses.get(g.id)!
-    const me = g.userColor === 'white' ? 'w' : 'b'
     const clocks = parseClocks(g.pgn)
     const limit = lowClock(g)
     let wasWinning = false
-    for (const m of a.moves) {
-      if (m.color !== me) continue
-      const phase = phaseOf(m.ply, m.fenBefore)
+    for (const m of movesOf(a, g.userColor!)) {
+      const { phase, theme } = m
       phaseMoves[phase]++
       if (m.epBefore >= 0.85) wasWinning = true
       if (!ERROR_CLASSES.has(m.cls)) continue
       phaseErrors[phase]++
-      const theme = errorTheme(m)
       if (theme) hit(theme, g, m)
       const clock = clocks[m.ply - 1]
       if (clock !== undefined && clock < limit) hit('timeTrouble', g, m)

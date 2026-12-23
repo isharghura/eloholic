@@ -1,5 +1,5 @@
 import { Bot, ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useMatch, useNavigationType } from 'react-router-dom'
 import { useBatch } from './analysis/batch'
 import { useImport } from './import/importStore'
@@ -11,17 +11,50 @@ import { unlockAudio } from './theme/sound'
 import { CoachAppLink } from './coach/AppLink'
 import { notePage } from './lib/backTo'
 import { scroller } from './lib/scroll'
+import { warmLibrary } from './db/library'
 
-const Review = lazy(() => import('./pages/Review'))
-const Games = lazy(() => import('./pages/Games'))
-const Stats = lazy(() => import('./pages/Stats'))
-const Puzzles = lazy(() => import('./pages/Puzzles'))
-const Settings = lazy(() => import('./pages/Settings'))
-const Play = lazy(() => import('./pages/Play'))
+/** The pages behind the tabs: fetched in the background once the app is up, so a tab opens at once. */
+const PAGES = {
+  games: () => import('./pages/Games'),
+  stats: () => import('./pages/Stats'),
+  puzzles: () => import('./pages/Puzzles'),
+  play: () => import('./pages/Play'),
+  review: () => import('./pages/Review'),
+  analysis: () => import('./pages/Analysis'),
+  settings: () => import('./pages/Settings'),
+}
+const Review = lazy(PAGES.review)
+const Games = lazy(PAGES.games)
+const Stats = lazy(PAGES.stats)
+const Puzzles = lazy(PAGES.puzzles)
+const Settings = lazy(PAGES.settings)
+const Play = lazy(PAGES.play)
 const Shared = lazy(() => import('./pages/Shared'))
 const Compare = lazy(() => import('./pages/Compare'))
 const Open = lazy(() => import('./pages/Open'))
-const Analysis = lazy(() => import('./pages/Analysis'))
+const Analysis = lazy(PAGES.analysis)
+
+/** Shortly after the app is up: read your games into memory, then fetch the other pages one by one. */
+function useWarmUp() {
+  useEffect(() => {
+    let stopped = false
+    const timer = setTimeout(async () => {
+      warmLibrary()
+      const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
+      if (saving || !navigator.onLine) return
+      for (const load of Object.values(PAGES)) {
+        await new Promise((r) => setTimeout(r, 150))
+        if (stopped) return
+        // Offline, or a new version is out: the page is fetched when it's opened instead.
+        if (!(await load().then(() => true, () => false))) return
+      }
+    }, 400)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [])
+}
 
 const NAV = [
   { to: '/', label: 'Home', icon: House, tab: true },
@@ -51,8 +84,23 @@ function useOwnScreen() {
   return !!review || (pathname === '/puzzles' && !!(state as { mode?: unknown } | null)?.mode)
 }
 
+/** Which tab is lit. A tapped one lights up at once, without waiting for its page to draw. */
+function useTabs() {
+  const { key } = useLocation()
+  const [tapped, setTapped] = useState<{ to: string; from: string } | null>(null)
+  // Only until the page changes: from then on the address decides.
+  const waiting = tapped?.from === key ? tapped.to : null
+  return {
+    lit: (to: string, isActive: boolean) => (waiting ? waiting === to : isActive),
+    tap: (to: string) => (e: MouseEvent) => {
+      if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) setTapped({ to, from: key })
+    },
+  }
+}
+
 /** Phones: the main pages as a tab bar at the bottom, within thumb reach. Analysis and Settings stay up top. */
 function BottomNav() {
+  const tabs = useTabs()
   if (useOwnScreen()) return null
   return (
     <nav className="shrink-0 border-t border-black/5 bg-bar pb-[env(safe-area-inset-bottom)] md:hidden dark:border-white/5">
@@ -62,13 +110,14 @@ function BottomNav() {
             key={n.to}
             to={n.to}
             end={n.to === '/'}
+            onClick={tabs.tap(n.to)}
             className={({ isActive }) =>
-              `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-muted'}`
+              `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${tabs.lit(n.to, isActive) ? 'text-accent' : 'text-muted'}`
             }
           >
             {({ isActive }) => (
               <>
-                <n.icon size={22} strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
+                <n.icon size={22} strokeWidth={tabs.lit(n.to, isActive) ? 2.4 : 1.8} aria-hidden />
                 {n.label}
               </>
             )}
@@ -83,6 +132,7 @@ function Header() {
   const imp = useImport()
   const batch = useBatch()
   const finder = usePuzzleFinder()
+  const tabs = useTabs()
   const ownScreen = useOwnScreen()
   return (
     <header className={`${ownScreen ? 'hidden lg:block' : ''} sticky top-0 z-30 shrink-0 border-b pt-[env(safe-area-inset-top)] border-black/5 bg-bar dark:border-white/5`}>
@@ -99,8 +149,9 @@ function Header() {
               to={n.to}
               end={n.to === '/'}
               aria-label={n.label}
+              onClick={tabs.tap(n.to)}
               className={({ isActive }) =>
-                `${n.tab ? 'hidden md:flex' : 'flex'} h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium md:h-auto md:py-1.5 ${isActive ? 'bg-black/5 dark:bg-white/10' : 'text-muted hover:text-stone-900 dark:hover:text-stone-100'}`
+                `${n.tab ? 'hidden md:flex' : 'flex'} h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium md:h-auto md:py-1.5 ${tabs.lit(n.to, isActive) ? 'bg-black/5 dark:bg-white/10' : 'text-muted hover:text-stone-900 dark:hover:text-stone-100'}`
               }
             >
               <n.icon className="h-5 w-5 md:hidden" aria-hidden />
@@ -189,6 +240,7 @@ export default function App() {
   const uiTheme = useSettings((s) => s.uiTheme)
 
   useAutoPuzzles()
+  useWarmUp()
   useEffect(() => applyBoardStyle(boardTheme, pieceSet), [boardTheme, pieceSet])
   useEffect(() => {
     document.documentElement.classList.toggle('dark', uiTheme === 'dark')

@@ -30,7 +30,7 @@ import { CoachPanel } from '../components/CoachPanel'
 import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
 import { gamePrompt } from '../coach/prompt'
 import { ArrowLeft, ArrowUpDown, ChevronLeft, ChevronRight, List, MessageCircle, Play, Redo2, StepForward, Undo2, X } from 'lucide-react'
-import { db, type AnalysisRecord, type GameRecord } from '../db/db'
+import { db, saveReviews, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
 import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
 import type { PositionEval } from '../engine/types'
@@ -215,7 +215,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       if (refine) {
         refined.current = record
       } else {
-        await db.analyses.put(record)
+        await saveReviews([record])
         playSound('notify')
       }
     } catch (e) {
@@ -235,7 +235,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     return () => {
       abort.current?.abort()
       // Leaving mid-walk: the refinement finished but wasn't shown yet. Keep it for next time.
-      if (refined.current) db.analyses.put(refined.current)
+      if (refined.current) saveReviews([refined.current])
     }
     // Start once per game; re-running is explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -754,7 +754,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     if (refining || !atSummary || !refined.current) return
     const record = refined.current
     refined.current = null
-    db.analyses.put(record)
+    saveReviews([record])
   }, [refining, atSummary])
   let guideView: GuideView | null = null
   if (retry && retryTarget) {

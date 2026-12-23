@@ -1,8 +1,9 @@
 import type { MoveClass } from '../analysis/types'
-import type { AnalysisRecord, GameRecord, PuzzleAttempt, TimeClass } from '../db/db'
+import type { GameRecord, PuzzleAttempt, TimeClass } from '../db/db'
 import { accountKey, type Account } from '../settings'
 import { isFriendGame } from '../import/owner'
-import { phaseOf, type Phase } from '../lib/chess'
+import type { Phase } from '../lib/chess'
+import { movesOf, type ReviewDigest } from './digest'
 import { score, type Wdl } from '../stats/compute'
 
 const DAY = 86400_000
@@ -41,13 +42,13 @@ export interface WeekReport {
 
 const BEST_ORDER: MoveClass[] = ['brilliant', 'great']
 
-function weekStats(games: GameRecord[], analyses: Map<string, AnalysisRecord>) {
+function weekStats(games: GameRecord[], analyses: Map<string, ReviewDigest>) {
   const wdl: Wdl = { win: 0, draw: 0, loss: 0 }
   let accSum = 0
   let accN = 0
   for (const g of games) {
     if (g.userResult) wdl[g.userResult]++
-    const acc = analyses.get(g.id)?.summary.accuracy[g.userColor!]
+    const acc = analyses.get(g.id)?.accuracy[g.userColor!]
     if (acc !== null && acc !== undefined) {
       accSum += acc
       accN++
@@ -60,7 +61,7 @@ function weekStats(games: GameRecord[], analyses: Map<string, AnalysisRecord>) {
 export function weeklyReport(opts: {
   now: number
   games: GameRecord[]
-  analyses: Map<string, AnalysisRecord>
+  analyses: Map<string, ReviewDigest>
   puzzleAttempts?: PuzzleAttempt[]
   /** 0 = this week, 1 = last week, … */
   weeksAgo?: number
@@ -95,18 +96,17 @@ export function weeklyReport(opts: {
   for (const g of inWeek) {
     const a = opts.analyses.get(g.id)
     if (!a) continue
-    for (const m of a.moves) {
-      if (m.color !== g.userColor![0]) continue
+    for (const m of movesOf(a, g.userColor!)) {
       const rank = BEST_ORDER.indexOf(m.cls)
       // Ties go to the later game: the newest highlight.
-      if (rank >= 0 && rank <= bestRank) {
+      const b = a.best.find((x) => x.ply === m.ply)
+      if (b && rank >= 0 && rank <= bestRank) {
         bestRank = rank
         const opp = g.userColor === 'white' ? g.black : g.white
-        bestMove = { gameId: g.id, ply: m.ply, san: m.san, cls: m.cls, fenBefore: m.fenBefore, uci: m.uci, opponent: opp.name }
+        bestMove = { gameId: g.id, ply: m.ply, san: m.san, cls: m.cls, fenBefore: b.fenBefore, uci: b.uci, opponent: opp.name }
       }
       if (m.cls === 'mistake' || m.cls === 'blunder' || m.cls === 'miss') {
-        const p = phaseOf(m.ply, m.fenBefore)
-        phases.set(p, (phases.get(p) ?? 0) + 1)
+        phases.set(m.phase, (phases.get(m.phase) ?? 0) + 1)
       }
     }
   }

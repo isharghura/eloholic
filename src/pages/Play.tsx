@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Board, type Promotion } from '../components/board/Board'
 import { db } from '../db/db'
+import { useHeldGames } from '../db/library'
 import { isFriendGame } from '../import/owner'
 import { legalDests } from '../lib/chess'
 import { scrollWithin } from '../lib/scroll'
@@ -334,12 +335,14 @@ export default function PlayPage() {
 /** Your latest rating across your own games, to pitch the bot and its opponent model. */
 function useMyRating(): number | undefined {
   const accounts = useSettings((s) => s.accounts)
-  return useLiveQuery(async () => {
+  const held = useHeldGames()
+  const read = useLiveQuery(async () => (held ? undefined : db.games.orderBy('date').reverse().limit(200).toArray()), [!held])
+  const recent = held ?? read
+  return useMemo(() => {
     const owners = new Set(accounts.map(accountKey))
-    const recent = await db.games.orderBy('date').reverse().limit(200).toArray()
-    const g = recent.find((x) => x.userColor && x.rated !== false && !isFriendGame(x) && owners.has(x.owner) && x[x.userColor].rating)
+    const g = recent?.slice(0, 200).find((x) => x.userColor && x.rated !== false && !isFriendGame(x) && owners.has(x.owner) && x[x.userColor].rating)
     return g ? g[g.userColor!].rating : undefined
-  }, [accounts])
+  }, [recent, accounts])
 }
 
 function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart: () => void; loading: boolean; myRating: number }) {

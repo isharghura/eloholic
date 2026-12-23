@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MoveReview } from '../analysis/types'
 import type { AnalysisRecord, GameRecord } from '../db/db'
+import { digestOf } from './digest'
 import { weekStart, weeklyReport } from './weekly'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -51,8 +52,8 @@ describe('weeklyReport', () => {
     const g2 = game({ date: thisWeek(11), white: { name: 'me', rating: 1528 }, userResult: 'loss', result: '0-1' })
     const old = game({ date: new Date(2026, 11, 9).getTime(), white: { name: 'me', rating: 1500 } })
     const analyses = new Map([
-      [g1.id, analysis(g1, [move({ ply: 31, cls: 'great', san: 'Nxe5' }), move({ ply: 41, cls: 'blunder', fenBefore: '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1' })], 84)],
-      [g2.id, analysis(g2, [move({ ply: 21, cls: 'brilliant', san: 'Qxh7+' })], 76)],
+      [g1.id, digestOf(analysis(g1, [move({ ply: 31, cls: 'great', san: 'Nxe5' }), move({ ply: 41, cls: 'blunder', fenBefore: '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1' })], 84))],
+      [g2.id, digestOf(analysis(g2, [move({ ply: 21, cls: 'brilliant', san: 'Qxh7+' })], 76))],
     ])
     const r = weeklyReport({ now, games: [g1, g2, old], analyses })
     expect(r.games).toBe(2)
@@ -60,7 +61,7 @@ describe('weeklyReport', () => {
     expect(r.accuracy).toBe(80)
     expect(r.prev.games).toBe(1)
     expect(r.rating).toEqual({ timeClass: 'blitz', from: 1500, to: 1528 })
-    expect(r.bestMove).toMatchObject({ san: 'Qxh7+', cls: 'brilliant', gameId: g2.id })
+    expect(r.bestMove).toMatchObject({ san: 'Qxh7+', cls: 'brilliant', gameId: g2.id, uci: 'e2e4', fenBefore: START })
     expect(r.mistakesByPhase).toEqual({ phase: 'endgame', count: 1 })
   })
 })

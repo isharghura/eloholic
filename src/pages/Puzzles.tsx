@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useBatch } from '../analysis/batch'
 import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { db } from '../db/db'
+import { useGames } from '../db/library'
 import { usePuzzleFinder } from '../puzzles/find'
 import { inQueue, KIND_TITLE, RUN_SIZE, type Filter, type Mode } from '../puzzles/run'
 import { accountKey, useSettings } from '../settings'
@@ -28,7 +29,7 @@ export default function Puzzles() {
   const train = (m: Mode) => navigate('/puzzles', { state: { mode: m, inApp: true } satisfies TrainState })
 
   const owners = useMemo(() => new Set(accounts.map(accountKey)), [accounts])
-  const games = useLiveQuery(() => db.games.orderBy('date').reverse().toArray(), [])
+  const games = useGames()
   const myGames = useMemo(() => (games ?? []).filter((g) => g.userColor && owners.has(g.owner)), [games, owners])
   const puzzles = useLiveQuery(() => db.puzzles.toArray(), [])
 

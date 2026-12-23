@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { PositionEval } from '../engine/types'
 import { demoteStaleBrilliants, refreshAccuracy } from '../analysis/fixStaleReview'
 import type { MoveReview, ReviewSummary } from '../analysis/types'
+import { digestOf, type ReviewDigest } from '../stats/digest'
 
 export type Platform = 'chesscom' | 'lichess' | 'pgn'
 export type TimeClass = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'daily' | 'unknown'
@@ -108,6 +109,8 @@ export interface PuzzleAttempt {
 class ChessDb extends Dexie {
   games!: EntityTable<GameRecord, 'id'>
   analyses!: EntityTable<AnalysisRecord, 'gameId'>
+  /** What stats need from each review. Rebuilt from `analyses` when missing (see library.ts). */
+  digests!: EntityTable<ReviewDigest, 'gameId'>
   evalCache!: EntityTable<EvalCacheRecord, 'key'>
   openingEvals!: EntityTable<OpeningEvalRecord, 'line'>
   sync!: EntityTable<SyncState, 'key'>
@@ -162,12 +165,22 @@ class ChessDb extends Dexie {
           refreshAccuracy(a)
         }),
     )
+    // v7: digests of reviews, so stats don't have to read whole ones.
+    this.version(7).stores({ digests: 'gameId, v' })
   }
 }
 
 export const db = new ChessDb()
 
-/** Export everything except the eval caches (they can be rebuilt). */
+/** Save reviews, each with its digest for the stats. */
+export async function saveReviews(reviews: AnalysisRecord[]) {
+  await db.transaction('rw', [db.analyses, db.digests], async () => {
+    await db.analyses.bulkPut(reviews)
+    await db.digests.bulkPut(reviews.map(digestOf))
+  })
+}
+
+/** Export everything except the eval caches and digests (they can be rebuilt). */
 export async function exportData(): Promise<Blob> {
   const data = {
     version: 1,
@@ -184,14 +197,14 @@ export async function exportData(): Promise<Blob> {
 export async function importData(file: File) {
   const data = JSON.parse(await file.text())
   if (data.version !== 1) throw new Error('Unrecognised backup file')
-  await db.transaction('rw', [db.games, db.analyses, db.sync, db.puzzles, db.puzzleAttempts], async () => {
+  await db.transaction('rw', [db.games, db.analyses, db.digests, db.sync, db.puzzles, db.puzzleAttempts], async () => {
     await db.games.bulkPut(data.games ?? [])
     const analyses: AnalysisRecord[] = data.analyses ?? []
     for (const a of analyses) {
       demoteStaleBrilliants(a) // backups made before v2
       refreshAccuracy(a) // and before v6
     }
-    await db.analyses.bulkPut(analyses)
+    await saveReviews(analyses)
     await db.sync.bulkPut(data.sync ?? [])
     await db.puzzles.bulkPut(data.puzzles ?? [])
     await db.puzzleAttempts.bulkPut(data.puzzleAttempts ?? [])
@@ -208,12 +221,13 @@ export async function clearAll() {
  * attempts, and the sync state, so a later import starts fresh.
  */
 export async function deleteOwnerData(owner: string) {
-  await db.transaction('rw', [db.games, db.analyses, db.sync, db.puzzles, db.puzzleAttempts], async () => {
+  await db.transaction('rw', [db.games, db.analyses, db.digests, db.sync, db.puzzles, db.puzzleAttempts], async () => {
     const ids = await db.games.where('owner').equals(owner).primaryKeys()
     const puzzleIds = ids.length ? await db.puzzles.where('gameId').anyOf(ids).primaryKeys() : []
     if (puzzleIds.length) await db.puzzleAttempts.where('puzzleId').anyOf(puzzleIds).delete()
     await db.puzzles.bulkDelete(puzzleIds)
     await db.analyses.bulkDelete(ids)
+    await db.digests.bulkDelete(ids)
     await db.games.bulkDelete(ids)
     await db.sync.delete(owner)
   })

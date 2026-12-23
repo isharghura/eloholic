@@ -1,7 +1,6 @@
-import { sacrificeValue } from '../analysis/sacrifice'
-import type { AnalysisRecord, GameRecord } from '../db/db'
+import type { GameRecord } from '../db/db'
 import { parseClocks, sanTokens } from '../import/pgn'
-import { phaseOf } from '../lib/chess'
+import { movesOf, type ReviewDigest } from './digest'
 
 /** Each trait is 0–100, where 50 is a typical club player. */
 export interface Traits {
@@ -51,7 +50,7 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
  * The ranges below are rough club-level norms, so treat the result as a
  * rough guide.
  */
-export function playstyle(games: GameRecord[], analyses: Map<string, AnalysisRecord>, maxReviewed = 100): Playstyle | null {
+export function playstyle(games: GameRecord[], analyses: Map<string, ReviewDigest>, maxReviewed = 100): Playstyle | null {
   const mine = games.filter((g) => g.userColor)
   if (mine.length < 10) return null
 
@@ -112,9 +111,7 @@ export function playstyle(games: GameRecord[], analyses: Map<string, AnalysisRec
   const otherAcc: number[] = []
   for (const g of reviewed) {
     const a = analyses.get(g.id)!
-    const me = g.userColor === 'white' ? 'w' : 'b'
-    for (const m of a.moves) {
-      if (m.color !== me) continue
+    for (const m of movesOf(a, g.userColor!)) {
       reviewedMoves++
       const loss = m.epBefore - m.epAfter
       if (loss >= 0.1) swings++
@@ -123,9 +120,8 @@ export function playstyle(games: GameRecord[], analyses: Map<string, AnalysisRec
         goodMoves++
         if (m.san.includes('x') || m.san.includes('+')) goodForcing++
       }
-      // Only look for sacrifices among non-captures that kept the evaluation: cheap and meaningful.
-      if (!m.san.includes('x') && loss < 0.05 && sacrificeValue(m.fenBefore, m.fenAfter) >= 2) sacrifices++
-      ;(phaseOf(m.ply, m.fenBefore) === 'endgame' ? endgameAcc : otherAcc).push(m.accuracy)
+      if (a.sacrifices.includes(m.ply)) sacrifices++
+      ;(m.phase === 'endgame' ? endgameAcc : otherAcc).push(m.accuracy)
     }
   }
 

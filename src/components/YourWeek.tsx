@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db } from '../db/db'
+import { useDigests, useGames } from '../db/library'
+import { remember } from '../lib/remember'
 import { useSettings } from '../settings'
 import { myGames, weeklyReport } from '../stats/weekly'
 import { ClassIcon } from './ClassIcon'
@@ -10,20 +12,22 @@ import { CLASS_META } from './classMeta'
 import { ShareWeekButton } from './ShareWeek'
 import { MiniBoard } from './statsVisuals'
 
+const mineOf = remember(myGames)
+
 /** This week against last: results, accuracy, rating, puzzles and your best move. Step back through earlier weeks. */
 export function YourWeek() {
-  const all = useLiveQuery(() => db.games.toArray(), [])
-  const analyses = useLiveQuery(() => db.analyses.toArray(), [])
+  const all = useGames()
+  const analyses = useDigests()
   const attempts = useLiveQuery(() => db.puzzleAttempts.toArray(), [])
   const accounts = useSettings((s) => s.accounts)
   const [weeksAgo, setWeeksAgo] = useState(0)
   // The report is for "now"; fixed per page load.
   const [now] = useState(() => Date.now())
-  const games = useMemo(() => (all ? myGames(all, accounts) : null), [all, accounts])
+  const games = all ? mineOf(all, accounts) : null
   const r = useMemo(
     () =>
       games && analyses && attempts
-        ? weeklyReport({ now, weeksAgo, games, analyses: new Map(analyses.map((a) => [a.gameId, a])), puzzleAttempts: attempts })
+        ? weeklyReport({ now, weeksAgo, games, analyses, puzzleAttempts: attempts })
         : null,
     [games, analyses, attempts, now, weeksAgo],
   )

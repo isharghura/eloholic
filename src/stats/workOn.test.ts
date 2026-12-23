@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { AnalysisRecord, GameRecord } from '../db/db'
 import type { MoveClass, MoveReview } from '../analysis/types'
 import { coachText } from '../analysis/coach'
-import { errorTheme, workOn } from './workOn'
+import { digestOf } from './digest'
+import { errorTheme } from './errorTheme'
+import { workOn } from './workOn'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const MID = 'r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R2QK2R w KQ - 0 9'
@@ -15,14 +17,14 @@ function game(i: number, moves: MoveReview[], over: Partial<GameRecord> = {}): [
   const id = `g${i}`
   const g = { id, date: 1_000_000 - i, userColor: 'white', userResult: 'loss', pgn: '1. e4', platform: 'chesscom', owner: 'chesscom:me', ...over } as GameRecord
   const filler = Array.from({ length: 40 }, (_, k) => move(k * 2 + 1, 'best'))
-  const a = { gameId: id, moves: [...moves, ...filler.filter((f) => !moves.some((m) => m.ply === f.ply))] } as unknown as AnalysisRecord
+  const a = { gameId: id, positions: [], summary: {}, moves: [...moves, ...filler.filter((f) => !moves.some((m) => m.ply === f.ply))] } as unknown as AnalysisRecord
   return [g, a]
 }
 
 function run(pairs: [GameRecord, AnalysisRecord][]) {
   return workOn(
     pairs.map((p) => p[0]),
-    new Map(pairs.map((p) => [p[0].id, p[1]])),
+    new Map(pairs.map((p) => [p[0].id, digestOf(p[1])])),
   )
 }
 

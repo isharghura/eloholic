@@ -25,7 +25,7 @@ export function GameRow({
   analysed?: boolean
   reviewing?: boolean
   /** This game's review, if it has one: shows your accuracy and your errors in the row. */
-  summary?: ReviewSummary
+  summary?: Pick<ReviewSummary, 'accuracy' | 'counts'>
   /** Not opened yet: marked with a dot. */
   fresh?: boolean
   /** Called when the row is opened (for analytics). */

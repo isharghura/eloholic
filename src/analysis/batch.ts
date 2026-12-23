@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { db } from '../db/db'
+import { db, saveReviews } from '../db/db'
 import { getPool } from '../engine/pool'
 import { useSettings } from '../settings'
 import { parseGame, reviewGame } from './reviewGame'
@@ -42,7 +42,7 @@ export const useBatch = create<BatchState>((set, get) => {
       undefined,
       signal,
     )
-    await db.analyses.put({ gameId: id, engine: engine.flavor, depth, createdAt: Date.now(), ...result })
+    await saveReviews([{ gameId: id, engine: engine.flavor, depth, createdAt: Date.now(), ...result }])
     reviewedListeners.forEach((fn) => fn(id))
   }
 
