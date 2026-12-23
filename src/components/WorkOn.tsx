@@ -29,7 +29,7 @@ export function WorkOnCard() {
   return (
     <Card title="Things to work on" note={w.items.length ? `From your last ${w.games} reviewed games` : undefined}>
       {w.items.length === 0 ? (
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           {w.games < MIN_GAMES
             ? `Review ${MIN_GAMES - w.games} more of your games and this shows the habits costing you the most.`
             : 'Nothing stands out in your recent games. Keep it up.'}
@@ -38,10 +38,10 @@ export function WorkOnCard() {
         <ol className="divide-y divide-black/5 dark:divide-white/5">
           {w.items.map((it, i) => (
             <li key={it.theme} className="grid grid-cols-[1.75rem_1fr] gap-x-2 py-3 first:pt-0 last:pb-0">
-              <span className="font-display text-xl font-semibold text-stone-400">{i + 1}</span>
+              <span className="font-display text-xl font-semibold text-muted">{i + 1}</span>
               <div className="min-w-0 space-y-1">
                 <div className="font-semibold">{it.title}</div>
-                <div className="text-sm text-stone-500">{it.evidence}</div>
+                <div className="text-sm text-muted">{it.evidence}</div>
                 <p className="text-sm">{it.tip}</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-sm">
                   <Link
@@ -75,7 +75,7 @@ export function WorkOnInGame({ game, onJump }: { game: GameRecord; onJump: (ply:
     <section className="border-t border-black/10 pt-3 dark:border-white/10">
       <div className="mb-1 flex items-baseline justify-between gap-x-3 pl-1">
         <h3 className="text-sm font-semibold">Things to work on</h3>
-        <span className="text-xs text-stone-500">Last {w.games} games</span>
+        <span className="text-xs text-muted">Last {w.games} games</span>
       </div>
       <ul className="divide-y divide-black/5 dark:divide-white/5">
         {w.items.map((it) => {
@@ -83,7 +83,7 @@ export function WorkOnInGame({ game, onJump }: { game: GameRecord; onJump: (ply:
           const text = (
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{it.title}</span>
-              <span className="block truncate text-xs text-stone-500">
+              <span className="block truncate text-xs text-muted">
                 {here ? `This game at ${moveLabel(here.ply, here.san)} · ` : ''}
                 {it.count} of {w.games} games
               </span>

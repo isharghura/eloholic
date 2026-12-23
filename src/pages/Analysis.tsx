@@ -269,14 +269,14 @@ export default function AnalysisPage() {
       <div className="card flex max-h-[calc(100dvh-60px-3.5rem-env(safe-area-inset-bottom))] min-h-[500px] flex-col overflow-hidden md:max-h-[calc(100dvh-60px)] lg:max-h-[calc(100dvh-110px)] lg:min-h-[min(500px,calc(100dvh-110px))]">
         <div className="flex items-center border-b border-black/5 px-4 py-2.5 dark:border-white/5">
           <h1 className="mr-auto font-display text-lg font-semibold">Analysis board</h1>
-          <button className="text-sm font-semibold text-stone-500 hover:text-stone-900 dark:hover:text-stone-100" onClick={reset}>
+          <button className="text-sm font-semibold text-muted hover:text-stone-900 dark:hover:text-stone-100" onClick={reset}>
             New board
           </button>
         </div>
 
         <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
           {!hasMoves && (
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-muted">
               Play moves for either side and each one gets graded, the same way a reviewed game is. Go back and play another move to start a side branch. Or paste a position or a game below.
             </p>
           )}
@@ -313,7 +313,7 @@ export default function AnalysisPage() {
               <button className="btn-ghost" onClick={load} disabled={!paste.trim()}>
                 Load
               </button>
-              {pasteError && <span className="text-xs text-red-600 dark:text-red-400">That isn't a FEN or a PGN this board can read.</span>}
+              {pasteError && <span className="text-xs text-[var(--ink-blunder)]">That isn't a FEN or a PGN this board can read.</span>}
             </div>
           </div>
         </div>
@@ -325,10 +325,10 @@ export default function AnalysisPage() {
               <input type="checkbox" checked={liveOn} onChange={(e) => setLiveOn(e.target.checked)} />
               Live engine
             </label>
-            {storedEval && !live.lines.length && <span className="text-xs text-stone-500">eval {formatEval(storedEval.lines[0])}</span>}
+            {storedEval && !live.lines.length && <span className="text-xs text-muted">eval {formatEval(storedEval.lines[0])}</span>}
           </div>
           {liveOn && <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, 12))} />}
-          {live.error && <div className="text-xs text-red-500">{live.error}</div>}
+          {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
         </div>
       </div>
     </div>
@@ -350,7 +350,7 @@ function Verdict(props: { review?: MoveReview; pending: boolean }) {
   if (props.review) return <CoachCard review={props.review} />
   if (!props.pending) return null
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-black/5 p-3 text-sm text-stone-500 dark:bg-white/5">
+    <div className="flex items-center gap-3 rounded-lg bg-black/5 p-3 text-sm text-muted dark:bg-white/5">
       <span className="h-7 w-7 shrink-0 animate-pulse rounded-full bg-black/10 dark:bg-white/15" />
       Grading this move…
     </div>

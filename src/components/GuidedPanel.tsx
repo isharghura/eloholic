@@ -51,7 +51,7 @@ export function GuidedPanel(props: GuideProps) {
   const buttonsFirst = props.view.kind === 'playing' || props.view.kind === 'paused'
   return (
     <div className="space-y-3 rounded-lg bg-black/5 p-3 dark:bg-white/5" data-testid="guided-panel">
-      <div className="flex items-center justify-between text-xs text-stone-500">
+      <div className="flex items-center justify-between text-xs text-muted">
         <span className="font-medium">{props.title}</span>
         <button className="underline" onClick={props.onExit}>
           Exit
@@ -112,7 +112,7 @@ export function GuidedBody({ view }: { view: GuideView }) {
               </div>
             )}
             {view.evals && (
-              <div className="mt-1 text-xs tabular-nums text-stone-500">
+              <div className="mt-1 text-xs tabular-nums text-muted">
                 Eval {view.evals[0]} → {view.evals[1]}
               </div>
             )}
@@ -138,7 +138,7 @@ export function GuidedBody({ view }: { view: GuideView }) {
                 <div key={p.name} className={`rounded-lg p-2 ${p.you ? 'bg-accent/15' : 'bg-black/5 dark:bg-white/5'}`}>
                   <div className="truncate font-semibold">{p.you ? 'You' : p.name}</div>
                   <div className="text-lg font-extrabold tabular-nums">{p.accuracy === null ? '–' : p.accuracy.toFixed(1)}</div>
-                  <div className="text-xs text-stone-500">accuracy</div>
+                  <div className="text-xs text-muted">accuracy</div>
                   {r && <div className="mt-1 text-xs">played like <b className="tabular-nums">{formatGameRating(r)}</b></div>}
                 </div>
               )

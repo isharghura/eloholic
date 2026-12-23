@@ -41,7 +41,7 @@ export function WdlDonut({ w, size = 112, label }: { w: Wdl; size?: number; labe
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
         <span className={`font-bold tabular-nums ${size < 72 ? 'text-xs' : 'text-xl'}`}>{t ? `${score(w).toFixed(0)}%` : '–'}</span>
-        {label && <span className="text-[11px] text-stone-500">{label}</span>}
+        {label && <span className="text-[11px] text-muted">{label}</span>}
       </div>
     </div>
   )
@@ -54,7 +54,7 @@ export function WdlLegend({ w }: { w: Wdl }) {
       {(['win', 'draw', 'loss'] as const).map((k) => (
         <div key={k} className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: `var(--${k})` }} />
-          <span className="w-9 capitalize text-stone-500">{k === 'loss' ? 'Losses' : k === 'win' ? 'Wins' : 'Draws'}</span>
+          <span className="w-9 capitalize text-muted">{k === 'loss' ? 'Losses' : k === 'win' ? 'Wins' : 'Draws'}</span>
           <span className="font-semibold tabular-nums">{w[k]}</span>
         </div>
       ))}
@@ -65,9 +65,9 @@ export function WdlLegend({ w }: { w: Wdl }) {
 /** Last results as coloured letters, oldest first. */
 export function ResultStrip({ results }: { results: ('win' | 'draw' | 'loss')[] }) {
   return (
-    <span className="font-mono text-[11px] font-semibold tracking-[0.15em]" aria-label={`Last ${results.length} results`}>
+    <span className="font-mono text-xs font-semibold tracking-[0.15em]" aria-label={`Last ${results.length} results`}>
       {results.map((r, i) => (
-        <span key={i} style={{ color: `var(--${r})` }} title={r}>
+        <span key={i} style={{ color: `var(--chip-${r}-ink)` }} title={r}>
           {r[0].toUpperCase()}
         </span>
       ))}
@@ -161,7 +161,7 @@ export function ScoreHeatmap({ grid, dark }: { grid: Wdl[][]; dark: boolean }) {
       <div className="grid grid-cols-[2.25rem_repeat(24,minmax(0,1fr))] gap-[2px]" onMouseLeave={() => setHover(null)}>
         {days.map((day) => (
           <div key={day} className="contents">
-            <div className="pr-1 text-right text-[11px] leading-[18px] text-stone-500">{WEEKDAY_SHORT[day]}</div>
+            <div className="pr-1 text-right text-[11px] leading-[18px] text-muted">{WEEKDAY_SHORT[day]}</div>
             {grid[day].map((w, hour) => {
               const n = total(w)
               const on = hover?.day === day && hover.hour === hour
@@ -179,12 +179,12 @@ export function ScoreHeatmap({ grid, dark }: { grid: Wdl[][]; dark: boolean }) {
         ))}
         <div />
         {Array.from({ length: 24 }, (_, hour) => (
-          <div key={hour} className="text-center text-[10px] text-stone-500">
+          <div key={hour} className="text-center text-[10px] text-muted">
             {hour % 6 === 0 ? hour : ''}
           </div>
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span className="min-h-4">
           {hover && h ? (
             <>

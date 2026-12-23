@@ -9,7 +9,6 @@ import { dailyPuzzle, dailyStreak, loadLog, markDailyDone, todayEntry } from '..
 import { fetchOpeningPuzzle } from '../puzzles/lichessPuzzles'
 import { accountKey, useSettings } from '../settings'
 import { openingStats } from '../stats/compute'
-import { LoadingQuip } from '../components/LoadingQuip'
 import { track } from '../lib/analytics'
 
 /** auto = everything ready, reviews first; the others are one kind each. */
@@ -109,8 +108,8 @@ export default function Puzzles() {
     <div className="mx-auto max-w-3xl space-y-6 p-4">
       <div className="space-y-1">
         <h1 className="font-display text-3xl font-semibold">Puzzles</h1>
-        <p className="text-stone-500">Replay the moments you went wrong in your own games, until you get them right.</p>
-        <p className="text-sm text-stone-500">
+        <p className="text-muted">Replay the moments you went wrong in your own games, until you get them right.</p>
+        <p className="text-sm text-muted">
           Puzzle rating <b className="text-stone-900 tabular-nums dark:text-stone-100">{rating}</b> · {attempts ?? 0} tried ·{' '}
           {counts.due} due today
         </p>
@@ -126,12 +125,12 @@ export default function Puzzles() {
       <section className="card space-y-3 p-5">
         <div>
           <h2 className="font-display text-lg font-semibold">Practise your openings</h2>
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-muted">
             Puzzles from lichess's public puzzle database, in the openings you play. These come from other people's games, not yours.
           </p>
         </div>
         {openingChoices.length === 0 ? (
-          <div className="text-sm text-stone-500">
+          <div className="text-sm text-muted">
             <Link to="/" className="text-accent underline">
               Import your games
             </Link>{' '}
@@ -149,7 +148,7 @@ export default function Puzzles() {
                   <span className={`h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/30 ${r.color === 'white' ? 'bg-white' : 'bg-stone-800'}`} />
                   <span className="truncate text-sm font-medium">{r.name}</span>
                 </span>
-                <span className="shrink-0 text-xs text-stone-500">as {r.color} · {r.games} {r.games === 1 ? 'game' : 'games'}</span>
+                <span className="shrink-0 text-xs text-muted">as {r.color} · {r.games} {r.games === 1 ? 'game' : 'games'}</span>
               </button>
             ))}
           </div>
@@ -177,7 +176,7 @@ function FromMyGames(props: { counts: Counts; myGamesCount: number; recentIds: s
     <section className="card space-y-4 p-5">
       <div>
         <h2 className="font-display text-lg font-semibold">Train on your mistakes</h2>
-        <ol className="mt-2 list-inside list-decimal space-y-0.5 text-sm text-stone-500">
+        <ol className="mt-2 list-inside list-decimal space-y-0.5 text-sm text-muted">
           <li>We check your last 20 games with Stockfish for moves that cost you.</li>
           <li>You get the position back and find the better move.</li>
           <li>Miss it and it comes back tomorrow. Solve it and it comes back less often.</li>
@@ -205,7 +204,7 @@ function FromMyGames(props: { counts: Counts; myGamesCount: number; recentIds: s
             </button>
           )}
           {!finder.running && counts.ready === 0 && (
-            <span className="text-sm text-stone-500">
+            <span className="text-sm text-muted">
               {counts.total === 0 ? 'No puzzles yet.' : "You're all caught up. Puzzles you've solved come back later."}
             </span>
           )}
@@ -214,7 +213,7 @@ function FromMyGames(props: { counts: Counts; myGamesCount: number; recentIds: s
 
       {finder.running && (
         <div className="space-y-1.5">
-          <div className="flex justify-between text-sm text-stone-500">
+          <div className="flex justify-between text-sm text-muted">
             <span>
               {batch.total > 0 ? `Reviewing games ${batch.done}/${batch.total}` : 'Checking candidate positions'}
               {finder.found > 0 && ` · ${finder.found} new puzzles so far`}
@@ -226,7 +225,6 @@ function FromMyGames(props: { counts: Counts; myGamesCount: number; recentIds: s
           <div className="h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
             <div className="h-full bg-accent transition-all" style={{ width: `${(finder.done / Math.max(1, finder.total)) * 100}%` }} />
           </div>
-          <LoadingQuip />
         </div>
       )}
       {!finder.running && finder.last && (
@@ -246,9 +244,9 @@ function FromMyGames(props: { counts: Counts; myGamesCount: number; recentIds: s
                 >
                   <span className="min-w-0">
                     <span className="block font-medium">{k.title}</span>
-                    <span className="block text-xs text-stone-500">{k.note}</span>
+                    <span className="block text-xs text-muted">{k.note}</span>
                   </span>
-                  <span className="shrink-0 text-sm tabular-nums text-stone-500">{counts[k.filter] || 'none'}</span>
+                  <span className="shrink-0 text-sm tabular-nums text-muted">{counts[k.filter] || 'none'}</span>
                 </button>
               </li>
             ))}
@@ -350,17 +348,17 @@ function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
           ← Puzzles
         </button>
         <h1 className="font-semibold">{title}</h1>
-        <span className="text-sm text-stone-500">{count} done</span>
+        <span className="text-sm text-muted">{count} done</span>
       </div>
       {error && (
         <div className="card p-6 text-center">
-          <div className="mb-3 text-stone-500">{error}</div>
+          <div className="mb-3 text-muted">{error}</div>
           <button className="btn-ghost" onClick={mode.kind === 'opening' ? next : onExit}>
             {mode.kind === 'opening' ? 'Try again' : 'Back'}
           </button>
         </div>
       )}
-      {!puzzle && !error && <div className="p-8 text-stone-500">Loading puzzle…</div>}
+      {!puzzle && !error && <div className="p-8 text-muted">Loading puzzle…</div>}
       {puzzle && (
         <PuzzleSolver
           key={puzzle.id}
@@ -371,7 +369,7 @@ function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
             puzzle.source === 'mine' && puzzle.playedSan ? (
               <div className="rounded-md bg-black/5 p-3 text-sm dark:bg-white/5">
                 {game && (
-                  <div className="mb-1 text-xs text-stone-500">
+                  <div className="mb-1 text-xs text-muted">
                     {game.white} vs {game.black}
                   </div>
                 )}
@@ -379,7 +377,7 @@ function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
                 {puzzle.kind === 'drill' ? 'Find the stronger opening move.' : 'There was something much better.'}
               </div>
             ) : puzzle.opening ? (
-              <div className="text-sm text-stone-500">From a real game in the {puzzle.opening}.</div>
+              <div className="text-sm text-muted">From a real game in the {puzzle.opening}.</div>
             ) : null
           }
         />

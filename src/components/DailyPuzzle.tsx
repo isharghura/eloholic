@@ -48,10 +48,10 @@ export function DailyPuzzleCard() {
         <div className="min-w-0 space-y-2 text-sm">
           <div>
             <div className="font-semibold">{toMove === 'white' ? 'White' : 'Black'} to move</div>
-            <div className="text-stone-500">{fromYou ? 'A tactic you missed in one of your games.' : "lichess's puzzle of the day."}</div>
+            <div className="text-muted">{fromYou ? 'A tactic you missed in one of your games.' : "lichess's puzzle of the day."}</div>
           </div>
           {entry?.done ? (
-            <div className="text-stone-500">{entry.solved ? 'Solved. A new one tomorrow.' : 'Done for today. A new one tomorrow.'}</div>
+            <div className="text-muted">{entry.solved ? 'Solved. A new one tomorrow.' : 'Done for today. A new one tomorrow.'}</div>
           ) : (
             <Link to="/puzzles?train=daily" className="btn-primary" onClick={() => track('daily_puzzle_opened', { source: puzzle.source, streak })}>
               Solve it

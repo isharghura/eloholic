@@ -2,8 +2,7 @@
 
 <h1 align="center">Eloholic</h1>
 
-<p align="center"><b>Free chess game review. Every move classified, no account, no daily limit.</b><br>
-<i>One more game. Then review it.</i></p>
+<p align="center"><b>Free chess game review. Every move classified, no account, no daily limit.</b></p>
 
 <p align="center">
   <a href="https://eloholic.pages.dev"><b>Open the app</b></a> ·

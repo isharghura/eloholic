@@ -57,7 +57,7 @@ export function OpeningReportCard(props: {
               <section key={s.id} className="min-w-0">
                 <h3 className="mb-2 flex items-baseline justify-between gap-3 text-sm font-semibold">
                   {s.title}
-                  <span className="text-xs font-normal tabular-nums text-stone-500">
+                  <span className="text-xs font-normal tabular-nums text-muted">
                     {s.games} {s.games === 1 ? 'game' : 'games'}
                   </span>
                 </h3>
@@ -67,7 +67,7 @@ export function OpeningReportCard(props: {
                   ))}
                 </ul>
                 {few > 0 && (
-                  <p className="mt-3 text-xs text-stone-500">
+                  <p className="mt-3 text-xs text-muted">
                     {judged.length ? `${few} more` : few} {few === 1 ? 'opening has' : 'openings have'} fewer than {MIN_GAMES} games, too few to judge.
                   </p>
                 )}
@@ -79,7 +79,7 @@ export function OpeningReportCard(props: {
       {repeated && repeated.slips.length > 0 && (
         <section className="mt-8">
           <h3 className="text-sm font-semibold">Slips you repeat</h3>
-          <p className="mb-3 text-xs text-stone-500">Positions you keep reaching, and the move there that keeps costing you. The arrow is the better move.</p>
+          <p className="mb-3 text-xs text-muted">Positions you keep reaching, and the move there that keeps costing you. The arrow is the better move.</p>
           <ul className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
             {repeated.slips.slice(0, SLIPS_SHOWN).map((s) => (
               <SlipRow key={`${s.color}|${s.line.join(' ')}|${s.san}`} slip={s} />
@@ -102,7 +102,7 @@ function Row({ row, fen, onExplore }: { row: OpeningReportRow; fen: string | nul
           <span className="shrink-0 text-xs font-semibold">{v.label}</span>
         </div>
         {row.reason && <p>{row.reason}</p>}
-        <p className="text-xs tabular-nums text-stone-500">
+        <p className="text-xs tabular-nums text-muted">
           {row.games} games · scored {row.score.toFixed(0)}%, ratings predicted {row.expected.toFixed(0)}%
         </p>
         {row.verdict === 'fix' && (
@@ -136,13 +136,13 @@ function SlipRow({ slip: s }: { slip: OpeningSlip }) {
       <MiniBoard fen={s.fen} size={96} orientation={s.color} arrow={s.bestUci} />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="font-semibold">
-          {moveLabel(s.ply, s.san)} <span className="font-normal text-stone-500">in the {s.opening}</span>
+          {moveLabel(s.ply, s.san)} <span className="font-normal text-muted">in the {s.opening}</span>
         </div>
         <p>
           Reached {s.reached} times, you played {s.san} in {s.times === s.reached ? 'all of them' : s.times}. <b>{s.bestSan}</b> is better by about{' '}
           {s.pawns.toFixed(1)} {s.pawns.toFixed(1) === '1.0' ? 'pawn' : 'pawns'}.
         </p>
-        <p className="text-xs text-stone-500">{numbered(s.line)}</p>
+        <p className="text-xs text-muted">{numbered(s.line)}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
           <button className="text-accent hover:underline" onClick={practise}>
             Practise it
@@ -154,7 +154,7 @@ function SlipRow({ slip: s }: { slip: OpeningSlip }) {
           >
             See it in a game
           </Link>
-          {failed && <span className="text-stone-500">Couldn't make the puzzle. Try again.</span>}
+          {failed && <span className="text-muted">Couldn't make the puzzle. Try again.</span>}
         </div>
       </div>
     </li>
@@ -166,7 +166,7 @@ function CheckButton({ jobs }: { jobs: OpeningJob[] }) {
   const n = jobs.length
   if (check.running)
     return (
-      <div className="flex items-center gap-2 text-xs tabular-nums text-stone-500" role="status">
+      <div className="flex items-center gap-2 text-xs tabular-nums text-muted" role="status">
         Checking {check.done}/{check.total}…
         <button className="underline" onClick={check.cancel}>
           Stop
@@ -175,7 +175,7 @@ function CheckButton({ jobs }: { jobs: OpeningJob[] }) {
     )
   return (
     <div className="flex items-center gap-3">
-      {check.error && <span className="text-sm text-red-500">{check.error}</span>}
+      {check.error && <span className="text-sm text-[var(--ink-blunder)]">{check.error}</span>}
       {n > 0 && (
         <button
           className="btn-ghost px-2 py-1 text-xs"

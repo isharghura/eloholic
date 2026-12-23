@@ -40,7 +40,7 @@ export const THRESHOLDS = {
    * Brilliant: skip when another move already left the mover this far ahead, in
    * centipawns (unless the sacrifice forces mate): it wasn't needed to win.
    */
-  brilliantMaxAlternativeCp: 800,
+  brilliantMaxAlternativeCp: 500,
   /**
    * Great: best move whose alternative is at least this much worse... (0.08 and
    * 0.09 tried 2026-12-21: within ±10 moves of 0.1 on 742 games, no better.)

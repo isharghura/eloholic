@@ -22,7 +22,7 @@ export const EvalGraph = memo(function EvalGraph(props: { whiteWin: number[]; mo
     <svg
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="none"
-      className="h-20 w-full cursor-pointer rounded-md bg-[#403d39]"
+      className="h-20 w-full cursor-pointer rounded-md bg-[var(--black-side)]"
       onClick={pick}
     >
       <Curve whiteWin={whiteWin} moves={moves} />

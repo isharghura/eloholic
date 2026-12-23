@@ -39,14 +39,14 @@ export const EngineLines = memo(function EngineLines(props: {
 }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-xs text-stone-500">
+      <div className="flex items-center justify-between text-xs text-muted">
         <span>{props.label ?? 'Engine'}</span>
         <span>
           {props.depth ? `depth ${props.depth}` : ''}
           {props.running && <span className="ml-2 inline-block h-2 w-2 animate-pulse rounded-full bg-accent" />}
         </span>
       </div>
-      {props.lines.length === 0 && <div className="text-xs text-stone-500">Thinking…</div>}
+      {props.lines.length === 0 && <div className="text-xs text-muted">Thinking…</div>}
       {props.lines.map((l, i) => {
         const san = lineSan(props.fen, l.pv)
         const moveNo = Number(props.fen.split(' ')[5] || 1)
@@ -59,7 +59,7 @@ export const EngineLines = memo(function EngineLines(props: {
           >
             <span
               className={`w-12 shrink-0 rounded px-1 text-center font-mono text-xs font-bold ${
-                (l.mate ?? l.cp ?? 0) >= 0 ? 'bg-stone-100 text-stone-900' : 'bg-[#403d39] text-stone-100'
+                (l.mate ?? l.cp ?? 0) >= 0 ? 'bg-stone-100 text-stone-900' : 'bg-[var(--black-side)] text-stone-100'
               }`}
             >
               {formatEval(l)}

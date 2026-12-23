@@ -210,7 +210,7 @@ export function PuzzleSolver(props: {
             <div className="font-semibold">
               {status === 'solved' ? 'Solved!' : status === 'shown' ? 'Solution' : `Find the best move for ${solverColor}`}
             </div>
-            <div className="text-xs text-stone-500">
+            <div className="text-xs text-muted">
               {puzzle.rating ? `Rating ${puzzle.rating} · ` : ''}
               {puzzle.themes?.slice(0, 3).join(', ')}
             </div>
@@ -244,17 +244,17 @@ export function PuzzleSolver(props: {
               </button>
             </>
           )}
-          {status === 'intro' && <div className="text-sm text-stone-500">Get ready…</div>}
+          {status === 'intro' && <div className="text-sm text-muted">Get ready…</div>}
         </div>
         {puzzle.gameId &&
           (puzzle.gameId.startsWith('http') ? (
-            <a href={puzzle.gameId} target="_blank" rel="noreferrer" className="text-xs text-stone-500 underline">
+            <a href={puzzle.gameId} target="_blank" rel="noreferrer" className="text-xs text-muted underline">
               View on lichess
             </a>
           ) : (
             <Link
               to={`/review/${encodeURIComponent(puzzle.gameId)}?ply=${Number(puzzle.id.split(':').pop()) - 1}`}
-              className="text-xs text-stone-500 underline"
+              className="text-xs text-muted underline"
             >
               Open the game this came from
             </Link>
@@ -361,7 +361,7 @@ function PuzzleAnalysis(props: {
       <div className="card flex flex-col gap-3 p-4">
         <div>
           <div className="font-semibold">Analysis</div>
-          <div className="text-xs text-stone-500">Move either side, or click an engine line to play it out.</div>
+          <div className="text-xs text-muted">Move either side, or click an engine line to play it out.</div>
         </div>
         <div className="flex flex-wrap gap-x-1 gap-y-0.5 text-sm">
           <button className={`rounded px-1 ${idx === 0 ? 'bg-accent text-accent-ink' : 'hover:bg-black/5 dark:hover:bg-white/5'}`} onClick={() => go(0)}>
@@ -372,8 +372,8 @@ function PuzzleAnalysis(props: {
             const no = startNo + Math.floor((i + (blackFirst ? 1 : 0)) / 2)
             return (
               <span key={i} className="flex items-center">
-                {white && <span className="mr-0.5 text-stone-500">{no}.</span>}
-                {i === 0 && !white && <span className="mr-0.5 text-stone-500">{no}…</span>}
+                {white && <span className="mr-0.5 text-muted">{no}.</span>}
+                {i === 0 && !white && <span className="mr-0.5 text-muted">{no}…</span>}
                 <button
                   className={`rounded px-1 font-medium ${idx === i + 1 ? 'bg-accent text-accent-ink' : 'hover:bg-black/5 dark:hover:bg-white/5'}`}
                   onClick={() => go(i + 1)}
@@ -403,11 +403,11 @@ function PuzzleAnalysis(props: {
           Live engine
         </label>
         {chess.isGameOver() ? (
-          <div className="text-sm text-stone-500">{chess.isCheckmate() ? 'Checkmate.' : 'Draw.'}</div>
+          <div className="text-sm text-muted">{chess.isCheckmate() ? 'Checkmate.' : 'Draw.'}</div>
         ) : (
           liveOn && <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(playLine(fen, pv.slice(0, 12)))} />
         )}
-        {live.error && <div className="text-xs text-red-500">{live.error}</div>}
+        {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
         <div className="mt-auto flex flex-wrap gap-2">
           <button className="btn-ghost flex-1" onClick={props.onBack}>
             Back to puzzle

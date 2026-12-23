@@ -98,7 +98,7 @@ export function AccountForm({
         )}
       </div>
       {importing && imp.progress && (
-        <div className="flex items-center justify-between text-sm text-stone-500">
+        <div className="flex items-center justify-between text-sm text-muted">
           <span>
             {imp.progress.phase} · {imp.progress.games} games
           </span>
@@ -107,7 +107,7 @@ export function AccountForm({
           </button>
         </div>
       )}
-      {imp.error && !saved(imp.errorFor) && <div className="text-sm text-red-500">{imp.error}</div>}
+      {imp.error && !saved(imp.errorFor) && <div className="text-sm text-[var(--ink-blunder)]">{imp.error}</div>}
     </form>
   )
 }

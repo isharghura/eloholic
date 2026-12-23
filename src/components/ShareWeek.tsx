@@ -102,7 +102,7 @@ function ShareWeekDialog({ r, onClose }: { r: WeekReport; onClose: () => void })
             <div className="flex h-full items-center justify-center text-sm text-stone-400">{error ?? 'Drawing your week…'}</div>
           )}
         </div>
-        <p className="text-xs text-stone-500">No usernames on it, yours or your opponents’.</p>
+        <p className="text-xs text-muted">No usernames on it, yours or your opponents’.</p>
         <div className="flex flex-wrap gap-2">
           {canShare && (
             <button className="btn-primary" disabled={!png} onClick={() => act('share')}>
@@ -118,8 +118,8 @@ function ShareWeekDialog({ r, onClose }: { r: WeekReport; onClose: () => void })
             Download
           </button>
         </div>
-        {done && <div className="text-sm text-stone-500">{done}</div>}
-        {png && error && <div className="text-sm text-red-500">{error}</div>}
+        {done && <div className="text-sm text-muted">{done}</div>}
+        {png && error && <div className="text-sm text-[var(--ink-blunder)]">{error}</div>}
       </div>
     </div>
   )

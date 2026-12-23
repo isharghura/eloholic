@@ -8,7 +8,7 @@ export function EvalBar({ score, orientation }: { score?: { cp?: number; mate?: 
   const whiteAhead = white >= 50
   const flipped = orientation === 'black'
   return (
-    <div className="relative h-full w-5 shrink-0 overflow-hidden rounded-sm bg-[#403d39] ring-1 ring-inset ring-black/20 sm:w-7 dark:ring-0">
+    <div className="relative h-full w-5 shrink-0 overflow-hidden rounded-sm bg-[var(--black-side)] ring-1 ring-inset ring-black/20 sm:w-7 dark:ring-0">
       {/* Scaled rather than resized, so the animation runs on the compositor instead of laying out every frame. */}
       <div
         className="absolute inset-0 bg-white transition-transform duration-500 ease-out will-change-transform"

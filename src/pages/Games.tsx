@@ -30,7 +30,7 @@ export default function Games() {
     )
   }, [games, timeClass, result, query])
 
-  if (!games) return <div className="p-8 text-stone-500">Loading…</div>
+  if (!games) return <div className="p-8 text-muted">Loading…</div>
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
@@ -57,7 +57,7 @@ export default function Games() {
       </div>
       <SyncStatus />
       {games.length === 0 ? (
-        <div className="card p-10 text-center text-stone-500">
+        <div className="card p-10 text-center text-muted">
           No games yet.{' '}
           <Link to="/" className="text-accent underline">
             Import your games
@@ -65,7 +65,7 @@ export default function Games() {
         </div>
       ) : (
         <>
-          <div className="text-sm text-stone-500">{filtered.length} games</div>
+          <div className="text-sm text-muted">{filtered.length} games</div>
           <div className="card divide-y divide-black/5 dark:divide-white/5">
             {filtered.slice(0, page * PAGE).map((g) => (
               <GameRow key={g.id} game={g} analysed={analysed?.has(g.id)} />

@@ -58,7 +58,7 @@ export function CoachPanel(props: {
           className={`h-2 w-2 rounded-full ${status === 'ready' ? 'bg-[var(--win)]' : status === 'connecting' ? 'animate-pulse bg-amber-500' : 'bg-[var(--loss)]'}`}
           aria-hidden
         />
-        <span className="text-stone-500">
+        <span className="text-muted">
           {agentMode ? 'Your agent is connected' : status === 'ready' ? 'Coach connected' : status === 'connecting' ? 'Connecting…' : 'Coach offline'}
         </span>
         <span className="ml-auto" />
@@ -70,7 +70,7 @@ export function CoachPanel(props: {
         )}
         <CopyForAi prompt={props.prompt} compact />
         {msgs.length > 0 && (
-          <button className="text-stone-500 hover:text-stone-900 dark:hover:text-stone-100" title="New conversation" onClick={() => resetThread(props.thread)}>
+          <button className="text-muted hover:text-stone-900 dark:hover:text-stone-100" title="New conversation" onClick={() => resetThread(props.thread)}>
             <RotateCcw size={14} />
           </button>
         )}
@@ -101,12 +101,12 @@ export function CoachPanel(props: {
       ) : (
         <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {msgs.length === 0 && agentMode && (
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-muted">
               Ask your agent in its own chat. It can find your games, open them, read their reviews and draw on this board. Notes it leaves for you show up here.
             </p>
           )}
           {msgs.length === 0 && !agentMode && (
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-muted">
               Ask me about any move. I’ll explain it and draw on the board. Turn on <b>Live coaching</b> and I’ll comment on the important moves as you step
               through the game.
             </p>
@@ -119,12 +119,12 @@ export function CoachPanel(props: {
       )}
 
       {agentMode ? (
-        <div className="space-y-1.5 border-t border-black/5 p-3 text-xs text-stone-500 dark:border-white/5">
+        <div className="space-y-1.5 border-t border-black/5 p-3 text-xs text-muted dark:border-white/5">
           <div>
             Chatting here needs Claude Code and <code className="font-mono">npm run coach</code>. To connect another agent, add this MCP server to it:
           </div>
           {mcp && (
-            <input className="input w-full font-mono text-[11px]" readOnly value={mcp} onFocus={(e) => e.currentTarget.select()} aria-label="MCP server command" />
+            <input className="input w-full font-mono text-xs" readOnly value={mcp} onFocus={(e) => e.currentTarget.select()} aria-label="MCP server command" />
           )}
         </div>
       ) : (
@@ -176,7 +176,7 @@ export function CoachPanel(props: {
 function Message({ m }: { m: ChatMsg }) {
   if (m.role === 'user')
     return m.live ? (
-      <div className="flex items-center gap-2 text-xs text-stone-500">
+      <div className="flex items-center gap-2 text-xs text-muted">
         <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
         {m.text}
         <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
@@ -187,7 +187,7 @@ function Message({ m }: { m: ChatMsg }) {
   const notes = m.tools.map((t) => TOOL_NOTE[t]).filter(Boolean)
   return (
     <div className="space-y-1.5 text-sm">
-      {notes.length > 0 && <div className="text-xs italic text-stone-500">Coach {notes.join(', ')}</div>}
+      {notes.length > 0 && <div className="text-xs italic text-muted">Coach {notes.join(', ')}</div>}
       <div className="min-w-0 space-y-1.5">
         {m.text ? <Markdown text={m.text} /> : m.pending ? <Loader2 size={16} className="animate-spin text-stone-400" /> : null}
         {m.pending && m.text && <span className="inline-block h-3.5 w-1.5 animate-pulse bg-stone-400 align-middle" />}
@@ -260,7 +260,7 @@ function CopyForAi({ prompt, compact }: { prompt: () => string; compact?: boolea
   return (
     <>
       {compact ? (
-        <button className="text-stone-500 hover:text-stone-900 dark:hover:text-stone-100" title="Copy this game for ChatGPT, Gemini or any AI chat" onClick={copy}>
+        <button className="text-muted hover:text-stone-900 dark:hover:text-stone-100" title="Copy this game for ChatGPT, Gemini or any AI chat" onClick={copy}>
           <Icon size={14} />
         </button>
       ) : (
@@ -272,7 +272,7 @@ function CopyForAi({ prompt, compact }: { prompt: () => string; compact?: boolea
         <div className={compact ? 'absolute inset-x-3 top-10 z-20 space-y-2 rounded-lg bg-white p-3 shadow-lg ring-1 ring-black/10 dark:bg-[#2b2926] dark:ring-white/10' : 'space-y-2'}>
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold">Copy this and paste it into your AI chat</span>
-            <button className="text-stone-500" onClick={() => setState(null)} aria-label="Close">
+            <button className="text-muted" onClick={() => setState(null)} aria-label="Close">
               ✕
             </button>
           </div>
@@ -281,7 +281,7 @@ function CopyForAi({ prompt, compact }: { prompt: () => string; compact?: boolea
             value={state.text}
             data-testid="ai-prompt"
             rows={6}
-            className="input w-full resize-none font-mono text-[11px]"
+            className="input w-full resize-none font-mono text-xs"
             onFocus={(e) => e.currentTarget.select()}
           />
         </div>
@@ -303,7 +303,7 @@ function PairCard({ error, prompt }: { error: string | null; prompt: () => strin
       </div>
       <div>
         <div className="font-semibold">Your own chess coach</div>
-        <div className="text-xs text-stone-500">Runs on your computer with your own AI. No API key.</div>
+        <div className="text-xs text-muted">Runs on your computer with your own AI. No API key.</div>
       </div>
 
       <section className="space-y-2">
@@ -352,7 +352,7 @@ function PairCard({ error, prompt }: { error: string | null; prompt: () => strin
             </div>
           </li>
         </ol>
-        <p className="text-xs text-stone-500">This coach uses your Claude plan. It can only look at and draw on this board: it has no access to your files or terminal.</p>
+        <p className="text-xs text-muted">This coach uses your Claude plan. It can only look at and draw on this board: it has no access to your files or terminal.</p>
       </section>
 
       <form
@@ -376,7 +376,7 @@ function PairCard({ error, prompt }: { error: string | null; prompt: () => strin
         </div>
       </form>
       {error && <div className="rounded-md bg-[var(--loss)]/10 p-2 text-xs text-[var(--loss)]">{error}</div>}
-      <p className="text-xs text-stone-500">
+      <p className="text-xs text-muted">
         Safari may block the connection to your computer; use Chrome or Firefox. This works on the official site too. On your own hosted copy, start
         the coach (or your agent) with <code className="font-mono">COACH_ORIGINS=https://your-copy.pages.dev</code>.
       </p>
@@ -385,5 +385,5 @@ function PairCard({ error, prompt }: { error: string | null; prompt: () => strin
 }
 
 function Step({ n }: { n: number }) {
-  return <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/10 text-[11px] font-bold dark:bg-white/10">{n}</span>
+  return <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/10 text-xs font-bold dark:bg-white/10">{n}</span>
 }

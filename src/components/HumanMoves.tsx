@@ -79,20 +79,20 @@ export function HumanMoves(props: HumanMovesProps) {
 
       {(status.status === 'loading' || progress) && !predictions && (
         <div className="space-y-1">
-          <div className="text-xs text-stone-500">
+          <div className="text-xs text-muted">
             {progress
               ? `Downloading ${MAIA_MODELS[model].label}… ${(progress.loaded / 1e6).toFixed(1)} / ${(progress.total / 1e6).toFixed(1)} MB (once)`
               : `Loading ${MAIA_MODELS[model].label}…`}
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
             <div
-              className="h-full bg-[#9b6fd6] transition-all"
+              className="h-full bg-[#8557c4] transition-all"
               style={{ width: progress ? `${(progress.loaded / progress.total) * 100}%` : '15%' }}
             />
           </div>
         </div>
       )}
-      {(error || status.error) && <div className="text-xs text-red-500">Maia: {error ?? status.error}</div>}
+      {(error || status.error) && <div className="text-xs text-[var(--ink-blunder)]">Maia: {error ?? status.error}</div>}
 
       {props.last && before && lastSide && (
         <LastMoveNote last={props.last} probs={before.moves} who={label(rating(lastSide))} />
@@ -112,15 +112,15 @@ export function HumanMoves(props: HumanMovesProps) {
               >
                 <span className="font-mono text-[13px] font-semibold">{m.san}</span>
                 <span className="flex items-center gap-1.5">
-                  <span className="h-1.5 rounded-full bg-[#9b6fd6]" style={{ width: `${Math.max(2, m.p * 100)}%` }} />
+                  <span className="h-1.5 rounded-full bg-[#8557c4]" style={{ width: `${Math.max(2, m.p * 100)}%` }} />
                   {m.uci === props.engineBest && <Tag>engine best</Tag>}
                   {m.uci === props.nextPlayed && <Tag>played</Tag>}
                 </span>
-                <span className="text-right text-xs tabular-nums text-stone-500">{pct(m.p)}</span>
+                <span className="text-right text-xs tabular-nums text-muted">{pct(m.p)}</span>
               </div>
             ))}
           </div>
-          <div className="text-xs text-stone-500">
+          <div className="text-xs text-muted">
             {label(rating(turn))} with {turn === 'w' ? 'White' : 'Black'} score {pct(here.wdl.win + here.wdl.draw / 2)} from here (win{' '}
             {pct(here.wdl.win)} · draw {pct(here.wdl.draw)} · loss {pct(here.wdl.loss)}).
           </div>
@@ -135,7 +135,7 @@ function LastMoveNote({ last, probs, who }: { last: NonNullable<HumanMovesProps[
   const best = last.bestUci && last.bestUci !== last.uci ? probs.find((m) => m.uci === last.bestUci) : undefined
   const cls = last.cls ? CLASS_META[last.cls] : undefined
   return (
-    <div className="rounded-md bg-[#9b6fd6]/10 px-2 py-1.5 text-xs leading-relaxed">
+    <div className="rounded-md bg-[#8557c4]/10 px-2 py-1.5 text-xs leading-relaxed">
       <b>{pct(played)}</b> of {who} would play <b>{last.san}</b>
       {cls && <span style={{ color: cls.ink }}> ({cls.label.toLowerCase()})</span>} there.
       {best && (
@@ -153,7 +153,7 @@ function Chip(props: { active: boolean; onClick: () => void; children: React.Rea
     <button
       title={props.title}
       onClick={props.onClick}
-      className={`chip ${props.active ? 'bg-[#9b6fd6] text-white' : 'bg-black/5 dark:bg-white/5'}`}
+      className={`chip ${props.active ? 'bg-[#8557c4] text-white' : 'bg-black/5 dark:bg-white/5'}`}
     >
       {props.children}
     </button>
@@ -161,5 +161,5 @@ function Chip(props: { active: boolean; onClick: () => void; children: React.Rea
 }
 
 const Tag = ({ children }: { children: React.ReactNode }) => (
-  <span className="whitespace-nowrap rounded bg-black/5 px-1 text-[10px] text-stone-500 dark:bg-white/10">{children}</span>
+  <span className="whitespace-nowrap rounded bg-black/5 px-1 text-[10px] text-muted dark:bg-white/10">{children}</span>
 )

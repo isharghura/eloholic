@@ -1,5 +1,4 @@
 import type { MoveClass, MoveReview } from '../analysis/types'
-import { moveQuip } from '../lib/quips'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
 
@@ -23,7 +22,6 @@ export const VERDICT: Record<MoveClass, string> = {
 
 export function CoachCard({ review }: { review: MoveReview }) {
   const meta = CLASS_META[review.cls]
-  const quip = moveQuip(review.cls, `${review.ply}${review.san}${review.fenBefore}`)
   // Plain notes ("Nf3 is a book move.") only repeat the headline; reviews saved before
   // book notes named the opening still have them.
   const restates = [`${review.san} is ${VERDICT[review.cls]}.`, `${review.san} is the best move.`, `${review.san} is a good move.`].includes(review.coach)
@@ -35,7 +33,6 @@ export function CoachCard({ review }: { review: MoveReview }) {
           {review.san} is {VERDICT[review.cls]}
         </div>
         {!restates && <div className="text-stone-600 dark:text-stone-300">{review.coach}</div>}
-        {quip && <div className="mt-1 text-xs italic text-stone-500">{quip}</div>}
       </div>
     </div>
   )

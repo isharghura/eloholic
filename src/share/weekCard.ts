@@ -10,15 +10,14 @@ import { BOARD_THEMES } from '../theme/boards'
 export const CARD_W = 1080
 export const CARD_H = 1350
 
-const BG = '#1b1916'
-const INK = '#f3ead8'
-const MUTED = '#a39b8c'
-const FAINT = '#6f685c'
+const BG = '#131416'
+const INK = '#f4f4f2'
+const MUTED = '#a9acb1'
+const FAINT = '#7d8086'
 const WIN = '#72a742'
 const DRAW = '#a8a29e'
 const LOSS = '#e0605b'
-const SERIF = '"Source Serif 4 Variable", Georgia, serif'
-const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+const SANS = '"Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 const PAD = 80
 
 export interface CardStat {
@@ -210,7 +209,7 @@ async function drawBoard(
 
 /** Draw the card. `look` is the board and piece set from Settings. */
 export async function drawWeekCard(r: WeekReport, look: { boardTheme: string; pieceSet: string }): Promise<HTMLCanvasElement> {
-  await Promise.all([document.fonts.load(`600 80px ${SERIF}`), document.fonts.load(`500 28px ${SERIF}`)]).catch(() => {})
+  await Promise.all([document.fonts.load(`700 80px ${SANS}`), document.fonts.load(`500 28px ${SANS}`)]).catch(() => {})
   const canvas = document.createElement('canvas')
   canvas.width = CARD_W
   canvas.height = CARD_H
@@ -223,7 +222,7 @@ export async function drawWeekCard(r: WeekReport, look: { boardTheme: string; pi
   const logo = await pieceImage('/favicon.svg')
   ctx.drawImage(logo, PAD, 72, 60, 60)
   ctx.fillStyle = INK
-  ctx.font = `600 40px ${SERIF}`
+  ctx.font = `700 40px ${SANS}`
   ctx.fillText('Eloholic', PAD + 78, 116)
   ctx.fillStyle = MUTED
   ctx.font = `500 28px ${SANS}`
@@ -232,7 +231,7 @@ export async function drawWeekCard(r: WeekReport, look: { boardTheme: string; pi
   ctx.textAlign = 'left'
 
   ctx.fillStyle = INK
-  ctx.font = `600 84px ${SERIF}`
+  ctx.font = `700 84px ${SANS}`
   ctx.fillText('My week in chess', PAD, 262)
 
   // Up to four numbers in a 2×2 grid.
@@ -245,7 +244,7 @@ export async function drawWeekCard(r: WeekReport, look: { boardTheme: string; pi
     ctx.font = `500 28px ${SANS}`
     ctx.fillText(s.label, x, y + 28)
     ctx.fillStyle = INK
-    ctx.font = `600 96px ${SERIF}`
+    ctx.font = `700 96px ${SANS}`
     let value = s.value[0].toUpperCase() + s.value.slice(1)
     while (ctx.measureText(value).width > colW - 24 && value.length > 2) value = value.slice(0, -2) + '…'
     ctx.fillText(value, x, y + 122)
@@ -267,7 +266,7 @@ export async function drawWeekCard(r: WeekReport, look: { boardTheme: string; pi
     ctx.fillText('Move of the week', tx, top + 60)
     drawBadge(ctx, r.bestMove.cls, tx, top + 92, 56)
     ctx.fillStyle = INK
-    ctx.font = `600 64px ${SERIF}`
+    ctx.font = `700 64px ${SANS}`
     ctx.fillText(moveLabel(r.bestMove.ply, r.bestMove.san), tx + 72, top + 142)
     ctx.fillStyle = m.color
     ctx.font = `600 32px ${SANS}`

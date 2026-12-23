@@ -20,7 +20,6 @@ import { MoveList } from '../components/MoveList'
 import { MoveStrip } from '../components/MoveStrip'
 import { OpeningName } from '../components/OpeningName'
 import { ReviewSummary } from '../components/ReviewSummary'
-import { LoadingQuip } from '../components/LoadingQuip'
 import { CoachCard, SHOW_BETTER, VERDICT } from '../components/CoachCard'
 import { NavButton } from '../components/NavButton'
 import { PlayerAvatar } from '../components/PlayerAvatar'
@@ -76,7 +75,7 @@ export default function ReviewPage() {
   // mount before this lookup is done, or it re-reviews (and overwrites) a reviewed game.
   const analysis = useLiveQuery(async () => (id ? ((await db.analyses.get(decodeURIComponent(id))) ?? null) : null), [id])
 
-  if (game === undefined || analysis === undefined) return <div className="p-8 text-stone-500">Loading…</div>
+  if (game === undefined || analysis === undefined) return <div className="p-8 text-muted">Loading…</div>
   if (!game) {
     return (
       <div className="p-8">
@@ -848,7 +847,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     footer = (
       <>
         {arrows}
-        <div className="min-w-0 flex-1 space-y-1 text-xs text-stone-500">
+        <div className="min-w-0 flex-1 space-y-1 text-xs text-muted">
           <div className="flex justify-between">
             <span>Analysing positions…</span>
             <span className="tabular-nums">
@@ -909,7 +908,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   return (
     <>
-    <div className="sticky top-0 z-30 border-b border-black/5 bg-stone-100/90 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden dark:border-white/5 dark:bg-[#1f1e1c]/90">
+    <div className="sticky top-0 z-30 border-b border-black/5 bg-bar pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden dark:border-white/5">
       <div className="mx-auto flex h-12 max-w-3xl items-center gap-1 px-1.5">
         {guideProps ? (
           <button
@@ -927,7 +926,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         )}
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-sm font-semibold">{opponentLabel(game)}</div>
-          {guideProps && <div className="truncate text-xs text-stone-500">{guideTitle}</div>}
+          {guideProps && <div className="truncate text-xs text-muted">{guideTitle}</div>}
         </div>
         <ShareMenu game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
         <MoreMenu items={menu} />
@@ -1020,7 +1019,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                 if (t === 'coach' && tab !== 'coach') track('coach_opened')
                 setTab(t)
               }}
-              className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold capitalize ${tab === t ? 'border-b-2 border-accent' : 'text-stone-500'}`}
+              className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold capitalize ${tab === t ? 'border-b-2 border-accent' : 'text-muted'}`}
             >
               {t === 'review' ? (
                 <>
@@ -1052,7 +1051,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="font-medium">Analysing positions…</span>
-                <span className="text-stone-500">
+                <span className="text-muted">
                   {progress.done}/{progress.total}
                 </span>
               </div>
@@ -1062,8 +1061,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                   style={{ transform: `scaleX(${progress.done / progress.total})` }}
                 />
               </div>
-              <LoadingQuip />
-              <div className="text-xs text-stone-500">
+              <div className="text-xs text-muted">
                 {settings.engine} · depth {settings.analysisDepth} · {settings.useCloud ? 'cloud evals on' : 'local only'}
               </div>
             </div>
@@ -1074,7 +1072,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               className="space-y-1"
               title={`This game was first reviewed quickly in the background (depth ${savedAnalysis?.depth}). It's being checked again at depth ${settings.analysisDepth}; the labels update when you're back on the summary.`}
             >
-              <div className="flex justify-between text-xs text-stone-500">
+              <div className="flex justify-between text-xs text-muted">
                 <span>Refining review…</span>
                 <span className="tabular-nums">
                   {progress.done}/{progress.total}
@@ -1089,7 +1087,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             </div>
           )}
           {error && (
-            <div className="rounded-md bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400">
+            <div className="rounded-md bg-red-500/10 p-3 text-sm text-[var(--ink-blunder)]">
               {error}{' '}
               <button className="underline" onClick={() => startReview()}>
                 Retry
@@ -1125,7 +1123,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
           {variation && (
             <div className="rounded-md bg-black/5 p-2 text-sm dark:bg-white/5">
-              <div className="mb-1 flex items-center justify-between text-xs text-stone-500">
+              <div className="mb-1 flex items-center justify-between text-xs text-muted">
                 <span>Exploring a variation</span>
                 <button className="underline" onClick={() => setVariation(null)}>
                   Back to game
@@ -1198,7 +1196,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               Live engine
             </label>
             {storedEval && !live.lines.length && (
-              <span className="text-xs text-stone-500">
+              <span className="text-xs text-muted">
                 review eval {formatEval(storedEval.lines[0])} ({storedEval.source})
               </span>
             )}
@@ -1206,8 +1204,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           {liveOn && !reviewing && (retry === null || offGame) && (
             <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={playLine} />
           )}
-          {live.error && <div className="text-xs text-red-500">{live.error}</div>}
-          {reviewing && <div className="text-xs text-stone-500">Live engine pauses while the review runs.</div>}
+          {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
+          {reviewing && <div className="text-xs text-muted">Live engine pauses while the review runs.</div>}
           {tab === 'moves' && (
             <>
               <label className="mt-2 flex items-center gap-2 text-xs font-medium" title="Maia-3 predicts what players of a given rating would play">
@@ -1246,7 +1244,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         )}
       </div>
     </div>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-stone-100/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden dark:border-white/5 dark:bg-[#1f1e1c]/95" data-testid="review-footer">
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-bar px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden dark:border-white/5" data-testid="review-footer">
       <div className="mx-auto flex min-h-11 max-w-3xl items-center gap-2">{footer}</div>
     </div>
     </>
@@ -1274,7 +1272,7 @@ function MoreMenu({ items }: { items: MenuItem[] }) {
   return (
     <div ref={box} className="relative">
       <button
-        className="flex h-10 w-10 items-center justify-center rounded-md text-stone-500"
+        className="flex h-10 w-10 items-center justify-center rounded-md text-muted"
         aria-label="More"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -1294,7 +1292,7 @@ function MoreMenu({ items }: { items: MenuItem[] }) {
                 item.onClick()
               }}
             >
-              <item.icon className="h-4 w-4 shrink-0 text-stone-500" aria-hidden />
+              <item.icon className="h-4 w-4 shrink-0 text-muted" aria-hidden />
               <span className="truncate">{item.label}</span>
             </button>
           ))}
@@ -1331,7 +1329,7 @@ function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | 
             className="h-3.5 w-[21px] shrink-0 rounded-[2px] object-cover ring-1 ring-black/10"
           />
         )}
-        {p.rating && <span className="text-stone-500">({p.rating})</span>}
+        {p.rating && <span className="text-muted">({p.rating})</span>}
         {props.accuracy != null && <span className="chip bg-black/5 dark:bg-white/10">{pct(props.accuracy)}%</span>}
         {rating && (
           <span className="chip hidden bg-black/5 sm:inline-flex dark:bg-white/10" title="Game rating: the rating this game was played like">
@@ -1433,7 +1431,7 @@ function ShareMenu(props: { game: GameRecord; analysis: AnalysisRecord | null; p
   return (
     <div ref={box} className="relative flex h-full items-center">
       <button
-        className="flex h-10 items-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+        className="flex h-10 items-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-muted hover:text-stone-900 dark:hover:text-stone-100"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
@@ -1458,10 +1456,10 @@ function ShareMenu(props: { game: GameRecord; analysis: AnalysisRecord | null; p
               className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5"
               onClick={item.onClick}
             >
-              <item.icon className="mt-0.5 h-4 w-4 shrink-0 text-stone-500" aria-hidden />
+              <item.icon className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
               <span className="min-w-0">
                 <span className="block text-sm">{item.label}</span>
-                <span className="block text-xs text-stone-500">{item.hint}</span>
+                <span className="block text-xs text-muted">{item.hint}</span>
               </span>
             </button>
           ))}
@@ -1471,7 +1469,7 @@ function ShareMenu(props: { game: GameRecord; analysis: AnalysisRecord | null; p
         <div className="absolute right-0 top-full z-40 mt-1 w-[min(20rem,calc(100vw-1.5rem))] space-y-2 rounded-lg bg-white p-3 text-sm shadow-lg ring-1 ring-black/10 dark:bg-[#2b2926] dark:ring-white/10">
           <div className="flex items-center justify-between">
             <span className="font-semibold">{manual.kind === 'link' ? 'Copy this link' : 'Copy this PGN'}</span>
-            <button className="text-stone-500" onClick={() => setManual(null)} aria-label="Close">
+            <button className="text-muted" onClick={() => setManual(null)} aria-label="Close">
               ✕
             </button>
           </div>

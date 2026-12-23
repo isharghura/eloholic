@@ -11,10 +11,10 @@ const pct = (v: number | null) => (v === null ? '–' : `${v.toFixed(0)}%`)
 function Delta({ now, before, suffix = '' }: { now: number | null; before: number | null; suffix?: string }) {
   if (now === null || before === null) return null
   const d = now - before
-  if (Math.abs(d) < 0.5) return <span className="text-xs text-stone-500">same as last week</span>
+  if (Math.abs(d) < 0.5) return <span className="text-xs text-muted">same as last week</span>
   const Up = d > 0 ? TrendingUp : TrendingDown
   return (
-    <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${d > 0 ? 'text-[var(--win)]' : 'text-[var(--loss)]'}`}>
+    <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${d > 0 ? 'text-[var(--chip-win-ink)]' : 'text-[var(--chip-loss-ink)]'}`}>
       <Up size={12} aria-hidden /> {d > 0 ? '+' : ''}
       {d.toFixed(0)}
       {suffix} vs last week
@@ -41,7 +41,7 @@ export function WeeklyReportCard({ r, onPrev, onNext, canNext }: { r: WeekReport
       }
     >
       {r.games === 0 ? (
-        <div className="py-6 text-center text-sm text-stone-500">No games this week{r.prev.games ? ` (${r.prev.games} the week before)` : ''}.</div>
+        <div className="py-6 text-center text-sm text-muted">No games this week{r.prev.games ? ` (${r.prev.games} the week before)` : ''}.</div>
       ) : (
         <div className="grid gap-4 md:grid-cols-[auto_1fr_1fr]">
           <div className="flex items-center gap-3">
@@ -60,7 +60,7 @@ export function WeeklyReportCard({ r, onPrev, onNext, canNext }: { r: WeekReport
               value={r.rating ? String(r.rating.to) : '–'}
               sub={
                 r.rating ? (
-                  <span className={`text-xs font-semibold ${r.rating.to >= r.rating.from ? 'text-[var(--win)]' : 'text-[var(--loss)]'}`}>
+                  <span className={`text-xs font-semibold ${r.rating.to >= r.rating.from ? 'text-[var(--chip-win-ink)]' : 'text-[var(--chip-loss-ink)]'}`}>
                     {r.rating.to >= r.rating.from ? '+' : ''}
                     {r.rating.to - r.rating.from} this week
                   </span>
@@ -71,7 +71,7 @@ export function WeeklyReportCard({ r, onPrev, onNext, canNext }: { r: WeekReport
             <Stat
               label="Most mistakes in"
               value={r.mistakesByPhase ? r.mistakesByPhase.phase : '–'}
-              sub={r.mistakesByPhase ? <span className="text-xs text-stone-500">{r.mistakesByPhase.count} mistakes</span> : r.reviewed ? null : <span className="text-xs text-stone-500">review games to see</span>}
+              sub={r.mistakesByPhase ? <span className="text-xs text-muted">{r.mistakesByPhase.count} mistakes</span> : r.reviewed ? null : <span className="text-xs text-muted">review games to see</span>}
             />
           </div>
           {r.bestMove ? (
@@ -82,19 +82,19 @@ export function WeeklyReportCard({ r, onPrev, onNext, canNext }: { r: WeekReport
             >
               <MiniBoard fen={r.bestMove.fenBefore} size={96} orientation={r.bestMove.fenBefore.split(' ')[1] === 'w' ? 'white' : 'black'} arrow={r.bestMove.uci} />
               <div className="min-w-0 text-sm">
-                <div className="text-xs text-stone-500">Move of the week</div>
+                <div className="text-xs text-muted">Move of the week</div>
                 <div className="flex items-center gap-1.5 text-lg font-bold">
                   <ClassIcon cls={r.bestMove.cls} size={20} />
                   {Math.ceil(r.bestMove.ply / 2)}
                   {r.bestMove.ply % 2 ? '.' : '...'} {r.bestMove.san}
                 </div>
-                <div className="text-xs text-stone-500">
+                <div className="text-xs text-muted">
                   {CLASS_META[r.bestMove.cls].label} vs {r.bestMove.opponent}
                 </div>
               </div>
             </Link>
           ) : (
-            <div className="flex items-center text-sm text-stone-500">{r.reviewed ? 'No brilliant or great moves this week. Next week!' : 'Review this week’s games to find your move of the week.'}</div>
+            <div className="flex items-center text-sm text-muted">{r.reviewed ? 'No brilliant or great moves this week. Next week!' : 'Review this week’s games to find your move of the week.'}</div>
           )}
         </div>
       )}
@@ -105,7 +105,7 @@ export function WeeklyReportCard({ r, onPrev, onNext, canNext }: { r: WeekReport
 function Stat(props: { label: string; value: string; sub?: React.ReactNode }) {
   return (
     <div>
-      <div className="text-xs text-stone-500 first-letter:uppercase">{props.label}</div>
+      <div className="text-xs text-muted first-letter:uppercase">{props.label}</div>
       <div className="font-display text-xl font-semibold capitalize tabular-nums">{props.value}</div>
       {props.sub}
     </div>

@@ -48,13 +48,13 @@ export default function Shared() {
     <div className="mx-auto max-w-md p-10 text-center">
       {error ? (
         <div className="space-y-3">
-          <div className="text-red-500">{error}</div>
+          <div className="text-[var(--ink-blunder)]">{error}</div>
           <Link className="text-accent underline" to="/">
             Go to Eloholic
           </Link>
         </div>
       ) : (
-        <div className="text-stone-500">Opening shared game…</div>
+        <div className="text-muted">Opening shared game…</div>
       )}
     </div>
   )

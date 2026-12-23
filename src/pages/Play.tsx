@@ -284,7 +284,7 @@ export default function PlayPage() {
             <div>
               <div>
                 <div className="font-semibold">Maia bot · {game.botRating}</div>
-                <div className="text-xs text-stone-500">
+                <div className="text-xs text-muted">
                   {TIME_CONTROLS.find((t) => t.id === game.tc)?.label} · you play {game.userColor}
                 </div>
                 <OpeningName fens={game.fens} className="mt-0.5" />
@@ -316,7 +316,7 @@ export default function PlayPage() {
           </>
         )}
         {(loading || maia.status === 'downloading') && maia.progress && (
-          <div className="text-xs text-stone-500">
+          <div className="text-xs text-muted">
             Downloading the Maia model… {Math.round((maia.progress.loaded / Math.max(1, maia.progress.total)) * 100)}%
           </div>
         )}
@@ -345,7 +345,7 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
       <div>
         <div>
           <div className="text-lg font-bold">Play a human-like bot</div>
-          <div className="text-xs text-stone-500">Maia plays the moves real players at a rating tend to play, mistakes included.</div>
+          <div className="text-xs text-muted">Maia plays the moves real players at a rating tend to play, mistakes included.</div>
         </div>
       </div>
       <div>
@@ -360,7 +360,7 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
           step={50}
           value={setup.botRating}
           onChange={(e) => set({ botRating: Number(e.target.value) })}
-          className="w-full accent-[#9b6fd6]"
+          className="w-full accent-[var(--accent)]"
         />
         <div className="mt-1 flex flex-wrap gap-1">
           {[-200, 0, 200].map((d, i) => {
@@ -368,7 +368,7 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
             const mid = Math.max(800, Math.min(2400, Math.round(props.myRating / 50) * 50))
             const v = mid + d
             return (
-              <button key={i} className={`chip ${setup.botRating === v ? 'bg-[#9b6fd6] text-white' : 'bg-black/5 dark:bg-white/5'}`} onClick={() => set({ botRating: v })}>
+              <button key={i} className={`chip ${setup.botRating === v ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`} onClick={() => set({ botRating: v })}>
                 {['Easier', 'Your level', 'Harder'][i]} · {v}
               </button>
             )
@@ -410,7 +410,7 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
         {props.loading ? <Loader2 size={18} className="animate-spin" /> : <PlayIcon size={18} />}
         {props.loading ? 'Loading the bot…' : 'Play'}
       </button>
-      <p className="text-xs text-stone-500">Games are saved to your game list, so you can review them. They don’t count toward your stats.</p>
+      <p className="text-xs text-muted">Games are saved to your game list, so you can review them. They don’t count toward your stats.</p>
     </>
   )
 }
@@ -440,7 +440,7 @@ function ResultCard({ game, onReview }: { game: Game; onReview: () => void }) {
   return (
     <div className={`rounded-xl p-4 text-center ${o.result === '1/2-1/2' ? 'bg-black/5 dark:bg-white/5' : won ? 'bg-[var(--win)]/15' : 'bg-[var(--loss)]/15'}`}>
       <div className="text-2xl font-bold">{title}</div>
-      <div className="mb-3 text-sm capitalize text-stone-500">
+      <div className="mb-3 text-sm capitalize text-muted">
         {o.result} · by {o.termination}
       </div>
       {game.savedId && (
@@ -461,10 +461,10 @@ function MoveTable({ sans }: { sans: string[] }) {
   for (let i = 0; i < sans.length; i += 2) rows.push([sans[i], sans[i + 1]])
   return (
     <div className="max-h-64 min-h-24 overflow-y-auto rounded-lg bg-black/[0.03] p-2 font-mono text-[13px] dark:bg-white/[0.04]">
-      {rows.length === 0 && <div className="p-2 text-center font-sans text-sm text-stone-500">Make your move</div>}
+      {rows.length === 0 && <div className="p-2 text-center font-sans text-sm text-muted">Make your move</div>}
       {rows.map(([w, b], i) => (
         <div key={i} className="grid grid-cols-[2.5rem_1fr_1fr]">
-          <span className="text-stone-500">{i + 1}.</span>
+          <span className="text-muted">{i + 1}.</span>
           <span>{w}</span>
           <span>{b}</span>
         </div>
@@ -484,14 +484,14 @@ function Bar(props: { name: string; rating?: number; clock: number | null; activ
   return (
     <div className="flex items-center justify-between gap-2 py-1">
       <div className="flex min-w-0 items-center gap-2 text-sm">
-        {props.icon && <span className="text-[#9b6fd6]">{props.icon}</span>}
+        {props.icon && <span className="text-muted">{props.icon}</span>}
         <span className="truncate font-semibold">{props.name}</span>
-        {props.rating && <span className="text-stone-500">({props.rating})</span>}
-        {props.note && <span className="animate-pulse text-xs text-stone-500">{props.note}</span>}
+        {props.rating && <span className="text-muted">({props.rating})</span>}
+        {props.note && <span className="animate-pulse text-xs text-muted">{props.note}</span>}
       </div>
       {c !== null && (
         <span
-          className={`rounded-md px-2.5 py-1 font-mono text-lg font-semibold tabular-nums ${props.active ? (c < 20000 ? 'bg-[var(--loss)] text-white' : 'bg-white text-stone-900 dark:bg-stone-100') : 'bg-black/10 text-stone-500 dark:bg-white/10'}`}
+          className={`rounded-md px-2.5 py-1 font-mono text-lg font-semibold tabular-nums ${props.active ? (c < 20000 ? 'bg-[var(--loss)] text-white' : 'bg-white text-stone-900 dark:bg-stone-100') : 'bg-black/10 text-muted dark:bg-white/10'}`}
         >
           {fmt(c)}
         </span>
