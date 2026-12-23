@@ -12,7 +12,7 @@ Eloholic is licensed under the GNU AGPL v3 or later (see `LICENSE`). It builds o
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) | Microsoft | MIT |
 | React, React Router, Dexie, Zustand, Recharts, Tailwind CSS | their authors | MIT / Apache-2.0 |
 | [Lucide](https://lucide.dev) icons | Lucide contributors | ISC |
-| [Source Serif 4](https://github.com/adobe-fonts/source-serif) font, via [Fontsource](https://fontsource.org) | Adobe (Frank Grießhammer) | SIL OFL 1.1 |
+| [Archivo](https://github.com/Omnibus-Type/Archivo) font, via [Fontsource](https://fontsource.org) | Omnibus-Type | SIL OFL 1.1 |
 | [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk), [ws](https://github.com/websockets/ws), [Zod](https://github.com/colinhacks/zod) (coach bridge) | their authors | MIT |
 
 Win-probability and accuracy formulas follow [lichess](https://github.com/lichess-org/lila) (AGPLv3).

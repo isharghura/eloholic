@@ -48,7 +48,7 @@ export default function Compare() {
     }
   }, [allGames, accounts, me, friend, timeClass, range, ratedOnly])
 
-  if (!allGames) return <div className="p-8 text-stone-500">Loading…</div>
+  if (!allGames) return <div className="p-8 text-muted">Loading…</div>
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4">
@@ -62,7 +62,7 @@ export default function Compare() {
             </option>
           ))}
         </select>
-        <span className="text-sm text-stone-500">vs</span>
+        <span className="text-sm text-muted">vs</span>
         {friends.length > 0 && (
           <select
             className="input"
@@ -108,7 +108,7 @@ export default function Compare() {
                 <button
                   key={r.id}
                   onClick={() => setRange(r.id)}
-                  className={`rounded px-2.5 py-1 text-sm ${range === r.id ? 'bg-white shadow-sm dark:bg-white/15' : 'text-stone-500'}`}
+                  className={`rounded px-2.5 py-1 text-sm ${range === r.id ? 'bg-white shadow-sm dark:bg-white/15' : 'text-muted'}`}
                 >
                   {r.label}
                 </button>
@@ -119,14 +119,14 @@ export default function Compare() {
             </label>
           </div>
           {myGames.length === 0 && accounts.length === 0 ? (
-            <div className="card p-10 text-center text-stone-500">
+            <div className="card p-10 text-center text-muted">
               <Link to="/" className="text-accent underline">
                 Import your own games
               </Link>{' '}
               first, then compare.
             </div>
           ) : theirGames.length === 0 && myGames.length === 0 ? (
-            <div className="card p-10 text-center text-stone-500">No games match these filters.</div>
+            <div className="card p-10 text-center text-muted">No games match these filters.</div>
           ) : (
             <CompareBody
               myGames={myGames}
@@ -163,7 +163,7 @@ function AddFriend({ onAdded }: { onAdded: (f: Account) => void }) {
     <form onSubmit={submit} className="card space-y-3 p-4">
       <div>
         <div className="font-semibold">Add a friend</div>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muted">
           Their games are imported into this browser and kept separate from yours: they won’t show up in your games, stats or puzzles.
         </p>
       </div>
@@ -174,7 +174,7 @@ function AddFriend({ onAdded }: { onAdded: (f: Account) => void }) {
               type="button"
               key={p}
               onClick={() => setPlatform(p)}
-              className={`rounded px-3 py-1 text-sm ${platform === p ? 'bg-white shadow-sm dark:bg-white/15' : 'text-stone-500'}`}
+              className={`rounded px-3 py-1 text-sm ${platform === p ? 'bg-white shadow-sm dark:bg-white/15' : 'text-muted'}`}
             >
               {platformName(p)}
             </button>
@@ -194,7 +194,7 @@ function AddFriend({ onAdded }: { onAdded: (f: Account) => void }) {
         </button>
       </div>
       {running && imp.progress && (
-        <div className="flex justify-between text-sm text-stone-500">
+        <div className="flex justify-between text-sm text-muted">
           <span>
             {imp.progress.phase} · {imp.progress.games} games
           </span>
@@ -203,7 +203,7 @@ function AddFriend({ onAdded }: { onAdded: (f: Account) => void }) {
           </button>
         </div>
       )}
-      {imp.error && <div className="text-sm text-red-500">{imp.error}</div>}
+      {imp.error && <div className="text-sm text-[var(--ink-blunder)]">{imp.error}</div>}
     </form>
   )
 }
@@ -219,7 +219,7 @@ function FriendBar({ friend, count }: { friend: Account; count: number }) {
   }
   const syncing = imp.running?.friend && imp.running.username === friend.username
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-stone-500">
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
       <span>
         {count.toLocaleString()} of {friend.username}’s {platformName(friend.platform)} games imported.
       </span>
@@ -229,7 +229,7 @@ function FriendBar({ friend, count }: { friend: Account; count: number }) {
       {confirming ? (
         <span className="flex items-center gap-2">
           Delete their {count} games from this browser?
-          <button className="font-semibold text-red-500 underline" onClick={remove}>
+          <button className="font-semibold text-[var(--ink-blunder)] underline" onClick={remove}>
             Remove
           </button>
           <button className="underline" onClick={() => setConfirming(false)}>
@@ -361,7 +361,7 @@ function CompareBody(props: {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-stone-500">
+                <tr className="text-left text-xs text-muted">
                   <th className="py-1 font-medium">Opening</th>
                   <th className="py-1 text-right font-medium">{me.name}</th>
                   <th className="py-1 text-right font-medium">{them.name}</th>
@@ -374,16 +374,16 @@ function CompareBody(props: {
                       <ColorDot color={o.color} /> {o.name}
                     </td>
                     <td className="py-1.5 text-right tabular-nums">
-                      {o.me.score.toFixed(0)}% <span className="text-stone-500">· {o.me.games}</span>
+                      {o.me.score.toFixed(0)}% <span className="text-muted">· {o.me.games}</span>
                     </td>
                     <td className="py-1.5 text-right tabular-nums">
-                      {o.them.score.toFixed(0)}% <span className="text-stone-500">· {o.them.games}</span>
+                      {o.them.score.toFixed(0)}% <span className="text-muted">· {o.them.games}</span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-1 text-[11px] text-stone-500">Score % · games</p>
+            <p className="mt-1 text-xs text-muted">Score % · games</p>
           </div>
         )}
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -455,7 +455,7 @@ function GlanceTable(props: {
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="text-left text-xs text-stone-500">
+        <tr className="text-left text-xs text-muted">
           <th className="py-1 font-medium" />
           <th className="py-1 text-right font-medium">
             <SeriesKey n={1} /> {me.name}
@@ -468,7 +468,7 @@ function GlanceTable(props: {
       <tbody>
         {rows.map((r) => (
           <tr key={r.label} className="border-t border-black/5 dark:border-white/5" title={r.hint}>
-            <td className="py-1.5 text-stone-500">{r.label}</td>
+            <td className="py-1.5 text-muted">{r.label}</td>
             <td className="py-1.5 text-right font-semibold tabular-nums">{r.a}</td>
             <td className="py-1.5 text-right font-semibold tabular-nums">{r.b}</td>
           </tr>
@@ -481,7 +481,7 @@ function GlanceTable(props: {
 const ScoreCell = ({ w }: { w: Wdl }) => (
   <span>
     {total(w) ? `${score(w).toFixed(1)}%` : '–'}{' '}
-    <span className="text-xs font-normal text-stone-500">
+    <span className="text-xs font-normal text-muted">
       <WdlText w={w} />
     </span>
   </span>
@@ -489,7 +489,7 @@ const ScoreCell = ({ w }: { w: Wdl }) => (
 
 const Sub = ({ v, n }: { v: string; n: number }) => (
   <span>
-    {v} <span className="text-xs font-normal text-stone-500">({n} games)</span>
+    {v} <span className="text-xs font-normal text-muted">({n} games)</span>
   </span>
 )
 
@@ -587,9 +587,9 @@ function RatingChart({ me, them, names }: { me: { date: number; rating: number }
 function PairedWdl({ label, a, b, names }: { label: string; a: Wdl; b: Wdl; names: [string, string] }) {
   const row = (name: string, w: Wdl) => (
     <div className="grid grid-cols-[6rem_1fr_7.5rem] items-center gap-3 text-sm">
-      <span className="truncate text-stone-500">{name}</span>
+      <span className="truncate text-muted">{name}</span>
       <WdlBar w={w} />
-      <span className="text-right text-xs tabular-nums text-stone-500">{total(w) ? `${score(w).toFixed(0)}% · ${total(w)} games` : '-'}</span>
+      <span className="text-right text-xs tabular-nums text-muted">{total(w) ? `${score(w).toFixed(0)}% · ${total(w)} games` : '-'}</span>
     </div>
   )
   return (
@@ -610,7 +610,7 @@ function HeadToHead({ h2h, friend }: { h2h: ReturnType<typeof headToHead>; frien
         <div className="space-y-3">
           <div className="flex items-baseline gap-3">
             <span className="text-2xl font-bold tabular-nums">{score(h2h.wdl).toFixed(0)}%</span>
-            <span className="text-sm text-stone-500">
+            <span className="text-sm text-muted">
               <WdlText w={h2h.wdl} /> in {h2h.games.length} games
             </span>
           </div>
@@ -629,14 +629,14 @@ function HeadToHead({ h2h, friend }: { h2h: ReturnType<typeof headToHead>; frien
 function OnlyList({ title, rows }: { title: string; rows: OpeningRow[] }) {
   return (
     <div>
-      <div className="mb-1 text-xs font-medium text-stone-500">{title}</div>
-      {rows.length === 0 && <div className="text-sm text-stone-500">-</div>}
+      <div className="mb-1 text-xs font-medium text-muted">{title}</div>
+      {rows.length === 0 && <div className="text-sm text-muted">-</div>}
       {rows.map((r) => (
         <div key={`${r.color}|${r.name}`} className="flex justify-between text-sm">
           <span className="truncate">
             <ColorDot color={r.color} /> {r.name}
           </span>
-          <span className="tabular-nums text-stone-500">
+          <span className="tabular-nums text-muted">
             {score(r.wdl).toFixed(0)}% · {r.games}
           </span>
         </div>
@@ -662,7 +662,7 @@ function ReviewCoverage({ me, them }: { me: Side; them: Side }) {
           </button>
         ))}
         {busy && (
-          <span className="text-stone-500">
+          <span className="text-muted">
             Reviewing {batch.done}/{batch.total}…
           </span>
         )}

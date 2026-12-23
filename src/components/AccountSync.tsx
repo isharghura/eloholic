@@ -34,7 +34,7 @@ function Progress() {
   const saved = useIsSaved()
   if (!imp.running || !saved(imp.running)) return null
   return (
-    <div className="flex items-center justify-between gap-3 text-sm text-stone-500">
+    <div className="flex items-center justify-between gap-3 text-sm text-muted">
       <span className="min-w-0 truncate">
         Refreshing {imp.queue && imp.queue.total > 1 && `${imp.queue.index + 1} of ${imp.queue.total}: `}
         {imp.running.username} ({site(imp.running)}){imp.progress && ` · ${imp.progress.games} games checked`}
@@ -64,7 +64,7 @@ function Outcome({ link = true }: { link?: boolean }) {
           )}
         </div>
       )}
-      {error && <div className="text-red-500">{error}</div>}
+      {error && <div className="text-[var(--ink-blunder)]">{error}</div>}
     </div>
   )
 }
@@ -87,7 +87,7 @@ export function SyncLine() {
   const fresh = !busy && imp.lastSync && imp.lastSync.newGames > 0 ? imp.lastSync.newGames : 0
 
   return (
-    <div className="space-y-1 text-sm text-stone-500">
+    <div className="space-y-1 text-sm text-muted">
       {busy && imp.running && saved(imp.running) ? (
         <Progress />
       ) : (
@@ -102,7 +102,7 @@ export function SyncLine() {
           </button>
         </div>
       )}
-      {error && <div className="text-red-500">{error}</div>}
+      {error && <div className="text-[var(--ink-blunder)]">{error}</div>}
     </div>
   )
 }
@@ -160,7 +160,7 @@ export function AccountChips({
           className={`chip shrink-0 whitespace-nowrap font-normal transition-colors ${
             on(a)
               ? 'bg-accent text-accent-ink'
-              : 'bg-black/5 text-stone-500 hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10'
+              : 'bg-black/5 text-muted hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10'
           }`}
         >
           <span className={`font-medium ${on(a) ? '' : 'text-stone-800 dark:text-stone-200'}`}>{a.username}</span> · {site(a)}
@@ -198,7 +198,7 @@ export function OtherSiteNudge({ onAdd }: { onAdd: (p: Account['platform']) => v
     setDismissed(true)
   }
   return (
-    <div className="flex items-center gap-2 text-sm text-stone-500">
+    <div className="flex items-center gap-2 text-sm text-muted">
       <span>
         Got a {siteName(other)} account too?{' '}
         <button type="button" className="text-accent underline" onClick={() => onAdd(other)}>

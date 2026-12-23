@@ -62,9 +62,9 @@ describe('playstyle', () => {
   })
 
   it('picks archetypes from traits', () => {
-    expect(archetypeOf({ aggression: 80, tactics: 60, solidity: 30, speed: 50, endgame: 50 })).toBe('gambler')
-    expect(archetypeOf({ aggression: 70, tactics: 60, solidity: 60, speed: 50, endgame: 50 })).toBe('sniper')
-    expect(archetypeOf({ aggression: 30, tactics: 40, solidity: 70, speed: 50, endgame: 50 })).toBe('professor')
-    expect(archetypeOf({ aggression: 40, tactics: 50, solidity: 50, speed: 50, endgame: 80 })).toBe('grinder')
+    expect(archetypeOf({ aggression: 80, tactics: 60, solidity: 30, speed: 50, endgame: 50 })).toBe('riskTaker')
+    expect(archetypeOf({ aggression: 70, tactics: 60, solidity: 60, speed: 50, endgame: 50 })).toBe('carefulAttacker')
+    expect(archetypeOf({ aggression: 30, tactics: 40, solidity: 70, speed: 50, endgame: 50 })).toBe('positional')
+    expect(archetypeOf({ aggression: 40, tactics: 50, solidity: 50, speed: 50, endgame: 80 })).toBe('endgame')
   })
 })

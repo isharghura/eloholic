@@ -52,13 +52,13 @@
       .wrap { display: flex; align-items: center; gap: 2px; font: 600 14px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
       a, button { all: unset; cursor: pointer; box-sizing: border-box; }
       a { display: flex; align-items: center; gap: 8px; padding: 10px 14px 10px 10px; border-radius: 10px 0 0 10px;
-          background: #1b1916; color: #f3ead8; box-shadow: 0 6px 20px rgba(0,0,0,.35); border: 1px solid rgba(243,234,216,.22); border-right: 0; }
-      a:hover { background: #2a2622; }
-      a:focus-visible, button:focus-visible { outline: 2px solid #f3ead8; outline-offset: 2px; }
+          background: #131416; color: #f4f4f2; box-shadow: 0 6px 20px rgba(0,0,0,.35); border: 1px solid rgba(244,244,242,.22); border-right: 0; }
+      a:hover { background: #1f2124; }
+      a:focus-visible, button:focus-visible { outline: 2px solid #f4f4f2; outline-offset: 2px; }
       img { width: 20px; height: 20px; border-radius: 5px; }
-      button { padding: 10px 10px; border-radius: 0 10px 10px 0; background: #1b1916; color: #a39b8c;
-               box-shadow: 0 6px 20px rgba(0,0,0,.35); border: 1px solid rgba(243,234,216,.22); border-left: 1px solid rgba(243,234,216,.12); }
-      button:hover { color: #f3ead8; background: #2a2622; }
+      button { padding: 10px 10px; border-radius: 0 10px 10px 0; background: #131416; color: #a9acb1;
+               box-shadow: 0 6px 20px rgba(0,0,0,.35); border: 1px solid rgba(244,244,242,.22); border-left: 1px solid rgba(244,244,242,.12); }
+      button:hover { color: #f4f4f2; background: #1f2124; }
     </style>
     <div class="wrap">
       <a target="_blank" rel="noopener" title="Free review: every move labelled, no daily limit">

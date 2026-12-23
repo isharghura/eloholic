@@ -12,7 +12,7 @@ export function Card(props: { title: string; note?: string; action?: React.React
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div>
           <h2 className="font-semibold">{props.title}</h2>
-          {props.note && <p className="text-xs text-stone-500">{props.note}</p>}
+          {props.note && <p className="text-xs text-muted">{props.note}</p>}
         </div>
         {props.action}
       </div>
@@ -25,15 +25,15 @@ export function Card(props: { title: string; note?: string; action?: React.React
 export function Figure(props: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-xs text-stone-500">{props.label}</div>
+      <div className="text-xs text-muted">{props.label}</div>
       <div className="font-display text-3xl font-semibold tabular-nums">{props.value}</div>
-      {props.sub && <div className="mt-0.5 text-xs text-stone-500">{props.sub}</div>}
+      {props.sub && <div className="mt-0.5 text-xs text-muted">{props.sub}</div>}
     </div>
   )
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="py-6 text-center text-sm text-stone-500">{children}</div>
+  return <div className="py-6 text-center text-sm text-muted">{children}</div>
 }
 
 export function ChartTip({ children }: { children: React.ReactNode }) {
@@ -65,7 +65,7 @@ export function WdlRow({ label, w }: { label: React.ReactNode; w: Wdl }) {
     <div className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 text-sm">
       <span className="truncate">{label}</span>
       <WdlBar w={w} />
-      <span className="w-28 text-right text-xs tabular-nums text-stone-500">
+      <span className="w-28 text-right text-xs tabular-nums text-muted">
         {total(w) ? `${score(w).toFixed(0)}% · ${total(w)} games` : '-'}
       </span>
     </div>
@@ -78,13 +78,13 @@ export function TermList({ title, m, tone }: { title: string; m: Map<string, num
   const sum = entries.reduce((s, [, n]) => s + n, 0) || 1
   return (
     <div>
-      <div className="mb-2 text-xs font-medium text-stone-500">{title}</div>
-      {entries.length === 0 && <div className="text-stone-500">-</div>}
+      <div className="mb-2 text-xs font-medium text-muted">{title}</div>
+      {entries.length === 0 && <div className="text-muted">-</div>}
       <div className="space-y-2">
         {entries.slice(0, 6).map(([k, n]) => (
           <div key={k} className="grid grid-cols-[1fr_auto] items-end gap-x-2" title={`${n} games (${((n / sum) * 100).toFixed(0)}%)`}>
             <span className="text-xs capitalize">{k}</span>
-            <span className="text-xs tabular-nums text-stone-500">{((n / sum) * 100).toFixed(0)}%</span>
+            <span className="text-xs tabular-nums text-muted">{((n / sum) * 100).toFixed(0)}%</span>
             <div className="col-span-2 mt-0.5 h-1 bg-black/5 dark:bg-white/5">
               <div className="h-full" style={{ width: `${(n / sum) * 100}%`, background: `var(--${tone})` }} />
             </div>

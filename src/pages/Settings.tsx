@@ -27,7 +27,7 @@ function Section(props: { title: string; children: React.ReactNode; note?: strin
     <section className="card space-y-4 p-5">
       <div>
         <h2 className="font-semibold">{props.title}</h2>
-        {props.note && <p className="text-sm text-stone-500">{props.note}</p>}
+        {props.note && <p className="text-sm text-muted">{props.note}</p>}
       </div>
       {props.children}
     </section>
@@ -39,7 +39,7 @@ function Row(props: { label: string; children: React.ReactNode; note?: string })
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
         <div className="text-sm font-medium">{props.label}</div>
-        {props.note && <div className="text-xs text-stone-500">{props.note}</div>}
+        {props.note && <div className="text-xs text-muted">{props.note}</div>}
       </div>
       <div className="max-w-full">{props.children}</div>
     </div>
@@ -196,7 +196,7 @@ export default function SettingsPage() {
             }}
           />
           <button
-            className="btn bg-red-500/10 text-red-600 hover:bg-red-500/20"
+            className="btn bg-red-500/10 text-[var(--ink-blunder)] hover:bg-red-500/20"
             onClick={async () => {
               if (!confirm('Delete all games, reviews and puzzles stored in this browser?')) return
               await clearAll()
@@ -210,13 +210,13 @@ export default function SettingsPage() {
             Reset settings
           </button>
         </div>
-        {dataMsg && <div className="text-sm text-stone-500">{dataMsg}</div>}
+        {dataMsg && <div className="text-sm text-muted">{dataMsg}</div>}
       </Section>
 
       <details className="card group p-5" open={window.location.hash === '#advanced'}>
         <summary className="cursor-pointer select-none">
           <h2 className="inline font-semibold">Advanced</h2>
-          <span className="ml-2 text-sm font-normal text-stone-500">Engine, analysis depth, human-move model, imports</span>
+          <span className="ml-2 text-sm font-normal text-muted">Engine, analysis depth, human-move model, imports</span>
         </summary>
         <div className="mt-5 space-y-6">
           <div className="space-y-4">
@@ -234,7 +234,7 @@ export default function SettingsPage() {
                     }`}
                   >
                     <div className="text-sm font-semibold">{info.label}</div>
-                    <div className="text-xs text-stone-500">{info.detail}</div>
+                    <div className="text-xs text-muted">{info.detail}</div>
                     {unavailable && <div className="mt-1 text-xs text-amber-600">This page isn't cross-origin isolated: falls back to single thread</div>}
                   </button>
                 )
@@ -339,7 +339,7 @@ function AccountsSettings() {
   return (
     <Section title="Accounts" note="Removing an account deletes its games, reviews and puzzles from this browser. Nothing changes on chess.com or lichess.">
       {accounts.length === 0 ? (
-        <p className="text-sm text-stone-500">No accounts imported yet.</p>
+        <p className="text-sm text-muted">No accounts imported yet.</p>
       ) : (
         <ul className="space-y-2">
           {accounts.map((a) => (
@@ -384,15 +384,15 @@ function AccountRow({ account, count }: { account: Account; count: number | unde
     <li className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <span>
         <span className="font-medium">{account.username}</span>{' '}
-        <span className="text-stone-500">
+        <span className="text-muted">
           {siteName(account.platform)}
           {games && ` · ${games}`}
         </span>
       </span>
       {confirming ? (
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-stone-500">Delete {games || 'its games'} from this browser?</span>
-          <button className="btn bg-red-500/10 text-red-600 hover:bg-red-500/20" disabled={busy} onClick={remove}>
+          <span className="text-muted">Delete {games || 'its games'} from this browser?</span>
+          <button className="btn bg-red-500/10 text-[var(--ink-blunder)] hover:bg-red-500/20" disabled={busy} onClick={remove}>
             {busy ? 'Removing…' : 'Remove'}
           </button>
           <button className="btn-ghost" disabled={busy} onClick={() => setConfirming(false)}>
@@ -423,7 +423,7 @@ function HumanMovesSettings() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold">Human moves (Maia-3)</h3>
-        <p className="text-sm text-stone-500">Maia predicts what players of a given rating actually play, not the best move. The model is downloaded once, then runs in your browser.</p>
+        <p className="text-sm text-muted">Maia predicts what players of a given rating actually play, not the best move. The model is downloaded once, then runs in your browser.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {(Object.keys(MAIA_MODELS) as MaiaModel[]).map((m) => (
@@ -435,8 +435,8 @@ function HumanMovesSettings() {
             }`}
           >
             <div className="text-sm font-semibold">{MAIA_MODELS[m].label}</div>
-            <div className="text-xs text-stone-500">{MAIA_MODELS[m].detail}</div>
-            <div className="mt-1 text-xs text-stone-500">{cached[m] ? 'Downloaded' : 'Not downloaded yet'}</div>
+            <div className="text-xs text-muted">{MAIA_MODELS[m].detail}</div>
+            <div className="mt-1 text-xs text-muted">{cached[m] ? 'Downloaded' : 'Not downloaded yet'}</div>
           </button>
         ))}
       </div>
@@ -462,7 +462,7 @@ function HumanMovesSettings() {
         >
           Delete downloaded models
         </button>
-        {status.error && <span className="text-sm text-red-500">{status.error}</span>}
+        {status.error && <span className="text-sm text-[var(--ink-blunder)]">{status.error}</span>}
       </div>
     </div>
   )
@@ -505,7 +505,7 @@ function RemindersSettings() {
           }}
         />
       </Row>
-      {msg && <p className="text-sm text-stone-500">{msg}</p>}
+      {msg && <p className="text-sm text-muted">{msg}</p>}
     </Section>
   )
 }

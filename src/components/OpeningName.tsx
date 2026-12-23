@@ -6,7 +6,7 @@ export function OpeningName({ fens, className = '', reserve = false }: { fens: r
   const opening = useOpening(fens)
   if (!opening) return reserve ? <div className={`h-4 ${className}`} aria-hidden /> : null
   return (
-    <div className={`truncate text-xs text-stone-500 ${className}`} title={`${opening.eco} · ${opening.name}`} data-testid="opening-name">
+    <div className={`truncate text-xs text-muted ${className}`} title={`${opening.eco} · ${opening.name}`} data-testid="opening-name">
       <span className="font-semibold tabular-nums">{opening.eco}</span> · {opening.name}
     </div>
   )

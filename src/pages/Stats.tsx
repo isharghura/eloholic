@@ -56,10 +56,10 @@ export default function Stats() {
     )
   }, [allGames, accounts, account, timeClass, range, ratedOnly])
 
-  if (!allGames) return <div className="p-8 text-stone-500">Loading…</div>
+  if (!allGames) return <div className="p-8 text-muted">Loading…</div>
   if (games.length === 0 && allGames.length === 0)
     return (
-      <div className="mx-auto max-w-xl p-10 text-center text-stone-500">
+      <div className="mx-auto max-w-xl p-10 text-center text-muted">
         No games yet.{' '}
         <Link to="/" className="text-accent underline">
           Import your games
@@ -72,7 +72,7 @@ export default function Stats() {
     <div className="mx-auto max-w-6xl space-y-8 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold">Stats</h1>
-        <Link to="/compare" className="mr-auto ml-2 text-sm text-stone-500 underline hover:text-stone-900 dark:hover:text-stone-100">
+        <Link to="/compare" className="mr-auto ml-2 text-sm text-muted underline hover:text-stone-900 dark:hover:text-stone-100">
           Compare with a friend
         </Link>
         <select className="input" value={account} onChange={(e) => setAccount(e.target.value)}>
@@ -96,7 +96,7 @@ export default function Stats() {
             <button
               key={r.id}
               onClick={() => setRange(r.id)}
-              className={`rounded px-2.5 py-1 text-sm ${range === r.id ? 'bg-white shadow-sm dark:bg-white/15' : 'text-stone-500'}`}
+              className={`rounded px-2.5 py-1 text-sm ${range === r.id ? 'bg-white shadow-sm dark:bg-white/15' : 'text-muted'}`}
             >
               {r.label}
             </button>
@@ -107,7 +107,7 @@ export default function Stats() {
         </label>
       </div>
       {games.length === 0 ? (
-        <div className="card p-10 text-center text-stone-500">No games match these filters.</div>
+        <div className="card p-10 text-center text-muted">No games match these filters.</div>
       ) : (
         <StatsBody games={games} analyses={analyses} timeClass={timeClass} />
       )}
@@ -166,7 +166,7 @@ function StatsBody({ games, analyses, timeClass }: { games: GameRecord[]; analys
                   <button
                     key={t}
                     onClick={() => setRatingTc(t)}
-                    className={`capitalize ${tc === t ? 'font-semibold underline decoration-2 underline-offset-4' : 'text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'}`}
+                    className={`capitalize ${tc === t ? 'font-semibold underline decoration-2 underline-offset-4' : 'text-muted hover:text-stone-900 dark:hover:text-stone-100'}`}
                   >
                     {t}
                   </button>
@@ -273,7 +273,7 @@ function StatsBody({ games, analyses, timeClass }: { games: GameRecord[]; analys
               <Bar dataKey="seconds" fill="var(--series-1)" radius={[2, 2, 0, 0]} maxBarSize={24} />
             </BarChart>
           </ResponsiveContainer>
-          <p className="mt-2 text-sm text-stone-500">
+          <p className="mt-2 text-sm text-muted">
             Lost on time <b className="text-stone-900 dark:text-stone-100">{time.timeouts}</b> {time.timeouts === 1 ? 'time' : 'times'}
             {mistakes.analysed > 0 && (
               <>
@@ -350,7 +350,7 @@ function OpeningTable(props: {
   return (
     <table className="w-full table-fixed text-sm">
       <thead>
-        <tr className="text-left text-xs text-stone-500">
+        <tr className="text-left text-xs text-muted">
           <th className="pb-2 font-medium">Opening</th>
           <th className="w-12 pb-2 text-right font-medium sm:w-14">Games</th>
           <th className="hidden w-20 pb-2 pl-3 font-medium sm:table-cell">Results</th>
@@ -381,7 +381,7 @@ function OpeningTable(props: {
                 <WdlBar w={r.wdl} />
               </td>
               <td className="py-1.5 text-right tabular-nums">{score(r.wdl).toFixed(0)}%</td>
-              <td className="py-1.5 text-right tabular-nums text-stone-500">
+              <td className="py-1.5 text-right tabular-nums text-muted">
                 {r.accuracy ? r.accuracy.toFixed(0) : '–'}
               </td>
             </tr>
@@ -397,7 +397,7 @@ function OpeningTable(props: {
                           <span className="truncate" title={name}>
                             {name.split(':')[1]?.trim() || name}
                           </span>
-                          <span className="tabular-nums text-stone-500">{v.games}</span>
+                          <span className="tabular-nums text-muted">{v.games}</span>
                           <WdlBar w={v.wdl} />
                           <span className="w-9 text-right tabular-nums">{score(v.wdl).toFixed(0)}%</span>
                         </div>
@@ -437,7 +437,7 @@ function RepertoireExplorer(props: { games: GameRecord[]; color: 'white' | 'blac
     <Card
       title={`Your moves as ${props.color === 'white' ? 'White' : 'Black'}${props.family ? ` · ${props.family}` : ''}`}
       action={
-        <button className="text-xs text-stone-500 hover:underline" onClick={props.onClose}>
+        <button className="text-xs text-muted hover:underline" onClick={props.onClose}>
           Close
         </button>
       }
@@ -453,7 +453,7 @@ function RepertoireExplorer(props: { games: GameRecord[]; color: 'white' | 'blac
           </button>
         ))}
       </div>
-      <div className="mb-2 text-xs text-stone-500">
+      <div className="mb-2 text-xs text-muted">
         {node.games} games reach this position · {myTurn ? 'your move' : "opponent's move"}
       </div>
       {children.length === 0 ? (
@@ -467,7 +467,7 @@ function RepertoireExplorer(props: { games: GameRecord[]; color: 'white' | 'blac
               className="grid w-full grid-cols-[4.5rem_4rem_1fr_3rem] items-center gap-3 rounded px-2 py-1 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5"
             >
               <span className="font-mono font-semibold">{c.san}</span>
-              <span className="tabular-nums text-stone-500">
+              <span className="tabular-nums text-muted">
                 {c.games} <span className="text-xs">({((c.games / node.games) * 100).toFixed(0)}%)</span>
               </span>
               <WdlBar w={c.wdl} />
@@ -494,7 +494,7 @@ function ReviewInsights({ games, mistakes }: { games: GameRecord[]; mistakes: Re
       note={`From ${mistakes.analysed} reviewed game${mistakes.analysed === 1 ? '' : 's'} of ${games.length}. Reviews run in your browser.`}
       action={
         running ? (
-          <div className="flex items-center gap-2 text-xs text-stone-500">
+          <div className="flex items-center gap-2 text-xs text-muted">
             Reviewing {batch.done}/{batch.total}…
             <button className="underline" onClick={batch.cancel}>
               Stop
@@ -511,7 +511,7 @@ function ReviewInsights({ games, mistakes }: { games: GameRecord[]; mistakes: Re
         )
       }
     >
-      {batch.error && <div className="mb-2 text-sm text-red-500">{batch.error}</div>}
+      {batch.error && <div className="mb-2 text-sm text-[var(--ink-blunder)]">{batch.error}</div>}
       {mistakes.analysed === 0 && mistakes.accuracyTrend.length === 0 ? (
         <Empty>Review some games to see where you lose points.</Empty>
       ) : (
@@ -519,19 +519,19 @@ function ReviewInsights({ games, mistakes }: { games: GameRecord[]; mistakes: Re
           {mistakes.analysed > 0 && (
             <>
               <div>
-                <div className="mb-1 text-xs text-stone-500">Per game</div>
+                <div className="mb-1 text-xs text-muted">Per game</div>
                 <div className="grid grid-cols-4 gap-3">
                   {(['inaccuracy', 'mistake', 'miss', 'blunder'] as const).map((c) => (
                     <div key={c} className="border-t-2 pt-1" style={{ borderColor: `var(--color-${c})` }}>
                       <div className="text-xl font-semibold tabular-nums">{mistakes.perGame[c].toFixed(1)}</div>
-                      <div className="text-xs capitalize text-stone-500">{c === 'miss' ? 'misses' : c === 'inaccuracy' ? 'inaccuracies' : `${c}s`}</div>
+                      <div className="text-xs capitalize text-muted">{c === 'miss' ? 'misses' : c === 'inaccuracy' ? 'inaccuracies' : `${c}s`}</div>
                     </div>
                   ))}
                 </div>
               </div>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-stone-500">
+                  <tr className="text-left text-xs text-muted">
                     <th className="pb-1 font-normal">Phase</th>
                     <th className="pb-1 text-right font-normal" title="Average move accuracy in this phase">
                       Accuracy
@@ -564,7 +564,7 @@ function ReviewInsights({ games, mistakes }: { games: GameRecord[]; mistakes: Re
             </>
           )}
           <div>
-            <div className="mb-1 text-xs font-medium text-stone-500">Accuracy per game</div>
+            <div className="mb-1 text-xs font-medium text-muted">Accuracy per game</div>
             {mistakes.accuracyTrend.length < 2 ? (
               <Empty>Need at least two games with accuracy.</Empty>
             ) : (

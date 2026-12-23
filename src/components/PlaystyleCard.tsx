@@ -48,7 +48,7 @@ export function PlaystyleCard({ style }: { style: Playstyle | null }) {
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
           {data.map((d) => (
             <div key={d.key} className="contents" title={TRAIT_HELP[d.key]}>
-              <dt className="text-stone-500">{d.trait}</dt>
+              <dt className="text-muted">{d.trait}</dt>
               <dd className="text-right tabular-nums">{d.value}</dd>
             </div>
           ))}

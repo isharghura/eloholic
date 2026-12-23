@@ -38,8 +38,8 @@ export function ReviewSummary(props: {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-center text-lg font-bold tracking-tight">The Autopsy</h2>
-      <div className="-mt-3 text-center text-xs text-stone-500">
+      <h2 className="text-center text-lg font-bold tracking-tight">Summary</h2>
+      <div className="-mt-3 text-center text-xs text-muted">
         {summary.opening ? `${summary.opening.eco} · ${summary.opening.name}` : 'Unknown opening'} ·{' '}
         <span className="whitespace-nowrap">
           {formatDate(game.date)}
@@ -54,7 +54,7 @@ export function ReviewSummary(props: {
         <div />
         <PlayerHead game={game} side="b" />
         <AccuracyRing value={summary.accuracy.white} side="w" />
-        <div className="text-center text-xs text-stone-500">Accuracy</div>
+        <div className="text-center text-xs text-muted">Accuracy</div>
         <AccuracyRing value={summary.accuracy.black} side="b" />
       </div>
 
@@ -81,7 +81,7 @@ export function ReviewSummary(props: {
         })}
         {hidden > 0 && (
           <button
-            className="mt-1 flex w-full items-center justify-center gap-1 rounded-md py-1 text-xs text-stone-500 hover:bg-black/5 dark:hover:bg-white/5"
+            className="mt-1 flex w-full items-center justify-center gap-1 rounded-md py-1 text-xs text-muted hover:bg-black/5 dark:hover:bg-white/5"
             onClick={() => setShowAll(!showAll)}
             aria-expanded={showAll}
           >
@@ -131,7 +131,7 @@ export function ReviewSummary(props: {
                         {CLASS_PHRASE[m.cls]}
                       </span>
                     </span>
-                    <span className="block truncate text-xs text-stone-500">{momentDetail(m, myColor)}</span>
+                    <span className="block truncate text-xs text-muted">{momentDetail(m, myColor)}</span>
                   </span>
                   <ChevronRight size={16} className="shrink-0 text-stone-400" aria-hidden />
                 </button>
@@ -183,7 +183,7 @@ function PlayerHead({ game, side }: { game: GameRecord; side: 'w' | 'b' }) {
       <div className="max-w-full truncate text-sm font-semibold" title={player.name}>
         {player.name}
       </div>
-      <div className="text-[11px] text-stone-500">
+      <div className="text-xs text-muted">
         {player.rating ?? '–'}
         {you && <span className="ml-1 rounded bg-accent/20 px-1 font-semibold text-accent">you</span>}
       </div>
@@ -200,7 +200,7 @@ function AccuracyRing({ value, side }: { value: number | null; side: 'w' | 'b' }
   return (
     <div className="relative mx-auto h-[76px] w-[76px]">
       <svg viewBox="0 0 76 76" className="h-full w-full -rotate-90" aria-hidden>
-        <circle cx="38" cy="38" r={r} fill={side === 'w' ? '#fff' : '#2b2a27'} stroke="currentColor" strokeWidth="7" className="text-black/10 dark:text-white/10" />
+        <circle cx="38" cy="38" r={r} fill={side === 'w' ? '#fff' : '#26282b'} stroke="currentColor" strokeWidth="7" className="text-black/10 dark:text-white/10" />
         <circle cx="38" cy="38" r={r} fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${frac * c} ${c}`} />
       </svg>
       <div className={`absolute inset-0 flex items-center justify-center text-xl font-extrabold tabular-nums ${side === 'w' ? 'text-stone-900' : 'text-white'}`}>
@@ -220,7 +220,7 @@ function RatingPill({ accuracy, listed, side }: { accuracy: number | null; liste
   return (
     <div
       className={`rounded-lg text-center font-bold tabular-nums ${exact ? 'py-1.5 text-base' : 'py-2 text-xs'} ${
-        side === 'w' ? 'bg-white text-stone-900 ring-1 ring-black/10' : 'bg-[#403d39] text-white'
+        side === 'w' ? 'bg-white text-stone-900 ring-1 ring-black/10' : 'bg-[var(--black-side)] text-white'
       }`}
       title={
         rating === null
@@ -236,7 +236,7 @@ function RatingPill({ accuracy, listed, side }: { accuracy: number | null; liste
 }
 
 function PhaseCell({ value }: { value: number | null }) {
-  if (value === null) return <div className="text-center text-stone-500">–</div>
+  if (value === null) return <div className="text-center text-muted">–</div>
   const grade = phaseGrade(value)
   return (
     <div className="flex justify-center" title={`${value.toFixed(0)}% accuracy (${CLASS_META[grade].label.toLowerCase()})`}>

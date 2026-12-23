@@ -52,21 +52,21 @@ export function GameRow({
         <div className="truncate">
           <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-white ring-1 ring-black/30" />
           <span className={game.userColor === 'white' ? 'font-semibold' : ''}>{game.white.name}</span>
-          {game.white.rating && <span className="text-stone-500"> {game.white.rating}</span>}
+          {game.white.rating && <span className="text-muted"> {game.white.rating}</span>}
         </div>
         <div className="truncate">
           <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-stone-800 ring-1 ring-black/30" />
           <span className={game.userColor === 'black' ? 'font-semibold' : ''}>{game.black.name}</span>
-          {game.black.rating && <span className="text-stone-500"> {game.black.rating}</span>}
+          {game.black.rating && <span className="text-muted"> {game.black.rating}</span>}
         </div>
       </div>
-      <div className="hidden min-w-0 text-sm text-stone-500 sm:block">
+      <div className="hidden min-w-0 text-sm text-muted sm:block">
         <div className="truncate">{game.opening ?? '-'}</div>
         <div className="text-xs">
           {game.timeClass} · {Math.ceil(game.plies / 2)} moves · {game.platform === 'chesscom' ? 'chess.com' : game.platform}
         </div>
       </div>
-      <div className="text-right text-xs text-stone-500 sm:w-40">
+      <div className="text-right text-xs text-muted sm:w-40">
         <div className="flex items-center justify-end gap-1.5">
           {fresh && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Not opened yet" aria-label="Not opened yet" />}
           {/* Pasted PGNs often carry only a date (stored as midnight), so their time would be made up. */}

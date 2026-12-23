@@ -50,7 +50,7 @@ export default function Open() {
           </Link>
         </>
       ) : (
-        <p className="text-stone-500">Opening your game…</p>
+        <p className="text-muted">Opening your game…</p>
       )}
     </div>
   )

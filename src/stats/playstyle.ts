@@ -17,16 +17,16 @@ export interface Traits {
   endgame: number
 }
 
-export type Archetype = 'berserker' | 'gambler' | 'sniper' | 'professor' | 'fortress' | 'grinder' | 'improviser'
+export type Archetype = 'attacker' | 'riskTaker' | 'carefulAttacker' | 'positional' | 'defender' | 'endgame' | 'allRounder'
 
 export const ARCHETYPES: Record<Archetype, { name: string; blurb: string }> = {
-  berserker: { name: 'The Berserker', blurb: 'All gas, no brakes. You attack first and count the pieces later.' },
-  gambler: { name: 'The Gambler', blurb: 'You throw material at the problem, and sometimes the problem is your own king.' },
-  sniper: { name: 'The Sniper', blurb: 'Aggressive but careful: you attack only once the tactics check out.' },
-  professor: { name: 'The Professor', blurb: 'Quiet, positional chess. You win with small edges and good structure.' },
-  fortress: { name: 'The Fortress', blurb: 'Safety first. Castled early, few weaknesses, and very hard to break.' },
-  grinder: { name: 'The Grinder', blurb: 'You come alive when the queens come off. Long endgames are your home turf.' },
-  improviser: { name: 'The Improviser', blurb: 'No fixed plan, plenty of surprises, for you and for your opponent.' },
+  attacker: { name: 'All-out attacker', blurb: 'You attack early and accept risk to do it.' },
+  riskTaker: { name: 'Risk taker', blurb: 'You give up material for the initiative, sometimes at the cost of your own king.' },
+  carefulAttacker: { name: 'Careful attacker', blurb: 'You attack, but only once the tactics work.' },
+  positional: { name: 'Positional player', blurb: 'You play quiet moves and win with small edges and good structure.' },
+  defender: { name: 'Solid defender', blurb: 'You castle early, leave few weaknesses and are hard to break down.' },
+  endgame: { name: 'Endgame player', blurb: 'You play your best chess in long endgames.' },
+  allRounder: { name: 'All-rounder', blurb: 'No single trait stands out in your games.' },
 }
 
 export interface Playstyle {
@@ -46,10 +46,10 @@ function scale(x: number, lo: number, hi: number) {
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN)
 
 /**
- * A fun profile of how you play. Move-based traits come from every game's PGN;
+ * A profile of how you play. Move-based traits come from every game's PGN;
  * tactics, solidity and endgame need reviewed games and stay at 50 without them.
- * The ranges below are rough club-level norms, so treat the result as a horoscope
- * with an engine.
+ * The ranges below are rough club-level norms, so treat the result as a
+ * rough guide.
  */
 export function playstyle(games: GameRecord[], analyses: Map<string, AnalysisRecord>, maxReviewed = 100): Playstyle | null {
   const mine = games.filter((g) => g.userColor)
@@ -153,11 +153,11 @@ export function playstyle(games: GameRecord[], analyses: Map<string, AnalysisRec
 }
 
 export function archetypeOf(t: Traits): Archetype {
-  if (t.endgame >= 70 && t.endgame >= t.aggression) return 'grinder'
+  if (t.endgame >= 70 && t.endgame >= t.aggression) return 'endgame'
   if (t.aggression >= 55) {
-    if (t.solidity >= 55) return 'sniper'
-    return t.solidity < 35 ? 'gambler' : 'berserker'
+    if (t.solidity >= 55) return 'carefulAttacker'
+    return t.solidity < 35 ? 'riskTaker' : 'attacker'
   }
-  if (t.solidity >= 55) return t.tactics < 50 ? 'professor' : 'fortress'
-  return 'improviser'
+  if (t.solidity >= 55) return t.tactics < 50 ? 'positional' : 'defender'
+  return 'allRounder'
 }

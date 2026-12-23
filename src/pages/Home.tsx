@@ -10,6 +10,7 @@ import { db, type GameRecord } from '../db/db'
 import { useImport } from '../import/importStore'
 import { gameFromPgn } from '../import/pgn'
 import { SAMPLE_PGN } from '../import/sample'
+import { SampleReview } from '../components/SampleReview'
 import { loadBook } from '../openings/book'
 import { accountKey, otherPlatform, useSettings, type Account } from '../settings'
 import { isFriendGame, ownerKey } from '../import/owner'
@@ -39,29 +40,26 @@ export default function Home() {
   return returning ? <Returning games={recent} /> : <Welcome />
 }
 
-/** First visit: what this is, and one box to type your username into. */
+/** First visit: the username box, beside a real reviewed game to play through. */
 function Welcome() {
   const [pgnOpen, setPgnOpen] = useState(false)
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-4 py-10">
-      <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Free game review for everyone</h1>
-        <p className="text-stone-500">
-          Import your games from chess.com or lichess, see where you went wrong, and train on your own mistakes. Stockfish runs in your
-          browser, so there's no account, no daily limit and nothing to pay.
-        </p>
-      </div>
-      <AccountForm />
-      {pgnOpen ? (
-        <PgnForm />
-      ) : (
-        <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-stone-500">
-          <button type="button" className="underline" onClick={() => setPgnOpen(true)}>
+    <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-10 p-4 pt-8 pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,min(30rem,calc(100dvh-15rem)))] lg:items-center lg:pt-10">
+      <div className="space-y-6">
+        <div className="space-y-3">
+          <h1 className="text-4xl leading-[1.08] font-semibold sm:text-5xl">Review every game you play, free.</h1>
+          <p className="max-w-lg text-lg text-muted">See each mistake, find the better move, then practise it. No account and no daily limit.</p>
+        </div>
+        <AccountForm />
+        {pgnOpen ? (
+          <PgnForm />
+        ) : (
+          <button type="button" className="text-sm text-muted underline" onClick={() => setPgnOpen(true)}>
             Paste a PGN instead
           </button>
-          <SampleGameButton />
-        </div>
-      )}
+        )}
+      </div>
+      <SampleReview action={<SampleGameButton />} />
     </div>
   )
 }
@@ -73,7 +71,7 @@ function SampleGameButton() {
   return (
     <button
       type="button"
-      className="underline disabled:opacity-60"
+      className="btn-ghost"
       disabled={busy}
       onClick={async () => {
         setBusy(true)
@@ -84,7 +82,7 @@ function SampleGameButton() {
         navigate(`/review/${encodeURIComponent(g.id)}`)
       }}
     >
-      Or try it on Morphy's Opera Game
+      Open the full review
     </button>
   )
 }
@@ -150,7 +148,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
     <div className="mx-auto max-w-4xl space-y-8 p-4 py-6 sm:py-8">
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-          <div className="space-y-0.5">
+          <div className="min-w-0 max-w-full space-y-0.5">
             <h1 className="font-display text-2xl font-semibold">Your latest games</h1>
             <SyncLine />
           </div>
@@ -178,7 +176,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
           <div className="card divide-y divide-black/5 dark:divide-white/5">
             {days.map(({ label, games: dayGames }) => (
               <div key={label}>
-                <div className="bg-black/[0.02] px-4 py-1.5 text-xs font-medium text-stone-500 dark:bg-white/[0.02]">{label}</div>
+                <div className="bg-black/[0.02] px-4 py-1.5 text-xs font-medium text-muted dark:bg-white/[0.02]">{label}</div>
                 <div className="divide-y divide-black/5 dark:divide-white/5">
                   {dayGames.map((g) => (
                     <GameRow
@@ -195,7 +193,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
             ))}
           </div>
         ) : (
-          <div className="card flex flex-wrap items-center justify-between gap-3 p-5 text-sm text-stone-500">
+          <div className="card flex flex-wrap items-center justify-between gap-3 p-5 text-sm text-muted">
             <span>
               {games === undefined || syncing
                 ? 'Fetching your games…'
@@ -228,7 +226,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
       <HomeWeek />
 
       <section className="space-y-3">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-500">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
           <button type="button" className={`underline ${pgnOpen ? 'text-stone-900 dark:text-stone-100' : ''}`} onClick={() => setPgnOpen((o) => !o)}>
             Paste a PGN
           </button>
@@ -247,7 +245,7 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
 /** "Added magnus · 16 new games. Show them" after adding an account: its games may be older than the newest ten. */
 function AddedLine({ account, newGames, onShow, onClose }: { account: Account; newGames: number; onShow: () => void; onClose: () => void }) {
   return (
-    <div className="flex items-center gap-2 text-sm text-stone-500">
+    <div className="flex items-center gap-2 text-sm text-muted">
       <span>
         Added <span className="font-medium text-stone-800 dark:text-stone-200">{account.username}</span>
         {newGames > 0 ? ` · ${newGames} new ${newGames === 1 ? 'game' : 'games'}. ` : ' · no new games found.'}
@@ -316,7 +314,7 @@ function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
         aria-label="PGN"
       />
       <div className="flex items-center justify-between">
-        <span className="text-sm text-red-500">{pgnError}</span>
+        <span className="text-sm text-[var(--ink-blunder)]">{pgnError}</span>
         <button className="btn-primary" disabled={!pgn.trim()} onClick={doPgn}>
           Review this game
         </button>

@@ -1,18 +1,34 @@
 @import 'tailwindcss';
 @import '@lichess-org/chessground/assets/chessground.base.css';
-@import '@fontsource-variable/source-serif-4';
+@import '@fontsource-variable/archivo/wdth.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-muted: var(--muted);
+  /* The sticky bars: the page colour, slightly see-through. */
+  --color-bar: color-mix(in srgb, var(--page) 94%, transparent);
 }
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* Headings and headline numbers. */
-  --font-display: 'Source Serif 4 Variable', Georgia, serif;
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Headings and headline numbers: the same face, set wide and heavy (see .font-display). */
+  --font-display: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Neutral greys in place of Tailwind's warm stone, so the board is the only warm thing on screen. */
+  --color-stone-100: #f4f4f2;
+  --color-stone-200: #e2e3e4;
+  --color-stone-300: #cbcdd0;
+  --color-stone-400: #9a9da2;
+  --color-stone-600: #4d4f52;
+  --color-stone-800: #26282b;
+  --color-stone-900: #17181a;
+  /* Small text a step up from Tailwind's 12/14px: most of the app is set in these two. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
   --color-brilliant: #2a9486;
   --color-great: #4a759a;
   --color-best: #76a03a;
@@ -31,8 +47,12 @@
 }
 
 h1,
-h2 {
+h2,
+.font-display {
   font-family: var(--font-display);
+  font-weight: 750;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
 }
 
 html,
@@ -42,7 +62,8 @@ body,
 }
 
 body {
-  @apply bg-stone-100 text-stone-900 antialiased dark:bg-[#1f1e1c] dark:text-stone-100;
+  @apply text-stone-900 antialiased dark:text-stone-100;
+  background: var(--page);
   /* viewport-fit=cover: keep content out from under the notch when a phone is on its side. */
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -166,24 +187,34 @@ cg-board square.hint { background-color: rgba(60, 140, 220, 0.45); }
   @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-accent text-accent-ink hover:brightness-110;
+  @apply btn bg-accent text-accent-ink hover:opacity-90;
 }
 @utility btn-ghost {
   @apply btn bg-black/5 hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10;
 }
 @utility card {
-  @apply rounded-lg bg-white ring-1 ring-black/10 dark:bg-[#262522] dark:ring-white/5;
+  @apply rounded-lg;
+  background: var(--card);
 }
 @utility input {
-  @apply rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-accent dark:border-white/10 dark:bg-[#1f1e1c];
+  @apply rounded-md border border-black/20 px-3 py-2 text-sm outline-none focus:border-accent dark:border-white/10;
+  background: var(--field);
 }
 @utility chip {
   @apply rounded-md px-2 py-1 text-xs font-medium;
 }
 
-/* ---------- Charts: slot 1 is the brand's stout / foam, slot 2 a slate blue for a second player ---------- */
+/* ---------- Colours: black, white and grey, so the board and the move labels carry the colour ---------- */
 :root {
-  --series-1: #5a4130;
+  --page: #ececea;
+  --card: #ffffff;
+  --field: #f6f6f4;
+  /* Secondary text, 4.5:1 or better on the page and on cards. */
+  --muted: #5b5c5e;
+  /* Black's side of the eval bar, the graph and engine scores. */
+  --black-side: #3b3d41;
+  /* Charts: slot 1 is ink, slot 2 a slate blue for a second player. */
+  --series-1: #17181a;
   --series-2: #3c78b4;
   --chart-grid: rgba(0, 0, 0, 0.08);
   --chart-text: #666666;
@@ -194,33 +225,37 @@ cg-board square.hint { background-color: rgba(60, 140, 220, 0.45); }
   --card-surface: #ffffff;
   /* Result chips and puzzle feedback: a soft tint, the text carries the colour (4.5:1 on the tint). */
   --chip-win-bg: rgba(111, 158, 63, 0.16);
-  --chip-win-ink: #4f7a26;
+  --chip-win-ink: #456c20;
   --chip-draw-bg: rgba(120, 113, 108, 0.12);
   --chip-draw-ink: #57534e;
   --chip-loss-bg: rgba(166, 47, 43, 0.12);
   --chip-loss-ink: #a62f2b;
   /* The ledge under the main call-to-action buttons: a darker shade of the accent. */
-  --accent-ledge: #2a1d13;
-  /* Brand accent: stout and foam. Dark brown on light backgrounds, foam cream on dark ones. */
-  --accent: #4a3524;
-  --accent-ink: #f6efe0;
+  --accent-ledge: #6b6d70;
+  /* The accent is ink: near-black on light backgrounds, near-white on dark ones. */
+  --accent: #17181a;
+  --accent-ink: #ffffff;
   /* Native checkboxes, radios and sliders. */
   accent-color: var(--accent);
   /* Move-class text: the badge colour darkened just enough for 4.5:1 on the page. */
-  --ink-brilliant: #237c70;
-  --ink-great: #497498;
-  --ink-best: #59792c;
-  --ink-excellent: #59792c;
-  --ink-good: #6b7449;
-  --ink-book: #8a6545;
-  --ink-forced: #776f65;
-  --ink-inaccuracy: #8f681f;
-  --ink-mistake: #a95b26;
-  --ink-miss: #bf4664;
+  --ink-brilliant: #1e6c61;
+  --ink-great: #3e6381;
+  --ink-best: #4f6b27;
+  --ink-excellent: #4f6b27;
+  --ink-good: #5d653f;
+  --ink-book: #78583c;
+  --ink-forced: #655e56;
+  --ink-inaccuracy: #815e1c;
+  --ink-mistake: #934f21;
+  --ink-miss: #a23c55;
   --ink-blunder: #a62f2b;
 }
 .dark {
-  --series-1: #e6d8bd;
+  --page: #131416;
+  --card: #1f2124;
+  --field: #131416;
+  --muted: #a9acb1;
+  --series-1: #f4f4f2;
   --series-2: #6fa3d8;
   --chart-grid: rgba(255, 255, 255, 0.08);
   --chart-text: #9c9c9c;
@@ -228,28 +263,28 @@ cg-board square.hint { background-color: rgba(60, 140, 220, 0.45); }
   --win: #72a742;
   --draw: #5c5853;
   --loss: #e0605b;
-  --card-surface: #262522;
+  --card-surface: #1f2124;
   --chip-win-bg: rgba(118, 160, 58, 0.22);
   --chip-win-ink: #9cc45f;
   --chip-draw-bg: rgba(168, 162, 158, 0.18);
   --chip-draw-ink: #c9c4bf;
   --chip-loss-bg: rgba(224, 96, 91, 0.2);
   --chip-loss-ink: #ef8a84;
-  --accent-ledge: #b3a68b;
-  --accent: #f3ead8;
-  --accent-ink: #1b1916;
+  --accent-ledge: #9b9c9e;
+  --accent: #f4f4f2;
+  --accent-ink: #131416;
   /* Lightened for 4.5:1 on the dark page; Blunder is also more saturated so it stays apart from Miss. */
-  --ink-brilliant: #2a9486;
-  --ink-great: #5c8ab1;
-  --ink-best: #76a03a;
-  --ink-excellent: #76a03a;
-  --ink-good: #7f8a57;
-  --ink-book: #aa7d55;
-  --ink-forced: #8d8479;
+  --ink-brilliant: #4aa498;
+  --ink-great: #6f97ba;
+  --ink-best: #7ba442;
+  --ink-excellent: #7ba442;
+  --ink-good: #929b70;
+  --ink-book: #b48c68;
+  --ink-forced: #9c948b;
   --ink-inaccuracy: #d39c35;
-  --ink-mistake: #ca6d2d;
-  --ink-miss: #ca667f;
-  --ink-blunder: #e35652;
+  --ink-mistake: #d2834c;
+  --ink-miss: #d17a90;
+  --ink-blunder: #e66663;
 }
 
 @keyframes toast-in {
