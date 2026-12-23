@@ -24,7 +24,7 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 
 - **Every move labelled**, Brilliant to Blunder, tuned against hundreds of games labelled by chess.com.
 - **Stockfish 19 in your browser.** No server analyses your games, so there's nothing to pay for and nothing to rate-limit.
-- **Your data stays on your device.** No account, no sign-up; your games live in your browser.
+- **Your games are stored on your device.** No account, no sign-up; they live in your browser.
 
 ## What you get
 
@@ -47,7 +47,14 @@ See [everything it does](docs/features.md).
 
 ## Privacy
 
-Games, usernames and moves never leave your browser (IndexedDB). The site counts anonymous usage with Cloudflare Web Analytics and PostHog, with no cookies; browsers set to Do Not Track send nothing to PostHog. See [`src/lib/analytics.ts`](src/lib/analytics.ts).
+Your games, reviews and stats are stored in your browser (IndexedDB), not on a server of ours. There's no account. Some features do need other sites:
+
+- **Importing** asks chess.com or lichess for the username you type. If your browser can't reach chess.com directly, the request goes through [a small proxy](functions/api/chesscom/%5B%5Bpath%5D%5D.ts) on this site.
+- **Reviewing** looks up opening positions in lichess's cloud evaluations, and endgames with 7 or fewer pieces in its tablebase. Only the position is sent, not the players' names. You can turn both off in Settings → Advanced.
+- **Lichess puzzles** are fetched from lichess, and the **Maia models** are downloaded from Hugging Face.
+- **The AI coach**, if you use it, passes your game to the AI you choose.
+
+The site counts anonymous usage with Cloudflare Web Analytics and PostHog, with no cookies; browsers set to Do Not Track send nothing to PostHog. See [`src/lib/analytics.ts`](src/lib/analytics.ts).
 
 ## Run it yourself
 
