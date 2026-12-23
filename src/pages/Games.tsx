@@ -1,7 +1,7 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { GameRow } from '../components/GameRow'
+import { GameListHeader, GameRow } from '../components/GameRow'
 import { PgnForm } from '../components/PgnForm'
 import { RefreshAllButton, SyncStatus } from '../components/AccountSync'
 import { scroller } from '../lib/scroll'
@@ -107,8 +107,9 @@ export default function Games() {
             {paste}
           </div>
           <div className="card divide-y divide-black/5 dark:divide-white/5">
+            <GameListHeader />
             {filtered.slice(0, page * PAGE).map((g) => (
-              <GameRow key={g.id} game={g} analysed={analysed?.has(g.id)} />
+              <GameRow key={g.id} game={g} summary={analysed?.get(g.id)} />
             ))}
           </div>
           {filtered.length > page * PAGE && (
