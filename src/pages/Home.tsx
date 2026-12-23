@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { NextUp } from '../components/NextUp'
 import { db, type GameRecord } from '../db/db'
+import { useHeldDigests, useHeldGames } from '../db/library'
+import { remember } from '../lib/remember'
 import { useImport } from '../import/importStore'
 import { gameFromPgn } from '../import/pgn'
 import { SAMPLE_PGN } from '../import/sample'
@@ -24,12 +26,21 @@ import { setGamesBadge } from '../lib/reminders'
 const RECENT = 10
 const SHOWN = 5
 
+/** Your newest games, or one account's. */
+const newest = remember((games: GameRecord[], owner?: string) => {
+  const out: GameRecord[] = []
+  for (const g of games) if (owner ? g.owner === owner : !isFriendGame(g)) if (out.push(g) === RECENT) break
+  return out
+})
+
 export default function Home() {
   const accounts = useSettings((s) => s.accounts)
-  const recent = useLiveQuery(
-    () => db.games.orderBy('date').reverse().filter((g) => !isFriendGame(g)).limit(RECENT).toArray(),
-    [],
+  const held = useHeldGames()
+  const read = useLiveQuery(
+    async () => (held ? undefined : db.games.orderBy('date').reverse().filter((g) => !isFriendGame(g)).limit(RECENT).toArray()),
+    [!held],
   )
+  const recent = held ? newest(held) : read
   useAutoSync()
 
   // Wait for the games to load before choosing a layout, so returning users don't see the welcome flash by.
@@ -91,13 +102,15 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
   // Tapping an account chip shows only that account's games. Dropped if the account is removed.
   const [picked, setPicked] = useState<Account | null>(null)
   const filter = picked && accounts.some((a) => accountKey(a) === accountKey(picked)) ? picked : null
-  const filtered = useLiveQuery(
+  const held = useHeldGames()
+  const read = useLiveQuery(
     async () =>
-      filter
+      filter && !held
         ? (await db.games.where('owner').equals(ownerKey(filter.platform, filter.username)).reverse().sortBy('date')).slice(0, RECENT)
         : undefined,
-    [filter?.platform, filter?.username],
+    [filter?.platform, filter?.username, !held],
   )
+  const filtered = filter && held ? newest(held, ownerKey(filter.platform, filter.username)) : read
   const games = filter ? filtered : all
   const pick = (a: Account | null) => {
     if (a) track('account_filter_used')
@@ -110,11 +123,13 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
   const active = useBatch((s) => s.active)
   const queued = useBatch((s) => s.queue)
   const ids = useMemo(() => (games ?? []).map((g) => g.id), [games])
-  // Only the summaries: whole reviews carry every position's evals.
-  const summaries = useLiveQuery(async () => {
+  const digests = useHeldDigests()
+  const readSummaries = useLiveQuery(async () => {
+    if (digests) return undefined
     const rows = await db.analyses.bulkGet(ids)
     return new Map(rows.flatMap((a) => (a ? [[a.gameId, a.summary] as const] : [])))
-  }, [ids])
+  }, [ids, !digests])
+  const summaries = digests ?? readSummaries
   // The add-account form opens in the header; `site` is the site it starts on (null: the last one you picked).
   const [adding, setAdding] = useState<{ site: Account['platform'] | null } | null>(null)
   const openAdd = (from: 'home' | 'nudge' | 'empty', site: Account['platform'] | null) => {

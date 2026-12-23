@@ -1,10 +1,14 @@
-import { useMemo } from 'react'
-import type { AnalysisRecord, GameRecord } from '../db/db'
+import type { GameRecord } from '../db/db'
+import type { ReviewDigest } from '../stats/digest'
+import { remember } from '../lib/remember'
 import { useSettings } from '../settings'
 import { timeUsage, type Overview } from '../stats/compute'
 import { ARCHETYPES, playstyle, type Playstyle, type Traits } from '../stats/playstyle'
 import { Bars, Empty, WdlRow } from './statsUi'
 import { ScoreHeatmap } from './statsVisuals'
+
+const styleOf = remember(playstyle)
+const timeOf = remember(timeUsage)
 
 const TRAIT_LABEL: Record<keyof Traits, string> = {
   aggression: 'Aggression',
@@ -26,10 +30,10 @@ const TRAIT_HELP: Record<keyof Traits, string> = {
 const OPPONENTS = ['Much weaker', 'Weaker', 'About equal', 'Stronger', 'Much stronger']
 
 /** How you play rather than how well: style, when, against whom, and the clock. */
-export function StatsHabits({ games, analyses, o }: { games: GameRecord[]; analyses: Map<string, AnalysisRecord>; o: Overview }) {
+export function StatsHabits({ games, analyses, o }: { games: GameRecord[]; analyses: Map<string, ReviewDigest>; o: Overview }) {
   const dark = useSettings((s) => s.uiTheme === 'dark')
-  const style = useMemo(() => playstyle(games, analyses), [games, analyses])
-  const time = useMemo(() => timeUsage(games), [games])
+  const style = styleOf(games, analyses)
+  const time = timeOf(games)
   const slowest = Math.max(...time.perMove.map((b) => b.seconds), 1)
   return (
     <div className="grid gap-6 lg:grid-cols-[2fr_3fr] lg:gap-x-12 lg:gap-y-5">

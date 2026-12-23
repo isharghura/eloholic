@@ -1,24 +1,27 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { db, type AnalysisRecord, type GameRecord } from '../db/db'
-import { useSettings } from '../settings'
+import type { GameRecord } from '../db/db'
+import { useHeldDigests, useHeldGames } from '../db/library'
+import { remember } from '../lib/remember'
+import { useSettings, type Account } from '../settings'
+import type { ReviewDigest } from '../stats/digest'
 import { myGames } from '../stats/weekly'
 import { MIN_GAMES, RECENT, workOn, type WorkOn } from '../stats/workOn'
 import { track } from '../lib/analytics'
 
 const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'} ${san}`
 
-/** Your recent reviewed games, read from the database; undefined while loading. */
+// Newest first; enough games that RECENT of them are likely reviewed.
+const workOnOf = remember((games: GameRecord[], digests: Map<string, ReviewDigest>, accounts: Account[]) =>
+  workOn(myGames(games.slice(0, RECENT * 5), accounts), digests),
+)
+
+/** From your recent reviewed games; undefined while loading. */
 export function useWorkOn(): WorkOn | undefined {
   const accounts = useSettings((s) => s.accounts)
-  return useLiveQuery(async () => {
-    // Newest first; enough games that RECENT of them are likely reviewed.
-    const recent = myGames(await db.games.orderBy('date').reverse().limit(RECENT * 5).toArray(), accounts)
-    const rows = await db.analyses.bulkGet(recent.map((g) => g.id))
-    const analyses = new Map<string, AnalysisRecord>(rows.flatMap((a) => (a ? [[a.gameId, a] as const] : [])))
-    return workOn(recent, analyses)
-  }, [accounts])
+  const games = useHeldGames()
+  const digests = useHeldDigests()
+  return games && digests && workOnOf(games, digests, accounts)
 }
 
 /** Stats: the three habits costing you most, with an example and somewhere to practise. */

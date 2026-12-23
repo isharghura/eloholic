@@ -1,5 +1,5 @@
-import type { AnalysisRecord, GameRecord, OpeningEvalRecord } from '../db/db'
-import { winPercent } from '../analysis/winChance'
+import type { GameRecord, OpeningEvalRecord } from '../db/db'
+import type { ReviewDigest } from './digest'
 import { sanTokens } from '../import/pgn'
 import { emptyWdl, openingFamily, oppRating, total, userRating, type Wdl } from './compute'
 
@@ -91,9 +91,9 @@ export function expectedScore(g: GameRecord): number {
 }
 
 /** Your chance of winning at the check, from the game's review or an opening check. */
-function chanceAt(g: GameRecord, line: string[], analyses: Map<string, AnalysisRecord>, evals: Map<string, OpeningEvalRecord>): number | undefined {
-  const top = analyses.get(g.id)?.positions[line.length]?.lines[0]
-  const white = top ? winPercent(top) : evals.get(line.join(' '))?.win
+function chanceAt(g: GameRecord, line: string[], analyses: Map<string, ReviewDigest>, evals: Map<string, OpeningEvalRecord>): number | undefined {
+  const reviewed = analyses.get(g.id)?.opening[line.length]
+  const white = reviewed === undefined || Number.isNaN(reviewed) ? evals.get(line.join(' '))?.win : reviewed
   if (white === undefined) return undefined
   return (g.userColor === 'white' ? white : 100 - white) / 100
 }
@@ -149,7 +149,7 @@ const ORDER: Record<Verdict, number> = { fix: 0, later: 1, keep: 2, unchecked: 2
 
 export function openingReport(
   games: GameRecord[],
-  analyses: Map<string, AnalysisRecord>,
+  analyses: Map<string, ReviewDigest>,
   evals: Map<string, OpeningEvalRecord>,
 ): OpeningReport {
   const groups = new Map<Slot, Map<string, GameRecord[]>>(SLOTS.map((s) => [s.id, new Map()]))

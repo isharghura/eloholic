@@ -55,7 +55,7 @@ export interface CoachInput {
 }
 
 /**
- * Short, rule-based explanation of a move. errorTheme() in stats/workOn.ts sorts errors by
+ * Short, rule-based explanation of a move. errorTheme() in stats/errorTheme.ts sorts errors by
  * these sentences: keep the two in step (workOn.test.ts checks them).
  */
 export function coachText(c: CoachInput): string {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { buildReview, parseGame } from '../analysis/reviewGame'
-import { db } from '../db/db'
+import { db, saveReviews } from '../db/db'
 import { gameFromPgn } from '../import/pgn'
 import { loadBook } from '../openings/book'
 import { decodeShare } from '../share/share'
@@ -22,14 +22,14 @@ export default function Shared() {
       if (shared.positions) {
         const parsed = parseGame(game.pgn)
         if (parsed.fens.length === shared.positions.length) {
-          await db.analyses.put({
+          await saveReviews([{
             gameId: game.id,
             engine: 'shared',
             depth: shared.depth ?? 0,
             createdAt: Date.now(),
             positions: shared.positions,
             ...buildReview(parsed, shared.positions),
-          })
+          }])
         }
       }
       if (cancelled) return

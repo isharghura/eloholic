@@ -149,6 +149,27 @@ export function sacrificeValue(fenBefore: string, fenAfter: string): number {
 }
 
 /**
+ * Whether a move offers at least `min`: sacrificeValue(...) >= min, much faster over many games.
+ * Listing legal captures is slow, so first look at plain attacks. They include every legal
+ * capture, so when they leave less than `min` for the taking, so do the captures.
+ */
+export function offersAtLeast(min: number, fenBefore: string, fenAfter: string): boolean {
+  const after = new Chess(fenAfter)
+  const enemy = after.turn()
+  const side: Color = enemy === 'w' ? 'b' : 'w'
+  const exposed = after.board().some((row) =>
+    row.some((p) => {
+      if (!p || p.color !== side || p.type === 'k' || PIECE_VALUE[p.type] < min) return false
+      const attackers = after.attackers(p.square, enemy)
+      if (attackers.length === 0) return false
+      if (after.attackers(p.square, side).length === 0) return true
+      return attackers.some((from) => PIECE_VALUE[p.type] - (PIECE_VALUE[after.get(from)!.type] || 100) >= min)
+    }),
+  )
+  return exposed && sacrificeValue(fenBefore, fenAfter) >= min
+}
+
+/**
  * Material a move offers, the way chess.com's Brilliant counts it (fitted to its
  * labels, npm run bench:classify): the most the opponent can win by trading on
  * one square that holds one of the mover's pieces (not a pawn), when that is more

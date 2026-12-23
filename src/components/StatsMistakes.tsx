@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useBatch } from '../analysis/batch'
-import type { AnalysisRecord, GameRecord } from '../db/db'
+import type { GameRecord } from '../db/db'
+import type { ReviewDigest } from '../stats/digest'
 import type { Phase } from '../lib/chess'
 import { dateTick, formatDate, niceTicks } from '../lib/format'
 import type { MistakeProfile } from '../stats/compute'
@@ -14,7 +15,7 @@ const REVIEW_NEXT = 20
 const PLURAL = { inaccuracy: 'Inaccuracies', mistake: 'Mistakes', miss: 'Misses', blunder: 'Blunders' }
 
 /** How often you go wrong, in which part of the game, and whether it's getting better. */
-export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRecord[]; analyses: Map<string, AnalysisRecord>; mistakes: MistakeProfile }) {
+export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRecord[]; analyses: Map<string, ReviewDigest>; mistakes: MistakeProfile }) {
   const batch = useBatch()
   const unreviewed = useMemo(() => games.filter((g) => !analyses.has(g.id)).sort((a, b) => b.date - a.date), [games, analyses])
   const phases = m.byPhase.map((p) => ({

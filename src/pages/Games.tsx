@@ -1,10 +1,10 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GameRow } from '../components/GameRow'
 import { RefreshAllButton, SyncStatus } from '../components/AccountSync'
 import { isFriendGame } from '../import/owner'
-import { db, type TimeClass } from '../db/db'
+import type { TimeClass } from '../db/db'
+import { useDigests, useGames } from '../db/library'
 
 const PAGE = 50
 
@@ -13,8 +13,8 @@ export default function Games() {
   const [result, setResult] = useState<'all' | 'win' | 'loss' | 'draw'>('all')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
-  const games = useLiveQuery(() => db.games.orderBy('date').reverse().toArray(), [])
-  const analysed = useLiveQuery(async () => new Set(await db.analyses.toCollection().primaryKeys()), [])
+  const games = useGames()
+  const analysed = useDigests()
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

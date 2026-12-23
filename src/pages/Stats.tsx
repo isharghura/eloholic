@@ -1,14 +1,16 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { SlidersHorizontal } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { StatsHabits } from '../components/StatsHabits'
 import { StatsMistakes } from '../components/StatsMistakes'
 import { StatsOpenings } from '../components/StatsOpenings'
 import { StatsOverview } from '../components/StatsOverview'
-import { db, type TimeClass } from '../db/db'
+import type { GameRecord, TimeClass } from '../db/db'
+import { useDigests, useGames } from '../db/library'
 import { isFriendGame } from '../import/owner'
-import { accountKey, useSettings } from '../settings'
+import type { ReviewDigest } from '../stats/digest'
+import { remember } from '../lib/remember'
+import { accountKey, useSettings, type Account } from '../settings'
 import { mistakeProfile, overview } from '../stats/compute'
 import { RANGES, TIME_CLASSES } from '../stats/filters'
 
@@ -21,6 +23,27 @@ const TABS = [
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
+const NONE = new Map<string, ReviewDigest>()
+const overviewOf = remember(overview)
+const mistakesOf = remember(mistakeProfile)
+/** Your games under the filters; `today` (days since 1970) moves the date ranges on. */
+const pick = remember(
+  (all: GameRecord[], accounts: Account[], account: string, timeClass: TimeClass | 'all', range: string, ratedOnly: boolean, today: number) => {
+    const owners = new Set(accounts.map(accountKey))
+    const { days } = RANGES.find((r) => r.id === range)!
+    const since = Number.isFinite(days) ? (today + 1 - days) * 86400_000 : 0
+    return all.filter(
+      (g) =>
+        g.userColor &&
+        !isFriendGame(g) &&
+        (account === 'all' ? owners.has(g.owner) || owners.size === 0 : g.owner === account) &&
+        (timeClass === 'all' || g.timeClass === timeClass) &&
+        g.date >= since &&
+        (!ratedOnly || g.rated),
+    )
+  },
+)
+
 export default function Stats() {
   const accounts = useSettings((s) => s.accounts)
   const [params, setParams] = useSearchParams()
@@ -31,28 +54,14 @@ export default function Stats() {
   const [ratedOnly, setRatedOnly] = useState(false)
   const [filtering, setFiltering] = useState(false)
 
-  const allGames = useLiveQuery(() => db.games.toArray(), [])
-  const analysesList = useLiveQuery(() => db.analyses.toArray(), [])
-  const analyses = useMemo(() => new Map((analysesList ?? []).map((a) => [a.gameId, a])), [analysesList])
-
-  const games = useMemo(() => {
-    const owners = new Set(accounts.map(accountKey))
-    const days = RANGES.find((r) => r.id === range)!.days
-    const since = Number.isFinite(days) ? Date.now() - days * 86400_000 : 0
-    return (allGames ?? []).filter(
-      (g) =>
-        g.userColor &&
-        !isFriendGame(g) &&
-        (account === 'all' ? owners.has(g.owner) || owners.size === 0 : g.owner === account) &&
-        (timeClass === 'all' || g.timeClass === timeClass) &&
-        g.date >= since &&
-        (!ratedOnly || g.rated),
-    )
-  }, [allGames, accounts, account, timeClass, range, ratedOnly])
-  const o = useMemo(() => overview(games), [games])
-  const mistakes = useMemo(() => mistakeProfile(games, analyses), [games, analyses])
-
+  const allGames = useGames()
+  const analyses = useDigests()
+  const today = Math.floor(Date.now() / 86400_000)
   if (!allGames) return <div className="p-8 text-muted">Loading…</div>
+  const games = pick(allGames, accounts, account, timeClass, range, ratedOnly, today)
+  const o = overviewOf(games)
+  const mistakes = mistakesOf(games, analyses ?? NONE)
+
   if (games.length === 0 && allGames.length === 0)
     return (
       <div className="mx-auto max-w-xl space-y-4 p-4 lg:pt-8">
@@ -133,6 +142,8 @@ export default function Stats() {
         <div className="py-10 text-center text-muted">No games match these filters.</div>
       ) : tab === 'overview' ? (
         <StatsOverview games={games} o={o} mistakes={mistakes} timeClass={timeClass} />
+      ) : !analyses ? (
+        <div className="py-10 text-center text-muted">Reading your reviews…</div>
       ) : tab === 'openings' ? (
         <StatsOpenings games={games} analyses={analyses} />
       ) : tab === 'mistakes' ? (

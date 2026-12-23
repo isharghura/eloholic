@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -6,7 +5,9 @@ import { useBatch } from '../analysis/batch'
 import { GameRow } from '../components/GameRow'
 import { ARCHETYPES, playstyle, type Playstyle } from '../stats/playstyle'
 import { Card, ChartTip, Empty, WdlBar, WdlText } from '../components/statsUi'
-import { db, deleteOwnerData, type AnalysisRecord, type GameRecord, type TimeClass } from '../db/db'
+import { deleteOwnerData, type GameRecord, type TimeClass } from '../db/db'
+import { useDigests, useGames } from '../db/library'
+import type { ReviewDigest } from '../stats/digest'
 import { useImport } from '../import/importStore'
 import { isFriendGame, ownerKey } from '../import/owner'
 import { dateTick, formatDate } from '../lib/format'
@@ -28,9 +29,8 @@ export default function Compare() {
   const [ratedOnly, setRatedOnly] = useState(false)
   const [adding, setAdding] = useState(false)
 
-  const allGames = useLiveQuery(() => db.games.toArray(), [])
-  const analysesList = useLiveQuery(() => db.analyses.toArray(), [])
-  const analyses = useMemo(() => new Map((analysesList ?? []).map((a) => [a.gameId, a])), [analysesList])
+  const allGames = useGames()
+  const analyses = useDigests()
 
   const friend = friends.find((f) => friendOwner(f) === friendSel) ?? friends[0]
 
@@ -48,7 +48,7 @@ export default function Compare() {
     }
   }, [allGames, accounts, me, friend, timeClass, range, ratedOnly])
 
-  if (!allGames) return <div className="p-8 text-muted">Loading…</div>
+  if (!allGames || !analyses) return <div className="p-8 text-muted">Loading…</div>
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4">
@@ -257,7 +257,7 @@ interface Side {
 function CompareBody(props: {
   myGames: GameRecord[]
   theirGames: GameRecord[]
-  analyses: Map<string, AnalysisRecord>
+  analyses: Map<string, ReviewDigest>
   friend: Account
   myName: string
   myPlatforms: Set<string>
