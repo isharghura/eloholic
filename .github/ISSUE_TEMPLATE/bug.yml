@@ -1,0 +1,38 @@
+name: Bug
+description: Something is broken or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you expected too. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: |
+        1. Open a review
+        2. Click …
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser and device
+      placeholder: Safari on an iPhone 15, Chrome on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: game
+    attributes:
+      label: Game link or PGN
+      description: If it happens with one game. Issues are public, so leave this out if you'd rather not share the game.
+  - type: textarea
+    id: console
+    attributes:
+      label: Browser console errors
+      description: Optional. In most desktop browsers, press F12 and open Console.
+      render: text

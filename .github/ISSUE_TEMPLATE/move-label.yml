@@ -1,0 +1,42 @@
+name: Wrong move label
+description: A move got a label, coach note or accuracy that doesn't seem right
+labels: ["area: review"]
+body:
+  - type: textarea
+    id: pgn
+    attributes:
+      label: Game link or PGN
+      description: In the review, Copy PGN gives you the text. Issues are public.
+    validations:
+      required: true
+  - type: input
+    id: move
+    attributes:
+      label: Which move?
+      placeholder: 14. Nxe5
+    validations:
+      required: true
+  - type: input
+    id: got
+    attributes:
+      label: What did Eloholic say?
+      placeholder: Mistake
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: Good
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: For example, what chess.com's Game Review called it, or the line you had in mind.
+  - type: input
+    id: engine
+    attributes:
+      label: Engine and depth
+      description: From Settings, if you changed them.
