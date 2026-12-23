@@ -102,6 +102,8 @@ export function classifyMove(m: ClassifyInput): MoveClass {
   const obviousCapture = (m.materialWon ?? 0) > 0 && (m.rating ?? Infinity) >= T.greatWinsMaterialRating
   if (
     m.playedIsBest &&
+    // chess.com calls checkmate Best, even when it was the only good move.
+    !m.givesMate &&
     m.epSecond !== undefined &&
     !m.isRecapture &&
     !obviousCapture &&
