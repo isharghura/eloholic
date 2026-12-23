@@ -153,11 +153,11 @@ describe('classification', () => {
     expect(classifyMove(sacrifice)).toBe('brilliant')
     // A sacrifice that leaves you worse is not brilliant.
     expect(classifyMove({ ...base, epBefore: 0.6, epAfter: 0.2, sacrifice: 3 })).toBe('blunder')
-    // Nor one made when a quiet move was winning by five pawns anyway...
-    expect(classifyMove({ ...sacrifice, alternativeCp: 450 })).toBe('brilliant')
-    expect(classifyMove({ ...sacrifice, alternativeCp: 600 })).toBe('best')
+    // Nor one made when a quiet move was winning by eight pawns anyway...
+    expect(classifyMove({ ...sacrifice, alternativeCp: 750 })).toBe('brilliant')
+    expect(classifyMove({ ...sacrifice, alternativeCp: 850 })).toBe('best')
     // ...unless it forces mate.
-    expect(classifyMove({ ...sacrifice, alternativeCp: 600, mateAfter: 3 })).toBe('brilliant')
+    expect(classifyMove({ ...sacrifice, alternativeCp: 850, mateAfter: 3 })).toBe('brilliant')
   })
   it('labels a failure to punish as a miss', () => {
     expect(classifyMove({ ...base, epBefore: 0.85, epAfter: 0.6, prevOpponentLoss: 0.3 })).toBe('miss')
