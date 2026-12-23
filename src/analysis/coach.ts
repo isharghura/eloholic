@@ -79,6 +79,8 @@ export function coachText(c: CoachInput): string {
     case 'excellent':
       return `${c.san} is excellent.`
     case 'good':
+      if (c.mateBefore !== undefined && c.mateBefore > 0)
+        return `${c.san} is good, but there was mate in ${c.mateBefore}.${better}`
       return `${c.san} is a good move.${better}`
   }
 

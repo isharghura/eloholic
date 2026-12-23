@@ -30,6 +30,7 @@ describe('error themes', () => {
   it('reads the reason out of the coach note', () => {
     const base = { color: 'w' as const, fenBefore: START, fenAfter: START, san: 'Qh5' }
     expect(errorTheme({ cls: 'blunder', coach: coachText({ ...base, cls: 'blunder', mateAfter: -2 }) })).toBe('mateThreats')
+    expect(coachText({ ...base, cls: 'good', mateBefore: 2, mateAfter: 3 })).toContain('is good, but there was mate in 2.')
     expect(errorTheme({ cls: 'mistake', coach: coachText({ ...base, cls: 'mistake', mateBefore: 3 }) })).toBe('missedMate')
     expect(errorTheme({ cls: 'miss', coach: coachText({ ...base, cls: 'miss' }) })).toBe('tactics')
     expect(errorTheme({ cls: 'blunder', coach: 'Nf6 hangs your knight on f6. Best was Be2.' })).toBe('hanging')
