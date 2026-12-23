@@ -69,6 +69,18 @@ function Outcome({ link = true }: { link?: boolean }) {
   )
 }
 
+/** Says so when chess.com is slow to list a game you've finished, so a refresh that finds nothing doesn't look broken. */
+function BehindNote() {
+  const accounts = useSettings((s) => s.accounts)
+  const imp = useImport()
+  const behind = useLiveQuery(async () => {
+    const rows = await db.sync.bulkGet(accounts.map((a) => ownerKey(a.platform, a.username)))
+    return rows.some((r) => r?.behind)
+  }, [accounts])
+  if (!behind || imp.running || imp.queue) return null
+  return <div className="text-sm text-muted">chess.com hasn't listed your latest game yet. That can take a while.</div>
+}
+
 /** One quiet line for Home: when your games last synced, a Refresh link, and progress while it runs. */
 export function SyncLine() {
   const accounts = useSettings((s) => s.accounts)
@@ -103,6 +115,7 @@ export function SyncLine() {
         </div>
       )}
       {error && <div className="text-[var(--ink-blunder)]">{error}</div>}
+      <BehindNote />
     </div>
   )
 }
@@ -126,6 +139,7 @@ export function SyncStatus() {
     <>
       <Progress />
       <Outcome link={false} />
+      <BehindNote />
     </>
   )
 }
