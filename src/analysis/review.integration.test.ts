@@ -50,7 +50,7 @@ const engine = nodeEngine()
 afterAll(() => engine.quit())
 
 describe('review of the Opera Game', () => {
-  it('finds the brilliant queen sacrifice and the mate', { timeout: 120_000 }, async () => {
+  it('finds the brilliant queen sacrifice and the mate', { timeout: 120_000, tags: ['slow'] }, async () => {
     await loadBook()
     const game = parseGame(OPERA)
     engine.newGame()

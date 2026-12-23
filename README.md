@@ -17,7 +17,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
 
-![Reviewing Morphy's Opera Game: Qb8+ is marked brilliant, with the eval graph, coach note and every move labelled](docs/screenshots/review.png)
+![A guided review of Morphy's Opera Game: it stops on the mistake b5, the better move Qc7 is found on a second try, and the game goes on to the brilliant Nxb5](docs/screenshots/guided-review.gif)
 
 ## Why
 
@@ -62,7 +62,9 @@ It's a static site plus one small proxy function, and it runs on Cloudflare Page
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) gets you from a clone to a first pull request, and the [good first issues](https://github.com/isharghura/eloholic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) say which files to change and how to check the result.
+
+If Eloholic is useful to you, a star helps other players find it.
 
 ## License
 

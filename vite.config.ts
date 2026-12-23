@@ -25,5 +25,9 @@ export default defineConfig({
   server: { headers: isolationHeaders, proxy: chesscomProxy },
   preview: { headers: isolationHeaders, proxy: chesscomProxy },
   build: { chunkSizeWarningLimit: 1000 },
-  test: { environment: 'node', include: ['src/**/*.test.ts', 'coach/**/*.test.ts'] },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts', 'coach/**/*.test.ts'],
+    tags: [{ name: 'slow', description: 'Takes 20 seconds or more. `npm run test:quick` skips these.' }],
+  },
 })
