@@ -99,7 +99,7 @@ function chanceAt(g: GameRecord, line: string[], analyses: Map<string, AnalysisR
 }
 
 /** Winning chances as pawns: the inverse of winPercent. */
-function toPawns(chance: number) {
+export function toPawns(chance: number) {
   const c = Math.max(0.03, Math.min(0.97, chance))
   return Math.log(c / (1 - c)) / 0.368208
 }

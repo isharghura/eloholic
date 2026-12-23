@@ -19,7 +19,7 @@ function ep(pe: PositionEval, color: 'w' | 'b', i = 0): number | undefined {
 }
 
 /** Moves within `slack` expected points of the best, besides the best itself. */
-function alternatives(pe: PositionEval, color: 'w' | 'b', slack = 0.03): string[] {
+export function alternatives(pe: PositionEval, color: 'w' | 'b', slack = 0.03): string[] {
   const best = ep(pe, color)
   if (best === undefined) return []
   return pe.lines.slice(1).filter((_, i) => (ep(pe, color, i + 1) ?? 0) >= best - slack).map((l) => l.move)

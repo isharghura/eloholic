@@ -305,7 +305,7 @@ function OpeningsSection({ openings, games, analyses }: { openings: OpeningRow[]
       <OpeningReportCard
         games={games}
         analyses={analyses}
-        fenOf={bookReady ? familyFen : () => null}
+        bookReady={bookReady}
         onExplore={(color, family) => setExplore({ color, family })}
       />
       <div className="grid gap-x-10 gap-y-10 lg:grid-cols-2">

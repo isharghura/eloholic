@@ -14,7 +14,7 @@ import { track } from '../lib/analytics'
 
 /** auto = everything ready, reviews first; the others are one kind each. */
 type Filter = 'auto' | 'tactic' | 'drill' | 'due'
-type Mode = { kind: 'mine'; filter: Filter } | { kind: 'opening'; family: string; color: 'white' | 'black' } | { kind: 'daily' }
+type Mode = { kind: 'mine'; filter: Filter } | { kind: 'opening'; family: string; color: 'white' | 'black' } | { kind: 'daily' } | { kind: 'one'; id: string }
 
 /** Next review date after an attempt (simple spaced repetition). */
 function schedule(p: PuzzleRecord, success: boolean): Pick<PuzzleRecord, 'due' | 'streak' | 'lastAttempt'> {
@@ -93,10 +93,11 @@ export default function Puzzles() {
     setParams({}, { replace: true })
   }, [params, games, openingChoices, setParams])
 
-  // Deep links: /puzzles?train=tactic or ?train=drill (Things to work on), ?train=daily (Home)
+  // Deep links: /puzzles?train=tactic or ?train=drill (Things to work on), ?train=daily (Home), ?puzzle=<id> (a repeated opening slip)
   useEffect(() => {
     const train = params.get('train')
     if (train === 'daily') setMode({ kind: 'daily' })
+    else if (params.get('puzzle')) setMode({ kind: 'one', id: params.get('puzzle')! })
     else if (train === 'tactic' || train === 'drill') setMode({ kind: 'mine', filter: train })
     else return
     setParams({}, { replace: true })
@@ -282,6 +283,12 @@ function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
         setPuzzle(await dailyPuzzle())
         return
       }
+      if (mode.kind === 'one') {
+        const p = count > 0 ? undefined : await db.puzzles.get(mode.id)
+        if (p) setPuzzle(p)
+        else setError(count > 0 ? "Done. It'll come back in your puzzles so it sticks." : 'That puzzle is gone.')
+        return
+      }
       const now = Date.now()
       const all = await db.puzzles.toArray()
       const pool = all
@@ -330,6 +337,8 @@ function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
       ? 'Daily puzzle'
       : mode.kind === 'opening'
       ? `${mode.family} · as ${mode.color}`
+      : mode.kind === 'one'
+      ? 'Opening slip'
       : mode.filter === 'auto'
         ? 'Your puzzles'
         : KINDS.find((k) => k.filter === mode.filter)!.title
