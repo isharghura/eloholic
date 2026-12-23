@@ -335,6 +335,12 @@ describe('material offered, as Brilliant counts it', () => {
     const qf5 = chess.history({ verbose: true }).find((m) => m.san === 'Qf5')!
     expect(offeredMaterial(qf5.before, qf5.after, qf5.to)).toBe(0)
   })
+  it('does not count a piece left hanging while a pawn queens', () => {
+    // The rook on c7 can go: 38...Kxc7 39.a8=Q. chess.com doesn't call 38.a7 brilliant.
+    expect(offered('3k4/2R3pp/P3p3/8/3b4/6P1/7P/5K2 w - - 1 38', 'a7')).toBe(0)
+    // The same rook left hanging with no pawn about to queen is still an offer.
+    expect(offered('3k4/2R3pp/P3p3/8/3b4/6P1/7P/5K2 w - - 1 38', 'Ke2')).toBe(5)
+  })
 })
 
 describe('phases', () => {
