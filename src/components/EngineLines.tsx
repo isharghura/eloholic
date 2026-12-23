@@ -35,19 +35,23 @@ export const EngineLines = memo(function EngineLines(props: {
   depth?: number
   running?: boolean
   label?: string
+  /** Just the best line, without the header. */
+  compact?: boolean
   onPlayLine?: (pv: string[]) => void
 }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-xs text-muted">
-        <span>{props.label ?? 'Engine'}</span>
-        <span>
-          {props.depth ? `depth ${props.depth}` : ''}
-          {props.running && <span className="ml-2 inline-block h-2 w-2 animate-pulse rounded-full bg-accent" />}
-        </span>
-      </div>
+      {!props.compact && (
+        <div className="flex items-center justify-between text-xs text-muted">
+          <span>{props.label ?? 'Engine'}</span>
+          <span>
+            {props.depth ? `depth ${props.depth}` : ''}
+            {props.running && <span className="ml-2 inline-block h-2 w-2 animate-pulse rounded-full bg-accent" />}
+          </span>
+        </div>
+      )}
       {props.lines.length === 0 && <div className="text-xs text-muted">Thinking…</div>}
-      {props.lines.map((l, i) => {
+      {(props.compact ? props.lines.slice(0, 1) : props.lines).map((l, i) => {
         const san = lineSan(props.fen, l.pv)
         const moveNo = Number(props.fen.split(' ')[5] || 1)
         const blackFirst = props.fen.split(' ')[1] === 'b'
