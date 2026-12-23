@@ -1,6 +1,6 @@
 import { Bot, ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
-import { lazy, Suspense, useEffect, type ReactNode } from 'react'
-import { BrowserRouter, NavLink, Route, Routes, useLocation, useMatch } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { BrowserRouter, NavLink, Route, Routes, useLocation, useMatch, useNavigationType } from 'react-router-dom'
 import { useBatch } from './analysis/batch'
 import { useImport } from './import/importStore'
 import { useAutoPuzzles, usePuzzleFinder } from './puzzles/find'
@@ -10,6 +10,7 @@ import { applyBoardStyle } from './theme/boards'
 import { unlockAudio } from './theme/sound'
 import { CoachAppLink } from './coach/AppLink'
 import { notePage } from './lib/backTo'
+import { scroller } from './lib/scroll'
 
 const Review = lazy(() => import('./pages/Review'))
 const Games = lazy(() => import('./pages/Games'))
@@ -54,7 +55,7 @@ function useOwnScreen() {
 function BottomNav() {
   if (useOwnScreen()) return null
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-black/5 bg-bar pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-white/5">
+    <nav className="shrink-0 border-t border-black/5 bg-bar pb-[env(safe-area-inset-bottom)] md:hidden dark:border-white/5">
       <div className="flex">
         {NAV.filter((n) => n.tab).map((n) => (
           <NavLink
@@ -84,7 +85,7 @@ function Header() {
   const finder = usePuzzleFinder()
   const ownScreen = useOwnScreen()
   return (
-    <header className={`${ownScreen ? 'hidden lg:block' : ''} sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] border-black/5 bg-bar backdrop-blur dark:border-white/5`}>
+    <header className={`${ownScreen ? 'hidden lg:block' : ''} sticky top-0 z-30 shrink-0 border-b pt-[env(safe-area-inset-top)] border-black/5 bg-bar dark:border-white/5`}>
       <div className="mx-auto flex h-12 max-w-[1400px] items-center gap-1 px-3">
         <NavLink to="/" className="mr-auto flex shrink-0 items-center gap-2 font-bold md:mr-3">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
@@ -137,12 +138,49 @@ function Header() {
   )
 }
 
-/** Leaves room for the bottom tab bar, where there is one, and notes each page for the review's back button. */
+/** The content between the bars, and on phones the only part that scrolls. Notes each page for the review's back button. */
 function Main({ children }: { children: ReactNode }) {
   const location = useLocation()
   useEffect(() => notePage(location.pathname + location.search), [location.pathname, location.search])
-  const ownScreen = useOwnScreen()
-  return <div className={ownScreen ? '' : 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0'}>{children}</div>
+  const box = useRef<HTMLElement>(null)
+  useScrollReset(box)
+  return (
+    <main ref={box} id="content" className="max-lg:relative max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:overscroll-none">
+      {children}
+    </main>
+  )
+}
+
+/** Each page opens at the top; going back returns to where you were on it. */
+function useScrollReset(box: RefObject<HTMLElement | null>) {
+  const { key, pathname } = useLocation()
+  const back = useNavigationType() === 'POP'
+  const seen = useRef(new Map<string, number>())
+  const last = useRef(pathname)
+  useLayoutEffect(() => {
+    const el = scroller(box.current)
+    // A change within a page (a filter, a tab) leaves the scroll alone.
+    if (last.current !== pathname) el.scrollTop = 0
+    last.current = pathname
+    const was = back ? seen.current.get(key) : undefined
+    // The page may still be loading its games, and be too short to scroll that far yet.
+    let tries = 0
+    let frame = 0
+    const restore = () => {
+      if (was === undefined) return
+      el.scrollTop = was
+      if (el.scrollTop < was - 1 && tries++ < 60) frame = requestAnimationFrame(restore)
+    }
+    restore()
+    const target = el === document.scrollingElement ? window : el
+    const positions = seen.current
+    const note = () => positions.set(key, el.scrollTop)
+    target.addEventListener('scroll', note, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      target.removeEventListener('scroll', note)
+    }
+  }, [key, pathname, back, box])
 }
 
 export default function App() {
