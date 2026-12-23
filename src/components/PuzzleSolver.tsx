@@ -214,8 +214,8 @@ export function PuzzleSolver(props: {
         playReply(c.fen(), step + 1)
       }
     } else {
-      // The move stays on the board, marked, until you choose what to do about it.
-      playSound('error')
+      // The move stays on the board, marked, until you choose what to do about it. It sounds like any other move.
+      playSound(soundForSan(mv.san))
       setWrong({ san: mv.san, fen, lastMove })
       setMissed(true)
       setStatus('wrong')
@@ -439,7 +439,11 @@ function PuzzleAnalysis(props: {
   const lastMove: [string, string] | undefined = idx > 0 ? [line[idx - 1].from, line[idx - 1].to] : startMove ? [startMove.from, startMove.to] : undefined
   const turnColor = chess.turn() === 'w' ? 'white' : 'black'
 
-  const go = (i: number) => setIdx(Math.max(0, Math.min(line.length, i)))
+  const go = (i: number) => {
+    const to = Math.max(0, Math.min(line.length, i))
+    if (to > 0 && to !== idx) playSound(soundForSan(line[to - 1].san))
+    setIdx(to)
+  }
 
   /**
    * Play moves from the current position and step one move in. If they follow
@@ -449,6 +453,7 @@ function PuzzleAnalysis(props: {
     if (!moves.length) return
     if (!moves.every((m, i) => line[idx + i]?.uci === m.uci)) setLine([...line.slice(0, idx), ...moves])
     setIdx(idx + 1)
+    playSound(soundForSan(moves[0].san))
   }
 
   const onMove = (from: string, to: string, promotion?: Promotion) => {

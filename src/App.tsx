@@ -249,17 +249,11 @@ export default function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', uiTheme === 'dark' ? '#131416' : '#ececea')
   }, [uiTheme])
   useEffect(() => {
-    // Browsers keep audio suspended until the first gesture; unlock it there so the first move isn't silent.
-    const once = () => {
-      unlockAudio()
-      window.removeEventListener('pointerdown', once)
-      window.removeEventListener('keydown', once)
-    }
-    window.addEventListener('pointerdown', once)
-    window.addEventListener('keydown', once)
+    // Browsers keep audio suspended until a gesture; unlock it there so the first move isn't silent.
+    const gestures = ['pointerdown', 'touchend', 'click', 'keydown']
+    for (const g of gestures) window.addEventListener(g, unlockAudio, { capture: true, passive: true })
     return () => {
-      window.removeEventListener('pointerdown', once)
-      window.removeEventListener('keydown', once)
+      for (const g of gestures) window.removeEventListener(g, unlockAudio, { capture: true })
     }
   }, [])
 

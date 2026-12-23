@@ -52,10 +52,14 @@ function audio(): { ctx: AudioContext; master: GainNode } {
   return { ctx, master }
 }
 
-/** Browsers only start audio after a user gesture: call this from the first pointer or key event. */
+/**
+ * Browsers only start audio during a user gesture: call this on taps and key presses. iPhones don't count
+ * the start of a touch, and stop the audio again after a call or a locked screen, so once isn't enough.
+ */
 export function unlockAudio() {
   const { ctx } = audio()
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+  if (ctx.state === 'running') return
+  ctx.resume().catch(() => {})
   preloadSounds()
 }
 
@@ -86,7 +90,7 @@ export async function playSound(name: SoundName) {
   const file = FILES[name]
   if (!sound || volume <= 0 || !file) return
   const { ctx, master } = audio()
-  if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
+  if (ctx.state !== 'running') await ctx.resume().catch(() => {})
   master.gain.value = volume
   const buffer = await load(file)
   if (!buffer) return
