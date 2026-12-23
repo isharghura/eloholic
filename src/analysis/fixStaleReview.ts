@@ -34,8 +34,8 @@ export function demoteStaleBrilliants(review: { moves: MoveReview[]; summary: Re
 
 /**
  * Recompute a saved review's game accuracy from its stored evals, in place:
- * reviews saved before game accuracy was fitted to chess.com's hold lichess's
- * harsher numbers, which would mix with the new ones in stats.
+ * reviews saved under an earlier accuracy formula hold its harsher numbers,
+ * which would mix with the new ones in stats.
  */
 export function refreshAccuracy(review: { positions: PositionEval[]; moves: MoveReview[]; summary: ReviewSummary }) {
   if (!review.positions?.length || !review.moves.length) return

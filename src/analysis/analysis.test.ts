@@ -65,14 +65,20 @@ describe('accuracy', () => {
   it('lets one blunder cost a good game points, not the whole game', () => {
     // White plays 20 moves without losing anything, then its 21st drops 50% to 10%.
     const wins = [...Array(41).fill(50), 10]
-    // Harmonic mean of twenty 100s and the floor of 20: 21 / (20/100 + 1/20) = 84.
-    expect(gameAccuracy(wins).white).toBeCloseTo(84, 5)
+    // Geometric mean of twenty 100s and the floor of 10.
+    expect(gameAccuracy(wins).white).toBeCloseTo((100 ** 20 * 10) ** (1 / 21), 5)
   })
   it('never goes below the per-move floor', () => {
     // Each side throws away 40% with every move.
     const wins = Array.from({ length: 41 }, (_, i) => (i % 2 === 0 ? 90 : 50))
-    expect(gameAccuracy(wins).white).toBeCloseTo(20, 5)
-    expect(gameAccuracy(wins).black).toBeCloseTo(20, 5)
+    expect(gameAccuracy(wins).white).toBeCloseTo(10, 5)
+    expect(gameAccuracy(wins).black).toBeCloseTo(10, 5)
+  })
+  it('handles forced mates, where the win% is exactly 0 or 100', () => {
+    // White has mate, lets it go, and is mated.
+    const acc = gameAccuracy([100, 100, 100, 0, 0])
+    expect(acc.white).toBeCloseTo(Math.sqrt(100 * 10), 5)
+    expect(acc.black).toBe(100)
   })
 })
 
