@@ -15,7 +15,7 @@ import { SampleReview } from '../components/SampleReview'
 import { loadBook } from '../openings/book'
 import { accountKey, otherPlatform, useSettings, type Account } from '../settings'
 import { isFriendGame, ownerKey } from '../import/owner'
-import { GameRow } from '../components/GameRow'
+import { GameListHeader, GameRow } from '../components/GameRow'
 import { AccountChips, OtherSiteNudge, SyncLine } from '../components/AccountSync'
 import { AccountForm } from '../components/AccountForm'
 import { useAutoSync } from '../import/useAutoSync'
@@ -196,17 +196,20 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
           )
         )}
         {shown.length > 0 ? (
-          <div ref={list} className="card divide-y divide-black/5 dark:divide-white/5">
-            {shown.map((g, index) => (
-              <GameRow
-                key={g.id}
-                game={g}
-                onOpen={() => track('home_game_opened', { index, fresh: !isSeen(seen, g), filtered: !!filter })}
-                summary={summaries?.get(g.id)}
-                reviewing={active.includes(g.id) || queued.includes(g.id)}
-                fresh={!isSeen(seen, g)}
-              />
-            ))}
+          <div className="card divide-y divide-black/5 dark:divide-white/5">
+            <GameListHeader />
+            <div ref={list} className="divide-y divide-black/5 dark:divide-white/5">
+              {shown.map((g, index) => (
+                <GameRow
+                  key={g.id}
+                  game={g}
+                  onOpen={() => track('home_game_opened', { index, fresh: !isSeen(seen, g), filtered: !!filter })}
+                  summary={summaries?.get(g.id)}
+                  reviewing={active.includes(g.id) || queued.includes(g.id)}
+                  fresh={!isSeen(seen, g)}
+                />
+              ))}
+            </div>
           </div>
         ) : (
           <div className="card flex flex-wrap items-center justify-between gap-3 p-5 text-sm text-muted">
