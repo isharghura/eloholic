@@ -5,7 +5,7 @@ import { formatGameRating, gameAccuracy, gameRating, moveAccuracy, phaseAccuracy
 import type { PositionEval } from '../engine/types'
 import { phaseOf, START_FEN } from '../lib/chess'
 import { classifyMove, lossBand } from './classify'
-import { offeredMaterial, sacrificeValue } from './sacrifice'
+import { captureGain, offeredMaterial, sacrificeValue } from './sacrifice'
 import type { MoveClass } from './types'
 import { ratingScale, winPercent } from './winChance'
 
@@ -148,6 +148,15 @@ describe('classification', () => {
     // ...nor the best try in a position that stays lost.
     expect(classifyMove({ ...only, epBefore: 0.3, epAfter: 0.3, epSecond: 0.1 })).toBe('best')
   })
+  it('does not call a capture that just wins material great', () => {
+    const takes = { ...base, playedIsBest: true, epBefore: 0.75, epAfter: 0.75, epSecond: 0.4, materialWon: 3 }
+    expect(classifyMove({ ...takes, rating: 1500 })).toBe('best')
+    expect(classifyMove(takes)).toBe('best')
+    // An even trade can still be the only good move...
+    expect(classifyMove({ ...takes, rating: 1500, materialWon: 0 })).toBe('great')
+    // ...and chess.com is kinder to beginners.
+    expect(classifyMove({ ...takes, rating: 700 })).toBe('great')
+  })
   it('labels a sound sacrifice as brilliant', () => {
     const sacrifice = { ...base, playedIsBest: true, epBefore: 0.6, epAfter: 0.62, sacrifice: 3 }
     expect(classifyMove(sacrifice)).toBe('brilliant')
@@ -258,6 +267,23 @@ describe('sacrifice detection', () => {
   })
 })
 
+
+describe('captureGain', () => {
+  const gain = (fen: string, san: string) => {
+    const m = new Chess(fen).move(san)
+    return captureGain(m.after, m.to, m.captured!)
+  }
+  it('counts a free piece in full', () => {
+    expect(gain('4k3/8/8/3n4/8/8/3R4/4K3 w - - 0 1', 'Rxd5')).toBe(3)
+  })
+  it('takes off what the opponent wins back', () => {
+    // The knight is guarded by a pawn: a bishop for it is even, a rook loses two.
+    expect(gain('4k3/8/4p3/3n4/8/5B2/8/4K3 w - - 0 1', 'Bxd5')).toBe(0)
+    expect(gain('4k3/8/4p3/3n4/8/8/3R4/4K3 w - - 0 1', 'Rxd5')).toBe(-2)
+    // A pawn takes a guarded queen: eight up even after the recapture.
+    expect(gain('4k3/8/4p3/3q4/4P3/8/8/4K3 w - - 0 1', 'exd5')).toBe(8)
+  })
+})
 
 /** offeredMaterial for one move, given in SAN. */
 function offered(fen: string, san: string) {

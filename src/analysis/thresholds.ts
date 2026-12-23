@@ -48,6 +48,13 @@ export const THRESHOLDS = {
   greatGap: 0.1,
   /** ...and that leaves the mover at least this well off. */
   greatMinWinAfter: 0.4,
+  /**
+   * Great: not for a player rated at least this whose move just wins material
+   * (captureGain): taking it is the obvious move, and chess.com calls it best.
+   * Of 699 such captures we called great, it agreed with 114, much the same at
+   * every rating above this; below it, with 50 of 91.
+   */
+  greatWinsMaterialRating: 1000,
   /** Miss: opponent's previous move lost at least this much... */
   missOpponentLoss: 0.1,
   /** ...and the mover gave some of it back: at least this much... */
