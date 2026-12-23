@@ -4,13 +4,18 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { StatsHabits } from '../components/StatsHabits'
 import { StatsMistakes } from '../components/StatsMistakes'
 import { StatsOpenings } from '../components/StatsOpenings'
-import { StatsOverview } from '../components/StatsOverview'
+import { PhoneTopBar } from '../components/PhoneBars'
+import { SectionList } from '../components/SectionList'
+import { StatsOverview, WorthKnowing } from '../components/StatsOverview'
+import { WorkOnList } from '../components/WorkOn'
+import { YourWeek } from '../components/YourWeek'
 import type { GameRecord, TimeClass } from '../db/db'
 import { useDigests, useGames } from '../db/library'
 import { isFriendGame } from '../import/owner'
 import type { ReviewDigest } from '../stats/digest'
 import { remember } from '../lib/remember'
 import { accountKey, useSettings, type Account } from '../settings'
+import { useDesktop, useSection, useSectionBack } from '../lib/section'
 import { mistakeProfile, overview } from '../stats/compute'
 import { RANGES, TIME_CLASSES } from '../stats/filters'
 
@@ -20,6 +25,15 @@ const TABS = [
   { id: 'mistakes', label: 'Mistakes' },
   { id: 'habits', label: 'Habits' },
 ] as const
+
+/** Phones open on the overview, with the rest behind a list. */
+const SECTIONS = [
+  { id: 'openings', label: 'Openings' },
+  { id: 'mistakes', label: 'Mistakes' },
+  { id: 'habits', label: 'Habits' },
+  { id: 'week', label: 'Your week' },
+  { id: 'work', label: 'Things to work on' },
+]
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
@@ -47,7 +61,12 @@ const pick = remember(
 export default function Stats() {
   const accounts = useSettings((s) => s.accounts)
   const [params, setParams] = useSearchParams()
-  const tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'overview'
+  const section = useSection()
+  const back = useSectionBack()
+  const desktop = useDesktop()
+  // On desktop the things to work on are under Mistakes, and your week is in the overview.
+  const asked = params.get('tab') === 'work' ? 'mistakes' : params.get('tab')
+  const tab = section ?? TABS.find((t) => t.id === asked)?.id ?? 'overview'
   const [account, setAccount] = useState('all')
   const [timeClass, setTimeClass] = useState<TimeClass | 'all'>('all')
   const [range, setRange] = useState('all')
@@ -81,8 +100,39 @@ export default function Stats() {
     ratedOnly && 'Rated',
   ].filter(Boolean)
 
+  const content =
+    // These two always look at your latest games, whatever the filters.
+    tab === 'week' ? (
+      <YourWeek alone />
+    ) : tab === 'work' ? (
+      <div className="space-y-5">
+        <WorkOnList alone />
+        <WorthKnowing games={games} o={o} mistakes={mistakes} />
+      </div>
+    ) : games.length === 0 ? (
+      <div className="flex-1 py-10 text-center text-muted">No games match these filters.</div>
+    ) : tab === 'overview' ? (
+      <StatsOverview games={games} o={o} mistakes={mistakes} timeClass={timeClass} />
+    ) : !analyses ? (
+      <div className="py-10 text-center text-muted">Reading your reviews…</div>
+    ) : tab === 'openings' ? (
+      <StatsOpenings games={games} analyses={analyses} />
+    ) : tab === 'mistakes' ? (
+      <StatsMistakes games={games} analyses={analyses} mistakes={mistakes} />
+    ) : (
+      <StatsHabits games={games} analyses={analyses} o={o} />
+    )
+
+  if (section)
+    return (
+      <>
+        <PhoneTopBar title={SECTIONS.find((s) => s.id === section)?.label} note={section !== 'week' && section !== 'work' && active.join(', ')} onBack={back} />
+        <div className="mx-auto max-w-3xl px-4 py-4">{content}</div>
+      </>
+    )
+
   return (
-    <div className="mx-auto max-w-5xl space-y-4 px-4 py-3 lg:pt-6">
+    <div className="mx-auto max-w-5xl px-4 py-3 max-lg:flex max-lg:min-h-full max-lg:flex-col max-lg:gap-3 short:gap-2 short:py-2 lg:space-y-4 lg:pt-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl">Stats</h1>
         <button className="btn-ghost min-w-0" onClick={() => setFiltering(!filtering)} aria-expanded={filtering}>
@@ -125,32 +175,21 @@ export default function Stats() {
           </Link>
         </div>
       )}
-      <div role="tablist" className="flex border-b border-black/10 lg:gap-6 dark:border-white/10">
+      <div role="tablist" className="hidden gap-6 border-b border-black/10 lg:flex dark:border-white/10">
         {TABS.map((t) => (
           <button
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setParams(t.id === 'overview' ? {} : { tab: t.id }, { replace: true })}
-            className={`-mb-px h-11 flex-1 border-b-2 text-sm font-semibold lg:flex-none lg:text-base ${tab === t.id ? 'border-accent' : 'border-transparent text-muted hover:text-stone-900 dark:hover:text-stone-100'}`}
+            className={`-mb-px h-11 border-b-2 text-base font-semibold ${tab === t.id ? 'border-accent' : 'border-transparent text-muted hover:text-stone-900 dark:hover:text-stone-100'}`}
           >
             {t.label}
           </button>
         ))}
       </div>
-      {games.length === 0 ? (
-        <div className="py-10 text-center text-muted">No games match these filters.</div>
-      ) : tab === 'overview' ? (
-        <StatsOverview games={games} o={o} mistakes={mistakes} timeClass={timeClass} />
-      ) : !analyses ? (
-        <div className="py-10 text-center text-muted">Reading your reviews…</div>
-      ) : tab === 'openings' ? (
-        <StatsOpenings games={games} analyses={analyses} />
-      ) : tab === 'mistakes' ? (
-        <StatsMistakes games={games} analyses={analyses} mistakes={mistakes} />
-      ) : (
-        <StatsHabits games={games} analyses={analyses} o={o} />
-      )}
+      {content}
+      {!desktop && <SectionList page="/stats" rows={SECTIONS} />}
     </div>
   )
 }

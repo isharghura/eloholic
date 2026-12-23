@@ -24,13 +24,13 @@ export function useWorkOn(): WorkOn | undefined {
   return games && digests && workOnOf(games, digests, accounts)
 }
 
-/** Stats: the three habits costing you most, with an example and somewhere to practise. */
-export function WorkOnList() {
+/** Stats: the three habits costing you most, with an example and somewhere to practise. `alone`: on a screen that already has the title. */
+export function WorkOnList({ alone }: { alone?: boolean }) {
   const w = useWorkOn()
-  if (!w || (w.items.length === 0 && w.games === 0)) return null
+  if (!w || (!alone && w.items.length === 0 && w.games === 0)) return null
   return (
-    <section className="border-t border-black/10 pt-5 dark:border-white/10">
-      <h2 className="mb-3 text-lg">Things to work on</h2>
+    <section className={alone ? '' : 'border-t border-black/10 pt-5 dark:border-white/10'}>
+      {!alone && <h2 className="mb-3 text-lg">Things to work on</h2>}
       {w.items.length === 0 ? (
         <p className="text-sm text-muted">
           {w.games < MIN_GAMES

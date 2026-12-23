@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { canUseThreads, ENGINE_INFO } from '../engine/engine'
 import type { EngineFlavor } from '../engine/types'
 import { clearAll, db, deleteOwnerData, exportData, importData } from '../db/db'
@@ -9,6 +10,9 @@ import { ownerKey } from '../import/owner'
 import { BOARD_THEMES, PIECE_SETS, boardSvg } from '../theme/boards'
 import { DEFAULT_DEPTH, DEFAULT_SETTINGS, LIVE_EXTRA_DEPTH, accountKey, otherPlatform, siteName, useSettings, type Account } from '../settings'
 import { AccountForm } from '../components/AccountForm'
+import { PhoneTopBar } from '../components/PhoneBars'
+import { SectionList } from '../components/SectionList'
+import { useSection, useSectionBack } from '../lib/section'
 import { track } from '../lib/analytics'
 import { disableReminders, enableReminders, remindersSupported } from '../lib/reminders'
 import { Plus } from 'lucide-react'
@@ -22,11 +26,16 @@ const DEPTHS = [
   { depth: 24, label: 'Max', note: 'Reviews take over 10× as long; best with the full engine' },
 ]
 
-function Section(props: { title: string; children: React.ReactNode; note?: string }) {
+const LABELS = { accounts: 'Accounts', review: 'Review', look: 'Look and sound', reminders: 'Reminders', data: 'Data', advanced: 'Advanced' }
+type SectionId = keyof typeof LABELS
+
+/** On phones only the open one shows, on a screen of its own with the title in the bar. */
+function Section(props: { id: SectionId; children: React.ReactNode; note?: string }) {
+  const open = useSection() === props.id
   return (
-    <section className="card space-y-4 p-4">
-      <div>
-        <h2 className="text-lg">{props.title}</h2>
+    <section className={`space-y-4 lg:card lg:p-4 ${open ? '' : 'max-lg:hidden'}`}>
+      <div className={props.note ? '' : 'max-lg:hidden'}>
+        <h2 className="hidden text-lg lg:block">{LABELS[props.id]}</h2>
         {props.note && <p className="text-sm text-muted">{props.note}</p>}
       </div>
       {props.children}
@@ -75,6 +84,9 @@ function Choice(props: { name: string; on: boolean; onClick: () => void; childre
 
 export default function SettingsPage() {
   const s = useSettings()
+  const section = useSection() as SectionId | null
+  const back = useSectionBack()
+  const { hash } = useLocation()
   const fileInput = useRef<HTMLInputElement>(null)
   const [dataMsg, setDataMsg] = useState<string | null>(null)
   const threadsOk = canUseThreads()
@@ -90,12 +102,29 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <h1 className="text-3xl">Settings</h1>
+    <>
+    {section && <PhoneTopBar title={LABELS[section]} onBack={back} />}
+    <div className="mx-auto max-w-3xl p-4 lg:space-y-4">
+      {!section && (
+        <>
+          <h1 className="text-3xl max-lg:mb-3">Settings</h1>
+          <SectionList
+            page="/settings"
+            rows={[
+              { id: 'accounts', label: LABELS.accounts, value: s.accounts.map((a) => a.username).join(', ') || 'None yet' },
+              { id: 'review', label: LABELS.review, value: DEPTHS.find((d) => d.depth === s.analysisDepth)?.label ?? `Depth ${s.analysisDepth}` },
+              { id: 'look', label: LABELS.look, value: s.uiTheme === 'dark' ? 'Dark' : 'Light' },
+              { id: 'reminders', label: LABELS.reminders, value: s.reminders ? 'On' : 'Off' },
+              { id: 'data', label: LABELS.data },
+              { id: 'advanced', label: LABELS.advanced },
+            ]}
+          />
+        </>
+      )}
 
       <AccountsSettings />
 
-      <Section title="Review" note="Stockfish runs entirely in your browser.">
+      <Section id="review" note="Stockfish runs entirely in your browser.">
         <Row label="Analysis strength" note={`${DEPTHS.find((d) => d.depth === s.analysisDepth)?.note ?? 'Custom depth'}. Reviews search to depth ${s.analysisDepth}, the live engine to ${s.analysisDepth + LIVE_EXTRA_DEPTH}.`}>
           <div className="flex flex-wrap items-center gap-1">
             {DEPTHS.map((d) => (
@@ -114,7 +143,7 @@ export default function SettingsPage() {
         </Row>
       </Section>
 
-      <Section title="Look and sound">
+      <Section id="look">
         <Row label="Theme">
           <div className="flex gap-1">
             {(['dark', 'light'] as const).map((t) => (
@@ -179,7 +208,7 @@ export default function SettingsPage() {
 
       <RemindersSettings />
 
-      <Section title="Data" note="Everything is kept in this browser. Export a backup to move it to another device.">
+      <Section id="data" note="Everything is kept in this browser. Export a backup to move it to another device.">
         <div className="flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={doExport}>
             Export backup
@@ -221,12 +250,12 @@ export default function SettingsPage() {
         {dataMsg && <div className="text-sm text-muted">{dataMsg}</div>}
       </Section>
 
-      <details className="card group p-5" open={window.location.hash === '#advanced'}>
-        <summary className="cursor-pointer select-none">
+      <details className={`group lg:card lg:p-5 ${section === 'advanced' ? '' : 'max-lg:hidden'}`} open={section === 'advanced' || hash === '#advanced'}>
+        <summary className="cursor-pointer select-none max-lg:hidden">
           <h2 className="inline text-lg">Advanced</h2>
           <span className="ml-2 text-sm font-normal text-muted">Engine, analysis depth, human-move model, imports</span>
         </summary>
-        <div className="mt-5 space-y-6">
+        <div className="space-y-6 lg:mt-5">
           <div className="space-y-4">
             <h3 className="text-sm font-semibold">Engine</h3>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -332,6 +361,7 @@ export default function SettingsPage() {
         </div>
       </details>
     </div>
+    </>
   )
 }
 
@@ -345,7 +375,7 @@ function AccountsSettings() {
   }, [accounts])
   const [adding, setAdding] = useState(false)
   return (
-    <Section title="Accounts" note="Removing an account deletes its games, reviews and puzzles from this browser. Nothing changes on chess.com or lichess.">
+    <Section id="accounts" note="Removing an account deletes its games, reviews and puzzles from this browser. Nothing changes on chess.com or lichess.">
       {accounts.length === 0 ? (
         <p className="text-sm text-muted">No accounts imported yet.</p>
       ) : (
@@ -483,7 +513,7 @@ function RemindersSettings() {
   const [busy, setBusy] = useState(false)
   const supported = remindersSupported()
   return (
-    <Section title="Reminders">
+    <Section id="reminders">
       <Row
         label="New games to review"
         note={
