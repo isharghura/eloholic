@@ -1,387 +1,189 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useBatch } from '../analysis/batch'
-import { db, type PuzzleRecord } from '../db/db'
-import { PuzzleSolver } from '../components/PuzzleSolver'
+import { PuzzleTrainer } from '../components/PuzzleTrainer'
+import { db } from '../db/db'
 import { usePuzzleFinder } from '../puzzles/find'
-import { dailyPuzzle, dailyStreak, loadLog, markDailyDone, todayEntry } from '../puzzles/daily'
-import { fetchOpeningPuzzle } from '../puzzles/lichessPuzzles'
+import { inQueue, KIND_TITLE, RUN_SIZE, type Filter, type Mode } from '../puzzles/run'
 import { accountKey, useSettings } from '../settings'
 import { openingStats } from '../stats/compute'
-import { track } from '../lib/analytics'
 
-/** auto = everything ready, reviews first; the others are one kind each. */
-type Filter = 'auto' | 'tactic' | 'drill' | 'due'
-type Mode = { kind: 'mine'; filter: Filter } | { kind: 'opening'; family: string; color: 'white' | 'black' } | { kind: 'daily' } | { kind: 'one'; id: string }
-
-/** Next review date after an attempt (simple spaced repetition). */
-function schedule(p: PuzzleRecord, success: boolean): Pick<PuzzleRecord, 'due' | 'streak' | 'lastAttempt'> {
-  const day = 86400_000
-  const now = Date.now()
-  if (!success) return { due: now + day, streak: 0, lastAttempt: now }
-  const intervals = [3, 7, 21, 60, 180]
-  const streak = p.streak + 1
-  return { due: now + intervals[Math.min(streak - 1, intervals.length - 1)] * day, streak, lastAttempt: now }
-}
-
-/** In the review queue: attempted before and due again. */
-const isDueReview = (p: PuzzleRecord, now: number) => p.lastAttempt !== undefined && p.due <= now
-
-/** Whether a puzzle is ready to play now in a given queue. */
-function inQueue(p: PuzzleRecord, filter: Filter, now: number) {
-  if (filter === 'due') return isDueReview(p, now)
-  if (filter === 'auto') return isDueReview(p, now) || (p.source === 'mine' && p.due <= now)
-  return p.source === 'mine' && p.kind === filter && p.due <= now
-}
-
-/** Order for "Start training": reviews that are due, then your mistakes, then opening slips; newest first in each. */
-const priority = (p: PuzzleRecord, now: number) => (isDueReview(p, now) ? 0 : p.kind === 'tactic' ? 1 : 2)
-
-/** Elo-style update of the local puzzle rating against a rated puzzle. */
-function updateRating(puzzleRating: number, success: boolean) {
-  const { puzzleRating: r, puzzleGames: n, set } = useSettings.getState()
-  const k = n < 20 ? 48 : 24
-  const expected = 1 / (1 + 10 ** ((puzzleRating - r) / 400))
-  set({ puzzleRating: Math.round(r + k * ((success ? 1 : 0) - expected)), puzzleGames: n + 1 })
+/**
+ * What's being trained lives in the history entry, so the phone's back gesture leaves the
+ * puzzle for this page and a reload stays on it. `inApp`: there's a page of ours to go back to.
+ */
+interface TrainState {
+  mode?: Mode
+  inApp?: boolean
 }
 
 export default function Puzzles() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { mode, inApp } = (location.state ?? {}) as TrainState
   const accounts = useSettings((s) => s.accounts)
   const rating = useSettings((s) => s.puzzleRating)
-  const [mode, setMode] = useState<Mode | null>(null)
+  const train = (m: Mode) => navigate('/puzzles', { state: { mode: m, inApp: true } satisfies TrainState })
 
   const owners = useMemo(() => new Set(accounts.map(accountKey)), [accounts])
   const games = useLiveQuery(() => db.games.orderBy('date').reverse().toArray(), [])
   const myGames = useMemo(() => (games ?? []).filter((g) => g.userColor && owners.has(g.owner)), [games, owners])
   const puzzles = useLiveQuery(() => db.puzzles.toArray(), [])
-  const attempts = useLiveQuery(() => db.puzzleAttempts.count(), [])
 
   // Counted on every render (cheap), so puzzles found after the page opened count as ready.
   const now = Date.now()
   const all = puzzles ?? []
-  const counts = {
+  const ready = (f: Filter) => all.filter((p) => inQueue(p, f, now)).length
+  const counts: Counts = {
     total: all.filter((p) => p.source === 'mine').length,
-    ready: all.filter((p) => inQueue(p, 'auto', now)).length,
-    tactic: all.filter((p) => inQueue(p, 'tactic', now)).length,
-    drill: all.filter((p) => inQueue(p, 'drill', now)).length,
-    due: all.filter((p) => inQueue(p, 'due', now)).length,
+    auto: ready('auto'),
+    tactic: ready('tactic'),
+    drill: ready('drill'),
+    due: ready('due'),
   }
 
-  // Openings to train: most played families per colour, plus the most recent ones.
-  const openingChoices = useMemo(() => {
-    const rows = openingStats(myGames.slice(0, 500), new Map()).filter((r) => r.name !== 'Unknown')
-    const top = rows.slice(0, 8)
-    const recent = [...rows].sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 4)
-    const seen = new Set<string>()
-    return [...top, ...recent].filter((r) => {
-      const k = `${r.color}|${r.name}`
-      if (seen.has(k)) return false
-      seen.add(k)
-      return true
-    })
-  }, [myGames])
+  // Openings to train: the most played families per colour.
+  const openings = useMemo(() => openingStats(myGames.slice(0, 500), new Map()).filter((r) => r.name !== 'Unknown'), [myGames])
 
-  // Deep link from the stats page: /puzzles?opening=Sicilian%20Defense
+  // Deep links: ?opening=Sicilian%20Defense (Stats), ?train=tactic or drill (Things to work on),
+  // ?train=daily (Home), ?puzzle=<id> (a repeated opening slip)
   useEffect(() => {
     const family = params.get('opening')
-    if (!family || !games) return
-    const row = openingChoices.find((r) => r.name === family)
-    setMode({ kind: 'opening', family, color: row?.color ?? 'white' })
-    setParams({}, { replace: true })
-  }, [params, games, openingChoices, setParams])
+    const kind = params.get('train')
+    const id = params.get('puzzle')
+    let m: Mode | null = null
+    if (family) {
+      if (!games) return
+      m = { kind: 'opening', family, color: openings.find((r) => r.name === family)?.color ?? 'white' }
+    } else if (kind === 'daily') m = { kind: 'daily' }
+    else if (id) m = { kind: 'one', id }
+    else if (kind === 'tactic' || kind === 'drill') m = { kind: 'mine', filter: kind }
+    if (m) navigate('/puzzles', { replace: true, state: { mode: m } satisfies TrainState })
+  }, [params, games, openings, navigate])
 
-  // Deep links: /puzzles?train=tactic or ?train=drill (Things to work on), ?train=daily (Home), ?puzzle=<id> (a repeated opening slip)
-  useEffect(() => {
-    const train = params.get('train')
-    if (train === 'daily') setMode({ kind: 'daily' })
-    else if (params.get('puzzle')) setMode({ kind: 'one', id: params.get('puzzle')! })
-    else if (train === 'tactic' || train === 'drill') setMode({ kind: 'mine', filter: train })
-    else return
-    setParams({}, { replace: true })
-  }, [params, setParams])
-
-  if (mode) return <Trainer mode={mode} onExit={() => setMode(null)} />
+  if (mode) {
+    return (
+      <PuzzleTrainer key={location.key} mode={mode} onExit={() => (inApp ? navigate(-1) : navigate('/puzzles', { replace: true, state: null }))} />
+    )
+  }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4">
-      <div className="space-y-1">
-        <h1 className="font-display text-3xl font-semibold">Puzzles</h1>
-        <p className="text-muted">Replay the moments you went wrong in your own games, until you get them right.</p>
-        <p className="text-sm text-muted">
-          Puzzle rating <b className="text-stone-900 tabular-nums dark:text-stone-100">{rating}</b> · {attempts ?? 0} tried ·{' '}
-          {counts.due} due today
-        </p>
-      </div>
-
-      <FromMyGames
-        counts={counts}
-        myGamesCount={myGames.length}
-        recentIds={myGames.slice(0, 20).map((g) => g.id)}
-        onTrain={(filter) => setMode({ kind: 'mine', filter })}
-      />
-
-      <section className="card space-y-3 p-5">
-        <div>
-          <h2 className="font-display text-lg font-semibold">Practise your openings</h2>
-          <p className="text-sm text-muted">
-            Puzzles from lichess's public puzzle database, in the openings you play. These come from other people's games, not yours.
-          </p>
+    <div className="mx-auto max-w-5xl space-y-3 px-4 py-3 lg:space-y-6 lg:pt-8">
+      <div className="flex items-baseline justify-between gap-3">
+        <h1 className="text-3xl">Puzzles</h1>
+        <div className="text-sm text-muted">
+          Rating <b className="text-lg text-stone-900 tabular-nums dark:text-stone-100">{rating}</b>
         </div>
-        {openingChoices.length === 0 ? (
-          <div className="text-sm text-muted">
-            <Link to="/" className="text-accent underline">
-              Import your games
-            </Link>{' '}
-            to get opening puzzles.
-          </div>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {openingChoices.map((r) => (
-              <button
-                key={`${r.color}|${r.name}`}
-                onClick={() => setMode({ kind: 'opening', family: r.name, color: r.color })}
-                className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left ring-1 ring-black/10 hover:bg-black/5 dark:ring-white/10 dark:hover:bg-white/5"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className={`h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/30 ${r.color === 'white' ? 'bg-white' : 'bg-stone-800'}`} />
-                  <span className="truncate text-sm font-medium">{r.name}</span>
-                </span>
-                <span className="shrink-0 text-xs text-muted">as {r.color} · {r.games} {r.games === 1 ? 'game' : 'games'}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
+      </div>
+      {games === undefined ? null : myGames.length === 0 ? (
+        <div className="max-w-xl space-y-4">
+          <p className="text-lg text-muted">Puzzles are made from your own games: you get the position back and find the move you missed.</p>
+          <Link to="/" className="btn-primary px-5 py-3 text-base">
+            Import your games
+          </Link>
+        </div>
+      ) : (
+        <div className="grid gap-4 wide:grid-cols-2 lg:gap-10">
+          <FromMyGames counts={counts} recentIds={myGames.slice(0, 20).map((g) => g.id)} onTrain={(filter) => train({ kind: 'mine', filter })} />
+          {openings.length > 0 && (
+            <section>
+              <h2 className="mb-1.5 text-lg">Your openings</h2>
+              {/* Six on a phone, two on a short one, so the page never needs scrolling. */}
+              <div className="grid grid-cols-2 gap-2 max-lg:[&>*:nth-child(n+7)]:hidden lg:grid-cols-1 max-lg:[@media(max-height:630px)]:[&>*:nth-child(n+3)]:hidden">
+                {openings.slice(0, 8).map((r) => (
+                  <button
+                    key={`${r.color}|${r.name}`}
+                    onClick={() => train({ kind: 'opening', family: r.name, color: r.color })}
+                    aria-label={`${r.name} as ${r.color}`}
+                    className="btn-ghost h-11 min-w-0 justify-start text-left"
+                  >
+                    <span
+                      className={`h-3.5 w-3.5 shrink-0 rounded-sm ring-1 ${r.color === 'white' ? 'bg-white ring-black/30' : 'bg-black ring-white/40'}`}
+                      aria-hidden
+                    />
+                    <span className="truncate">{r.name}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
-type Counts = { total: number; ready: number; tactic: number; drill: number; due: number }
+type Counts = Record<Filter | 'total', number>
 
-const KINDS: { filter: Exclude<Filter, 'auto'>; title: string; note: string }[] = [
-  { filter: 'tactic', title: 'Your mistakes', note: 'Blunders and missed wins. Find the move you should have played.' },
-  { filter: 'drill', title: 'Opening slips', note: 'Where you left the best line early on. Play the stronger opening move.' },
-  { filter: 'due', title: 'Due again today', note: 'Puzzles you missed before, back for another try.' },
-]
+const KINDS = ['tactic', 'drill', 'due'] as const
 
-function FromMyGames(props: { counts: Counts; myGamesCount: number; recentIds: string[]; onTrain: (filter: Filter) => void }) {
+function FromMyGames(props: { counts: Counts; recentIds: string[]; onTrain: (filter: Filter) => void }) {
   const batch = useBatch()
   const finder = usePuzzleFinder()
   const { counts } = props
   const scan = () => usePuzzleFinder.getState().run(props.recentIds)
+  const run = Math.min(counts.auto, RUN_SIZE)
+  const start = 'btn-primary w-full py-3.5 text-lg font-semibold'
+
+  let note
+  if (finder.last) note = finder.last.found ? `Found ${finder.last.found} new.` : 'Nothing new in your last 20 games.'
+  else if (counts.auto > 0)
+    note = (
+      <button className="underline" onClick={scan}>
+        Look for new ones
+      </button>
+    )
+  else note = counts.total > 0 ? "You're caught up. Solved puzzles come back later." : 'We check your last 20 games for moves that cost you.'
 
   return (
-    <section className="card space-y-4 p-5">
-      <div>
-        <h2 className="font-display text-lg font-semibold">Train on your mistakes</h2>
-        <ol className="mt-2 list-inside list-decimal space-y-0.5 text-sm text-muted">
-          <li>We check your last 20 games with Stockfish for moves that cost you.</li>
-          <li>You get the position back and find the better move.</li>
-          <li>Miss it and it comes back tomorrow. Solve it and it comes back less often.</li>
-        </ol>
-      </div>
-
-      {props.myGamesCount === 0 ? (
-        <div className="rounded-lg bg-black/5 p-4 text-sm dark:bg-white/5">
-          No games yet.{' '}
-          <Link to="/" className="text-accent underline">
-            Import your games
-          </Link>{' '}
-          and puzzles are made from them automatically.
-        </div>
+    <section className="space-y-3">
+      {run > 0 ? (
+        <button className={start} onClick={() => props.onTrain('auto')}>
+          Start {run} {run === 1 ? 'puzzle' : 'puzzles'}
+        </button>
       ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          {counts.ready > 0 && (
-            <button className="btn-primary px-5 py-2.5 text-base" onClick={() => props.onTrain('auto')}>
-              Start training · {counts.ready} {counts.ready === 1 ? 'puzzle' : 'puzzles'}
-            </button>
-          )}
-          {!finder.running && (
-            <button className={counts.ready > 0 ? 'btn-ghost' : 'btn-primary px-5 py-2.5 text-base'} onClick={scan}>
-              {counts.total === 0 ? 'Make puzzles from my last 20 games' : 'Look for new ones'}
-            </button>
-          )}
-          {!finder.running && counts.ready === 0 && (
-            <span className="text-sm text-muted">
-              {counts.total === 0 ? 'No puzzles yet.' : "You're all caught up. Puzzles you've solved come back later."}
-            </span>
-          )}
-        </div>
+        !finder.running && (
+          <button className={start} onClick={scan}>
+            {counts.total === 0 ? 'Make puzzles from my games' : 'Look for new puzzles'}
+          </button>
+        )
       )}
-
-      {finder.running && (
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-sm text-muted">
+      {finder.running ? (
+        <div className="space-y-1.5 text-sm text-muted">
+          <div className="flex justify-between">
             <span>
-              {batch.total > 0 ? `Reviewing games ${batch.done}/${batch.total}` : 'Checking candidate positions'}
-              {finder.found > 0 && ` · ${finder.found} new puzzles so far`}
+              {batch.total > 0 ? 'Reviewing your games' : 'Checking positions'}
+              {finder.found > 0 && ` · ${finder.found} found`}
             </span>
             <span className="tabular-nums">
-              {finder.done}/{finder.total} games
+              {finder.done} of {finder.total}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
             <div className="h-full bg-accent transition-all" style={{ width: `${(finder.done / Math.max(1, finder.total)) * 100}%` }} />
           </div>
         </div>
+      ) : (
+        <div className="text-sm text-muted">{note}</div>
       )}
-      {!finder.running && finder.last && (
-        <div className="text-sm">{finder.last.found ? `Found ${finder.last.found} new puzzles.` : 'No new puzzles in those games. Nice!'}</div>
-      )}
-
       {counts.total > 0 && (
-        <div>
-          <div className="mb-1 text-sm font-medium">Or practise one kind</div>
-          <ul className="divide-y divide-black/5 dark:divide-white/5">
-            {KINDS.map((k) => (
-              <li key={k.filter}>
-                <button
-                  disabled={counts[k.filter] === 0}
-                  onClick={() => props.onTrain(k.filter)}
-                  className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left enabled:hover:bg-black/5 disabled:opacity-50 dark:enabled:hover:bg-white/5"
-                >
-                  <span className="min-w-0">
-                    <span className="block font-medium">{k.title}</span>
-                    <span className="block text-xs text-muted">{k.note}</span>
-                  </span>
-                  <span className="shrink-0 text-sm tabular-nums text-muted">{counts[k.filter] || 'none'}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className="card divide-y divide-black/5 dark:divide-white/5">
+          {KINDS.map((k) => (
+            <li key={k}>
+              <button
+                disabled={counts[k] === 0}
+                onClick={() => props.onTrain(k)}
+                className="flex h-12 w-full items-center justify-between gap-3 px-4 text-left font-medium enabled:hover:bg-black/5 disabled:text-muted dark:enabled:hover:bg-white/5"
+              >
+                {KIND_TITLE[k]}
+                <span className="tabular-nums text-muted">{counts[k]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
-  )
-}
-
-function Trainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
-  const [puzzle, setPuzzle] = useState<PuzzleRecord | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [count, setCount] = useState(0)
-  const [seen] = useState(() => new Set<string>())
-  const [game, setGame] = useState<{ white: string; black: string } | null>(null)
-
-  const next = async () => {
-    setError(null)
-    setPuzzle(null)
-    try {
-      if (mode.kind === 'opening') {
-        setPuzzle(await fetchOpeningPuzzle(mode.family, mode.color))
-        return
-      }
-      if (mode.kind === 'daily') {
-        if (count > 0 || todayEntry()?.done) {
-          const streak = dailyStreak(loadLog())
-          setError(`That's today's puzzle done${streak > 1 ? `: ${streak} days in a row` : ''}. A new one tomorrow.`)
-          return
-        }
-        setPuzzle(await dailyPuzzle())
-        return
-      }
-      if (mode.kind === 'one') {
-        const p = count > 0 ? undefined : await db.puzzles.get(mode.id)
-        if (p) setPuzzle(p)
-        else setError(count > 0 ? "Done. It'll come back in your puzzles so it sticks." : 'That puzzle is gone.')
-        return
-      }
-      const now = Date.now()
-      const all = await db.puzzles.toArray()
-      const pool = all
-        .filter((p) => !seen.has(p.id) && inQueue(p, mode.filter, now))
-        .sort((a, b) => priority(a, now) - priority(b, now) || b.createdAt - a.createdAt)
-      const p = pool[0]
-      if (!p) {
-        setError(count ? 'All done for now. Come back later for reviews.' : 'No puzzles here yet.')
-        return
-      }
-      seen.add(p.id)
-      setPuzzle(p)
-      if (p.gameId && !p.gameId.startsWith('http')) {
-        const g = await db.games.get(p.gameId)
-        setGame(g ? { white: g.white.name, black: g.black.name } : null)
-      } else setGame(null)
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  useEffect(() => {
-    next()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const onResult = async (success: boolean) => {
-    if (!puzzle) return
-    setCount((c) => c + 1)
-    await db.puzzleAttempts.add({ puzzleId: puzzle.id, at: Date.now(), success })
-    if (mode.kind === 'daily') markDailyDone(puzzle.id, success)
-    track('puzzle_attempted', { success, source: puzzle.source, kind: puzzle.kind })
-    if (puzzle.rating) updateRating(puzzle.rating, success)
-    if (puzzle.source === 'mine') {
-      await db.puzzles.update(puzzle.id, schedule(puzzle, success))
-    } else if (!success) {
-      // Missed opening puzzles go into the review queue.
-      await db.puzzles.put({ ...puzzle, ...schedule(puzzle, false) })
-    } else if (await db.puzzles.get(puzzle.id)) {
-      await db.puzzles.update(puzzle.id, schedule(puzzle, true))
-    }
-  }
-
-  const title =
-    mode.kind === 'daily'
-      ? 'Daily puzzle'
-      : mode.kind === 'opening'
-      ? `${mode.family} · as ${mode.color}`
-      : mode.kind === 'one'
-      ? 'Opening slip'
-      : mode.filter === 'auto'
-        ? 'Your puzzles'
-        : KINDS.find((k) => k.filter === mode.filter)!.title
-
-  return (
-    <div className="mx-auto max-w-[1300px] space-y-3 px-1.5 py-3 sm:p-3 lg:p-5">
-      <div className="flex items-center gap-3">
-        <button className="btn-ghost" onClick={onExit}>
-          ← Puzzles
-        </button>
-        <h1 className="font-semibold">{title}</h1>
-        <span className="text-sm text-muted">{count} done</span>
-      </div>
-      {error && (
-        <div className="card p-6 text-center">
-          <div className="mb-3 text-muted">{error}</div>
-          <button className="btn-ghost" onClick={mode.kind === 'opening' ? next : onExit}>
-            {mode.kind === 'opening' ? 'Try again' : 'Back'}
-          </button>
-        </div>
-      )}
-      {!puzzle && !error && <div className="p-8 text-muted">Loading puzzle…</div>}
-      {puzzle && (
-        <PuzzleSolver
-          key={puzzle.id}
-          puzzle={puzzle}
-          onResult={onResult}
-          onNext={next}
-          context={
-            puzzle.source === 'mine' && puzzle.playedSan ? (
-              <div className="rounded-md bg-black/5 p-3 text-sm dark:bg-white/5">
-                {game && (
-                  <div className="mb-1 text-xs text-muted">
-                    {game.white} vs {game.black}
-                  </div>
-                )}
-                In the game you played <b>{puzzle.playedSan}</b>.{' '}
-                {puzzle.kind === 'drill' ? 'Find the stronger opening move.' : 'There was something much better.'}
-              </div>
-            ) : puzzle.opening ? (
-              <div className="text-sm text-muted">From a real game in the {puzzle.opening}.</div>
-            ) : null
-          }
-        />
-      )}
-    </div>
   )
 }

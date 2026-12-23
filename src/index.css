@@ -3,6 +3,9 @@
 @import '@fontsource-variable/archivo/wdth.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Room for a panel beside the board: a laptop, or a phone on its side. */
+@custom-variant wide (@media ((min-width: 64rem) or ((orientation: landscape) and (min-width: 40rem))));
+@custom-variant max-wide (@media not ((min-width: 64rem) or ((orientation: landscape) and (min-width: 40rem))));
 
 @theme inline {
   --color-accent: var(--accent);
@@ -53,6 +56,11 @@ h2,
   font-weight: 750;
   font-stretch: 112%;
   letter-spacing: -0.02em;
+}
+
+/* The bar at the top of a full-height screen. */
+:root {
+  --bar: calc(3rem + 1px + env(safe-area-inset-top));
 }
 
 html,
@@ -223,6 +231,9 @@ cg-board square.hint { background-color: rgba(60, 140, 220, 0.45); }
   --draw: #a8a29e;
   --loss: #a62f2b;
   --card-surface: #ffffff;
+  /* Behind a white tick or cross. */
+  --win-solid: #4f7f26;
+  --loss-solid: #a62f2b;
   /* Result chips and puzzle feedback: a soft tint, the text carries the colour (4.5:1 on the tint). */
   --chip-win-bg: rgba(111, 158, 63, 0.16);
   --chip-win-ink: #456c20;
