@@ -5,6 +5,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Room for a panel beside the board: a laptop, or a phone on its side. */
 @custom-variant wide (@media ((min-width: 64rem) or ((orientation: landscape) and (min-width: 40rem))));
+/* A small phone with the browser's bars showing: tighter spacing, so the board can keep its size. */
+@custom-variant short (@media (max-height: 600px) and (max-width: 1023px));
 @custom-variant max-wide (@media not ((min-width: 64rem) or ((orientation: landscape) and (min-width: 40rem))));
 
 @theme inline {
@@ -143,7 +145,8 @@ cg-board square.cls-inaccuracy { background-color: color-mix(in srgb, var(--colo
 cg-board square.cls-mistake { background-color: color-mix(in srgb, var(--color-mistake) 55%, transparent); }
 cg-board square.cls-miss { background-color: color-mix(in srgb, var(--color-miss) 55%, transparent); }
 cg-board square.cls-blunder { background-color: color-mix(in srgb, var(--color-blunder) 55%, transparent); }
-cg-board square.hint { background-color: rgba(60, 140, 220, 0.45); }
+/* The piece to move. The ring sets it apart from the last move's tint. */
+cg-board square.hint { background-color: rgba(40, 130, 230, 0.6); box-shadow: inset 0 0 0 3px #1560bd; }
 
 /* Coordinates drawn inside the edge squares, coloured opposite to the square. */
 .cg-wrap coords {

@@ -13,7 +13,7 @@ export type GuideView =
   | { kind: 'playing'; review?: MoveReview }
   | { kind: 'paused'; review?: MoveReview }
   | { kind: 'stop'; review: MoveReview; showingWhy: boolean }
-  | { kind: 'ask'; target: MoveReview }
+  | { kind: 'ask'; target: MoveReview; hinted: boolean }
   | { kind: 'grading'; san: string }
   | { kind: 'graded'; target: MoveReview; tried: MoveReview; verdict: RetryVerdict; reason: string; reply?: string; evals?: [string, string] }
   | { kind: 'shown'; target: MoveReview }
@@ -26,6 +26,8 @@ export interface GuideActions {
   onPause: () => void
   onRetry: () => void
   onBest: () => void
+  /** Marks the piece that makes the best move. */
+  onHint: () => void
   onShowWhy: () => void
   onTryAgain: () => void
   onContinue: () => void
@@ -94,7 +96,7 @@ export function GuidedBody({ view }: { view: GuideView }) {
         </span>
       )
       return (
-        <div className="flex gap-3 rounded-lg p-3" style={{ background: `${CLASS_META[view.tried.cls].color}22` }}>
+        <div className="flex gap-3 rounded-lg p-3 short:py-1.5" style={{ background: `${CLASS_META[view.tried.cls].color}22` }}>
           <ClassIcon cls={view.tried.cls} size={28} />
           <div className="min-w-0 text-sm">
             <div className="font-semibold" style={{ color: CLASS_META[view.tried.cls].ink }}>
@@ -192,9 +194,14 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
       return (
         <Buttons>
           {view.target.bestUci && (
-            <button className="btn-ghost flex-1" onClick={props.onBest}>
-              Best move
-            </button>
+            <>
+              <button className="btn-ghost flex-1" onClick={props.onHint} disabled={view.hinted}>
+                Hint
+              </button>
+              <button className="btn-ghost flex-1" onClick={props.onBest}>
+                Best move
+              </button>
+            </>
           )}
           <button className="btn-primary flex-1" onClick={props.onContinue}>
             {next}

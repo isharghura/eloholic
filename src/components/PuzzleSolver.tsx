@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Check, Redo2, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { PuzzleRecord } from '../db/db'
@@ -516,9 +516,9 @@ function PuzzleAnalysis(props: {
       }
       actions={
         <>
-          <div className="flex flex-none gap-2 [&>button]:h-12 [&>button]:w-12 [&>button]:flex-none">
-            <NavButton icon={ChevronLeft} title="Undo (←)" onClick={() => go(idx - 1)} repeat />
-            <NavButton icon={ChevronRight} title="Redo (→)" onClick={() => go(idx + 1)} repeat />
+          <div className="flex flex-none gap-2 [&>button]:h-12 [&>button]:w-16 [&>button]:flex-none">
+            <NavButton icon={Undo2} title="Undo (←)" onClick={() => go(idx - 1)} repeat />
+            <NavButton icon={Redo2} title="Redo (→)" onClick={() => go(idx + 1)} repeat />
           </div>
           <button className="btn-primary flex-1" onClick={props.onNext}>
             {props.nextLabel}

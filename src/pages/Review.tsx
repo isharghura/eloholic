@@ -148,7 +148,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   /** "Retry your mistakes": the plies to retry, and which one is up. */
   const [drill, setDrill] = useState<{ queue: number[]; idx: number } | null>(null)
   /** Retrying the move at `ply` (1-based) from the position before it; `shown` once the best line is on the board. */
-  const [retry, setRetry] = useState<{ ply: number; shown: boolean } | null>(null)
+  const [retry, setRetry] = useState<{ ply: number; shown: boolean; hint?: boolean } | null>(null)
   /** Retry mistakes shows each mistake being played before it's retried: the ply it plays in at. */
   const [mistakeIn, setMistakeIn] = useState<number | null>(null)
   /** Playing the side line on the board a move at a time (a found or best move's line, or why a move was good). */
@@ -680,6 +680,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       shapes.push({ orig: b.from as Key, dest: b.to as Key, brush: 'good' })
     }
   }
+  // A hint marks the piece to move and nothing more; it goes once you've tried a move.
+  if (retry?.hint && !variation && retryTarget?.bestUci) highlights.set(parseUci(retryTarget.bestUci).from, 'hint')
   // A try that falls short: the reply that punishes it.
   const triedVerdict = triedReview ? retryVerdict(triedReview.cls) : null
   // Once graded, the line after the try goes on the board too, to step through like "Best move"
@@ -755,7 +757,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   let guideView: GuideView | null = null
   if (retry && retryTarget) {
     if (retry.shown) guideView = { kind: 'shown', target: retryTarget }
-    else if (!tried) guideView = { kind: 'ask', target: retryTarget }
+    else if (!tried) guideView = { kind: 'ask', target: retryTarget, hinted: !!retry.hint }
     else if (!triedReview || !triedVerdict) guideView = { kind: 'grading', san: tried.san }
     else {
       const before = positions[retryTarget.ply - 1]?.lines[0]
@@ -810,6 +812,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     onPause: () => walk && setWalk({ ...walk, playing: false }),
     onRetry: () => stopPly && retryAt(stopPly),
     onBest: showBest,
+    onHint: () => {
+      if (!retry) return
+      track('retry_hint_shown')
+      setRetry({ ...retry, hint: true })
+    },
     onShowWhy: showWhy,
     line: lineState,
     onPlayLine: toggleLine,
@@ -856,17 +863,17 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   /** While you're on a line of your own: take moves back, put them back, or return to the game. */
   const lineControls = (
     <>
-      <button className="btn-ghost h-11 flex-1 lg:flex-none lg:px-4" onClick={undo} disabled={!canUndo} title="Undo (Ctrl or Cmd+Z)">
-        <Undo2 className="h-4 w-4" aria-hidden />
+      <button className="btn-ghost h-12 flex-1 text-base lg:w-32 lg:flex-none" onClick={undo} disabled={!canUndo} title="Undo (Ctrl or Cmd+Z)">
+        <Undo2 className="h-5 w-5" aria-hidden />
         Undo
       </button>
-      <button className="btn-ghost h-11 flex-1 lg:flex-none lg:px-4" onClick={redo} disabled={!canRedo} title="Redo (Ctrl or Cmd+Shift+Z)">
-        <Redo2 className="h-4 w-4" aria-hidden />
+      <button className="btn-ghost h-12 flex-1 text-base lg:w-32 lg:flex-none" onClick={redo} disabled={!canRedo} title="Redo (Ctrl or Cmd+Shift+Z)">
+        <Redo2 className="h-5 w-5" aria-hidden />
         Redo
       </button>
       {/* The guide has its own way on: Try again, Best move or Next. */}
       {!guideProps && (
-        <button className="btn-primary h-11 flex-1 whitespace-nowrap lg:flex-none lg:px-4" onClick={backToGame}>
+        <button className="btn-primary h-12 flex-1 whitespace-nowrap lg:flex-none lg:px-4" onClick={backToGame}>
           Back to game
         </button>
       )}
@@ -1052,11 +1059,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </div>
               {guideProps && (
                 <>
-                  <button className="btn-ghost h-9 w-11 shrink-0 px-0" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo">
-                    <Undo2 className="h-4 w-4" aria-hidden />
+                  <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo">
+                    <Undo2 className="h-6 w-6" aria-hidden />
                   </button>
-                  <button className="btn-ghost h-9 w-11 shrink-0 px-0" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo">
-                    <Redo2 className="h-4 w-4" aria-hidden />
+                  <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo">
+                    <Redo2 className="h-6 w-6" aria-hidden />
                   </button>
                 </>
               )}
@@ -1080,7 +1087,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         {guideProps ? (
           (guideProps.view.kind !== 'playing' && guideProps.view.kind !== 'paused') || guideProps.view.review ? (
             <div
-              className={`mt-1.5 lg:hidden ${['ask', 'grading', 'shown', 'done'].includes(guideProps.view.kind) ? 'rounded-lg bg-black/5 p-3 dark:bg-white/5' : ''}`}
+              className={`mt-1.5 short:mt-0.5 lg:hidden ${['ask', 'grading', 'shown', 'done'].includes(guideProps.view.kind) ? 'rounded-lg bg-black/5 p-3 dark:bg-white/5' : ''}`}
             >
               <GuidedBody view={guideProps.view} />
             </div>
