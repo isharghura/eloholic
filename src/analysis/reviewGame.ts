@@ -3,7 +3,7 @@ import { db } from '../db/db'
 import type { Searcher } from '../engine/pool'
 import { cloudEval, fixEvalCastling, tablebaseEval } from '../engine/remote'
 import type { PositionEval } from '../engine/types'
-import { moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
+import { fenKey, moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
 import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
 import { gameAccuracy, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
@@ -249,6 +249,20 @@ export interface ReviewProgress {
   total: number
 }
 
+/**
+ * For each position, where it first came up in the game. A fresh search of a repeated
+ * position gives another score (the 50-move counter has moved on), which would make a
+ * harmless shuffle look like a slip: the first score holds for all of them.
+ */
+function firstSeen(fens: string[]): number[] {
+  const seen = new Map<string, number>()
+  return fens.map((fen, i) => {
+    const key = fenKey(fen)
+    if (!seen.has(key)) seen.set(key, i)
+    return seen.get(key)!
+  })
+}
+
 /** Evaluate every position of a game and build its review. */
 export async function reviewGame(
   game: ParsedGame,
@@ -260,6 +274,15 @@ export async function reviewGame(
   s = { ...s, signal }
   const total = game.fens.length
   const positions: PositionEval[] = new Array(total)
+  const first = firstSeen(game.fens)
+  const last = total - 1
+  // The engine sees one position at a time, so it can't tell that the game is drawn by repetition.
+  const repetitionDraw = game.headers.Result === '1/2-1/2' && first.filter((f) => f === first[last]).length >= 3
+  const score = (p: number, settings: EvalSettings, searches: Promise<PositionEval>[]): Promise<PositionEval> =>
+    p === last && repetitionDraw
+      ? Promise.resolve({ depth: 0, source: 'terminal', lines: [{ move: '', pv: [], cp: 0 }] })
+      : (searches[first[p]] ??= evaluatePosition(game.fens[first[p]], settings, first[p]))
+  const searches: Promise<PositionEval>[] = []
   let done = 0
   const check = () => {
     if (signal?.aborted) throw new DOMException('Review cancelled', 'AbortError')
@@ -279,7 +302,7 @@ export async function reviewGame(
   const cloudPhase = () => s.useCloud && i < 40 && (s.cloudMisses ?? 0) < 3
   while (i < total && ((s.concurrency ?? 1) <= 1 || cloudPhase())) {
     check()
-    finish(i, await evaluatePosition(game.fens[i], s, i))
+    finish(i, await score(i, s, searches))
     i++
   }
 
@@ -287,9 +310,9 @@ export async function reviewGame(
   if (i < total) {
     const rest = { ...s, useCloud: false }
     await Promise.all(
-      game.fens.slice(i).map(async (fen, k) => {
+      game.fens.slice(i).map(async (_, k) => {
         check()
-        finish(i + k, await evaluatePosition(fen, rest, i + k))
+        finish(i + k, await score(i + k, rest, searches))
       }),
     )
     check()
@@ -297,15 +320,18 @@ export async function reviewGame(
 
   // A second, deeper look at the moves whose verdict depends on depth, so a sound
   // sacrifice isn't called "good" because the first search was too shallow for it.
-  const first = buildReview(game, positions)
-  const recheck = movesToRecheck(positions, first.moves)
-  if (recheck.length === 0) return { positions, ...first }
+  const shallow = buildReview(game, positions)
+  const recheck = movesToRecheck(positions, shallow.moves)
+  if (recheck.length === 0) return { positions, ...shallow }
   const deeper = { ...s, depth: s.depth + RECHECK_EXTRA_DEPTH, useCloud: false }
   const plies = [...new Set(recheck.flatMap((m) => [m, m + 1]))]
+  const deepSearches: Promise<PositionEval>[] = []
+  // Only these plies get the deeper score, not every repeat of them: the moves around a
+  // repeat would then compare a deep score with a shallow one.
   await Promise.all(
     plies.map(async (p) => {
       check()
-      positions[p] = await evaluatePosition(game.fens[p], deeper, p)
+      positions[p] = await score(p, deeper, deepSearches)
     }),
   )
   check()
