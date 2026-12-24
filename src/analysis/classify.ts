@@ -35,6 +35,12 @@ export interface ClassifyInput {
   isRecapture: boolean
   /** Material the move wins by capturing, after the best recaptures (from captureGain). 0 when it isn't a capture. */
   materialWon?: number
+  /** The move only takes an attacked piece to safety (from plainRetreat). */
+  plainRetreat?: boolean
+  /** The game's move number, counted as in the move list. */
+  moveNumber?: number
+  /** Evaluation before the move with best play, in centipawns from the mover's side. */
+  beforeCp?: number
   /** Expected-points loss of the opponent's previous move, if any. */
   prevOpponentLoss?: number
   /**
@@ -109,6 +115,7 @@ export function classifyMove(m: ClassifyInput): MoveClass {
   // Without a rating, judge it as most players' moves are judged.
   const obviousCapture = (m.materialWon ?? 0) > 0 && (m.rating ?? Infinity) >= T.greatWinsMaterialRating
   const quiet = (m.prevOpponentLoss ?? 0) < T.greatQuietLoss
+  const obviousRetreat = !!m.plainRetreat && quiet && (m.rating ?? Infinity) < T.greatRetreatRating
   if (
     m.playedIsBest &&
     // chess.com calls checkmate Best, even when it was the only good move.
@@ -116,6 +123,7 @@ export function classifyMove(m: ClassifyInput): MoveClass {
     m.epSecond !== undefined &&
     !m.isRecapture &&
     !obviousCapture &&
+    !obviousRetreat &&
     m.epBefore - m.epSecond >= T.greatGap &&
     m.epSecond < (quiet ? T.greatMaxSecondQuiet : T.greatMaxSecond) &&
     m.epAfter >= T.greatMinWinAfter
@@ -138,6 +146,9 @@ export function classifyMove(m: ClassifyInput): MoveClass {
 
   const band = lossBand(loss, m.plainLoss)
   if (allowsQuickMate(m)) return band === 'blunder' ? band : 'mistake'
+  // Shuffling in a level ending: every move that keeps it level is as good as the engine's.
+  const levelEnding = (m.moveNumber ?? 0) >= T.levelEndingMove && Math.abs(m.beforeCp ?? Infinity) <= T.levelEndingCp
+  if (levelEnding && loss <= T.levelEndingLoss) return 'best'
   // chess.com is kinder about small slips once the game is as good as lost.
   if (band === 'good' && m.epAfter < T.lostExcellentWin && (m.rating ?? Infinity) >= T.lostExcellentRating) return 'excellent'
   const strong = (m.rating ?? 0) >= T.losingGoodRating
