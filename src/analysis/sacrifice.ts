@@ -2,7 +2,7 @@ import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { fenKey, PIECE_VALUE } from '../lib/chess'
 
 /** The position with `by` to move, so its legal captures can be listed. */
-function withTurn(chess: Chess, by: Color): Chess {
+export function withTurn(chess: Chess, by: Color): Chess {
   if (chess.turn() === by) return chess
   const parts = chess.fen().split(' ')
   parts[1] = by
@@ -51,12 +51,14 @@ export function hangingValue(chess: Chess, side: Color): { value: number; square
  * legal capturer, the other side takes back the same way, and either may stop
  * when going on would lose material.
  */
-function exchangeGain(chess: Chess, square: Square): number {
+export function exchangeGain(chess: Chess, square: Square): number {
   let cheapest: { from: Square; promotion?: string; value: number } | null = null
-  for (const m of chess.moves({ verbose: true })) {
-    if (m.to !== square || !m.captured || m.isEnPassant()) continue
-    const value = PIECE_VALUE[m.piece] || 100
-    if (!cheapest || value < cheapest.value) cheapest = { from: m.from, promotion: m.promotion, value }
+  // Only the pieces that bear on the square: listing every legal move is slow.
+  for (const from of chess.attackers(square, chess.turn())) {
+    const value = PIECE_VALUE[chess.get(from)!.type] || 100
+    if (cheapest && value >= cheapest.value) continue
+    const m = chess.moves({ square: from, verbose: true }).find((m) => m.to === square && m.captured && !m.isEnPassant())
+    if (m) cheapest = { from, promotion: m.promotion, value }
   }
   if (!cheapest) return 0
   const taken = PIECE_VALUE[chess.get(square)!.type]

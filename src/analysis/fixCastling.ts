@@ -2,9 +2,8 @@ import type { AnalysisRecord, PuzzleRecord } from '../db/db'
 import { fixEvalCastling } from '../engine/remote'
 import { standardCastling, uciLineToSan } from '../lib/chess'
 import { gameAccuracy } from './accuracy'
-import { coachText } from './coach'
+import { noteFor } from './coach'
 import type { MoveClass } from './types'
-import { moverMate } from './winChance'
 
 /** Labels that already say as much as "best", or don't depend on the engine's move. */
 const KEEP = new Set<MoveClass>(['brilliant', 'great', 'best', 'book', 'forced'])
@@ -44,19 +43,7 @@ export function fixReviewCastling(a: Pick<AnalysisRecord, 'positions' | 'moves' 
     }
     // The text for these doesn't name the best move, and a book move's needs the book, which isn't loaded here.
     if (m.cls === 'book' || m.cls === 'forced' || !before || !after) return
-    m.coach = coachText({
-      cls: m.cls,
-      san: m.san,
-      color: m.color,
-      fenBefore: m.fenBefore,
-      fenAfter: m.fenAfter,
-      bestSan: isBest ? undefined : m.bestSan,
-      bestUci: isBest ? undefined : m.bestUci,
-      bestPv: isBest ? undefined : m.bestPv,
-      replyPv: standardCastling(m.fenAfter, after.lines[0]?.pv ?? []),
-      mateBefore: moverMate(before, m.color),
-      mateAfter: after.source === 'terminal' && after.lines[0]?.mate !== undefined ? 1 : moverMate(after, m.color),
-    })
+    m.coach = noteFor(m, before, after)
   })
   // The engine's own move scores full marks, so accuracy can go up.
   if (changed && a.positions.length) a.summary.accuracy = gameAccuracy(a.positions, a.moves)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStop, leftGame, nextStop, retryVerdict, withoutAnswer } from './guided'
+import { isStop, leftGame, nextStop, retryVerdict, whyBest, withoutAnswer } from './guided'
 import type { MoveClass, MoveReview } from './types'
 
 const moves = (classes: MoveClass[]): MoveReview[] =>
@@ -46,6 +46,22 @@ describe('retry verdicts', () => {
     expect(withoutAnswer('h3 misses a fork with Nd5.', 'Nd5')).toBe('h3 misses a fork.')
     expect(withoutAnswer('h3 misses a chance to win material with Nd5.', 'Nd5')).toBe('h3 misses a chance to win material.')
     expect(withoutAnswer('Qd2 is a good move.', undefined)).toBe('Qd2 is a good move.')
+  })
+})
+
+describe('why the best move is best', () => {
+  it('comes from the note, whichever way it was put', () => {
+    expect(whyBest('a3 is an inaccuracy. Best was O-O, which gets the king safe.', 'O-O')).toBe(', which gets the king safe')
+    expect(whyBest('h3 misses a chance to win a rook for a pawn with Bxd4.', 'Bxd4')).toBe(', which wins a rook for a pawn')
+    expect(whyBest('h3 misses a chance to queen a pawn with e7.', 'e7')).toBe(', which queens a pawn')
+    expect(whyBest('h3 misses a fork of the king and rook with Nc7+.', 'Nc7+')).toBe(', which forks the king and rook')
+  })
+
+  it('is empty when the note has no reason', () => {
+    expect(whyBest('Nd4 hangs the knight on d4. Best was h3.', 'h3')).toBe('')
+    // Notes saved by older versions.
+    expect(whyBest('h3 misses a fork with Nd5.', 'Nd5')).toBe('')
+    expect(whyBest('Nf3 is the best move.', undefined)).toBe('')
   })
 })
 

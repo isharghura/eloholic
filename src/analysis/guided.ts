@@ -58,7 +58,23 @@ export function retryVerdict(cls: MoveClass): RetryVerdict {
  */
 export function withoutAnswer(coach: string, bestSan: string | undefined): string {
   if (!bestSan) return coach
-  return coach
-    .replace(` Best was ${bestSan}.`, '')
-    .replace(` with ${bestSan}.`, '.')
+  // " Best was Nf3." or " Best was Nf3, which develops the knight.", always the last sentence.
+  const at = [` Best was ${bestSan}.`, ` Best was ${bestSan},`].map((s) => coach.indexOf(s)).find((i) => i >= 0)
+  return (at === undefined ? coach : coach.slice(0, at)).replace(` with ${bestSan}.`, '.')
+}
+
+/**
+ * What the best move does, from the coach's note, to follow "The best move was Nf3":
+ * ", which develops the knight". Empty when the note gives no reason.
+ */
+export function whyBest(coach: string, bestSan: string | undefined): string {
+  if (!bestSan) return ''
+  const start = ` Best was ${bestSan}, `
+  const at = coach.indexOf(start)
+  if (at >= 0) return `, ${coach.slice(at + start.length).replace(/\.$/, '')}`
+  const missed = coach.endsWith(` with ${bestSan}.`) ? coach.slice(0, -` with ${bestSan}.`.length) : ''
+  const fork = / misses a fork of (.+)$/.exec(missed)
+  if (fork) return `, which forks ${fork[1]}`
+  const chance = / misses a chance to (win|queen) (.+)$/.exec(missed)
+  return chance ? `, which ${chance[1]}s ${chance[2]}` : ''
 }

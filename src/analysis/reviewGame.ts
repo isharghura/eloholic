@@ -7,7 +7,7 @@ import { moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
 import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
 import { gameAccuracy, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
-import { coachText } from './coach'
+import { NOTES_VERSION, coachText } from './coach'
 import { captureGain, offeredMaterial } from './sacrifice'
 import { THRESHOLDS as T } from './thresholds'
 import type { MoveClass, MoveReview, ReviewSummary } from './types'
@@ -114,7 +114,7 @@ export function buildReview(
   game: ParsedGame,
   evals: PositionEval[],
   reuse?: { moves: MoveReview[]; redo: Set<number> },
-): { moves: MoveReview[]; summary: ReviewSummary } {
+): { moves: MoveReview[]; notes: number; summary: ReviewSummary } {
   const reviews: MoveReview[] = []
   let prevLoss: number | undefined
   // Labels are judged on the win-chance curve for each player's rating; the stored
@@ -209,6 +209,8 @@ export function buildReview(
       replyPv: after.lines[0]?.pv,
       mateBefore,
       mateAfter,
+      epBefore,
+      epAfter,
     })
     reviews.push(review)
     prevLoss = Math.max(0, ratedBefore - ratedAfter)
@@ -230,6 +232,7 @@ export function buildReview(
 
   return {
     moves: reviews,
+    notes: NOTES_VERSION,
     summary: {
       accuracy,
       counts,
