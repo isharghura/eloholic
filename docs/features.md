@@ -14,7 +14,7 @@
 - **Human moves (Maia-3)**:
   - Shows what players of a given rating would actually play in the position, from CSSLab's human-move model running in your browser.
   - For the move just played: "38% of 1180-rated players would play Nxe5 here; the best move is found by 46%". This tells you whether a mistake was a common one, and how hard the right move was to find.
-  - Ratings: the game's own ratings, presets (1100/1500/1900) or custom.
+  - Ratings: the game's own, or any from 600 to 2800.
   - Model: Small (10.8 MB) or Large (45.8 MB), downloaded once on first use.
 - **AI coach (Claude Code)**:
   - A Coach tab in every game review. Ask about any move ("why was this bad?", "what's the plan?") and the coach answers in plain words while drawing arrows and circles on the board, playing out lines, and checking them with Stockfish and Maia.
