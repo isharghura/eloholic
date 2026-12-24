@@ -61,4 +61,34 @@ describe('reviewVariation', () => {
       expect(reviewVariation(game, saved, basePly, ucis, gap)).toEqual(expected.slice(0, 3))
     }
   })
+
+  it('gives a move retried from a quick review the label the review gave it', { timeout: 60_000 }, async () => {
+    const { loadBook } = await import('../openings/book')
+    const { buildReview, parseGame } = await import('./reviewGame')
+    const { lineEvals, reviewVariation } = await import('./variationReview')
+    await loadBook()
+
+    // 11...e5 (best was d4), with Stockfish's own scores: the quick background review searched to
+    // depth 12. Depth 16 puts the position after e5 at -234 instead of -131.
+    const game = parseGame(
+      '[WhiteElo "1365"]\n[BlackElo "1341"]\n\n1. e4 c5 2. Nf3 g6 3. Nc3 Bg7 4. d4 cxd4 5. Nxd4 Nc6 6. Nxc6 bxc6 7. Bd3 Bb7 8. O-O d5 9. exd5 cxd5 10. Bb5+ Kf8 11. Bf4 e5 12. Bg3',
+    )
+    const quick = (cp: number, move: string, depth = 12): PositionEval => ({ depth, source: 'engine', lines: [{ move, pv: [move], cp }] })
+    const positions = game.fens.map((_, i) => quick(-5, game.moves[i]?.lan ?? 'd5d4'))
+    positions[21] = quick(-268, 'd5d4')
+    positions[22] = quick(-131, 'f4d2')
+    positions[23] = quick(-176, 'd5d4')
+    const saved = { positions, moves: buildReview(game, positions).moves }
+    expect(saved.moves[21]).toMatchObject({ san: 'e5', cls: 'miss' })
+
+    // Even with a deeper score at hand, the retry is judged on the review's own.
+    const deeper = quick(-234, 'f4g3', 16)
+    const after = lineEvals(game, positions, 21, ['e7e5'], [deeper])
+    expect(after).toEqual([positions[22]])
+    expect(reviewVariation(game, saved, 21, ['e7e5'], after)).toEqual([saved.moves[21]])
+
+    // Past the game's own moves, and for any other try, the searched scores are used.
+    expect(lineEvals(game, positions, 21, ['e7e5', 'f4d2'], [undefined, deeper])).toEqual([positions[22], deeper])
+    expect(lineEvals(game, positions, 21, ['d5d4'], [undefined])).toEqual([undefined])
+  })
 })
