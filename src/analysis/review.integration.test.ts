@@ -49,13 +49,21 @@ function nodeEngine() {
 const engine = nodeEngine()
 afterAll(() => engine.quit())
 
+/** Stockfish's scores for the Opera Game, searched once for the tests that use them. */
+let operaScores: Promise<PositionEval[]> | null = null
+const operaEvals = () =>
+  (operaScores ??= (async () => {
+    engine.newGame()
+    const evals: PositionEval[] = []
+    for (const fen of parseGame(OPERA).fens) evals.push(terminalEval(fen) ?? (await engine.search(fen, 14, 2)))
+    return evals
+  })())
+
 describe('review of the Opera Game', () => {
   it('finds the brilliant queen sacrifice and the mate', { timeout: 120_000, tags: ['slow'] }, async () => {
     await loadBook()
     const game = parseGame(OPERA)
-    engine.newGame()
-    const evals: PositionEval[] = []
-    for (const fen of game.fens) evals.push(terminalEval(fen) ?? (await engine.search(fen, 14, 2)))
+    const evals = await operaEvals()
     const { moves, summary } = buildReview(game, evals)
     const bySan = (ply: number) => moves[ply - 1]
     expect(bySan(1).cls).toBe('book')
@@ -65,31 +73,35 @@ describe('review of the Opera Game', () => {
     expect(['best', 'great']).toContain(bySan(33).cls)
     expect(summary.accuracy.white!).toBeGreaterThan(summary.accuracy.black!)
     expect(summary.opening?.name).toMatch(/Philidor/)
-
-    // A live search that overrules one position re-labels only the moves next to it.
-    // Ratings on, as the labels are judged on each player's rating curve.
-    for (const [whiteElo, blackElo] of [[2700, 600], [600, 2700]]) {
-      const rated = parseGame(`[WhiteElo "${whiteElo}"]\n[BlackElo "${blackElo}"]\n\n${OPERA}`)
-      const full = buildReview(rated, evals)
-      for (let k = 1; k < rated.moves.length; k++) {
-        if (evals[k].source === 'terminal') continue
-        for (const swing of [-600, -250, 250, 600]) {
-          // Move the position's score for the side to move, with the second line ranked first.
-          const sign = rated.fens[k].split(' ')[1] === 'w' ? 1 : -1
-          const [a, b = a] = evals[k].lines
-          const shifted = (l: PositionEval['lines'][number]) => ({ ...l, cp: l.cp === undefined ? undefined : l.cp + sign * swing })
-          const next = [...evals]
-          next[k] = { ...evals[k], lines: [shifted(b), shifted(a)] }
-          const partial = buildReview(rated, next, { moves: full.moves, redo: new Set([k - 1, k, k + 1]) })
-          expect(partial, `position ${k}, swing ${swing}`).toEqual(buildReview(rated, next))
-        }
-      }
-    }
     console.log(
       moves.map((m) => `${m.ply}. ${m.san} ${m.cls}`).join('\n'),
       '\naccuracy',
       summary.accuracy,
     )
+  })
+
+  // analysis.test.ts checks this rule at length with made-up scores. Here it meets real ones: long
+  // lines, mates and book moves.
+  it('re-labels only the moves next to a position whose score changes', { timeout: 120_000, tags: ['slow'] }, async () => {
+    await loadBook()
+    const evals = await operaEvals()
+    // Labels are judged on each player's rating curve. A score that rises for the side to move
+    // reaches the furthest: it can turn the reply after into a miss, or stop it being one.
+    for (const [whiteElo, blackElo, swing] of [[2700, 600, 600], [600, 2700, -250]]) {
+      const rated = parseGame(`[WhiteElo "${whiteElo}"]\n[BlackElo "${blackElo}"]\n\n${OPERA}`)
+      const full = buildReview(rated, evals)
+      for (let k = 1; k < rated.moves.length; k++) {
+        if (evals[k].source === 'terminal') continue
+        // Move the position's score for the side to move, with the second line ranked first.
+        const sign = rated.fens[k].split(' ')[1] === 'w' ? 1 : -1
+        const [a, b = a] = evals[k].lines
+        const shifted = (l: PositionEval['lines'][number]) => ({ ...l, cp: l.cp === undefined ? undefined : l.cp + sign * swing })
+        const next = [...evals]
+        next[k] = { ...evals[k], lines: [shifted(b), shifted(a)] }
+        const partial = buildReview(rated, next, { moves: full.moves, redo: new Set([k - 1, k, k + 1]) })
+        expect(partial, `position ${k}, swing ${swing}`).toEqual(buildReview(rated, next))
+      }
+    }
   })
 })
 
