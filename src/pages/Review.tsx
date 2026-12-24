@@ -5,11 +5,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { parseGame, reviewGame, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
-import type { MoveReview } from '../analysis/types'
+import type { MoveReview, ReviewSummary as Summary } from '../analysis/types'
 import { freshNotes } from '../analysis/coach'
 import { redoDepth } from '../analysis/fixStaleReview'
 import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, retryVerdict, withoutAnswer } from '../analysis/guided'
-import { formatGameRating, gameRating } from '../analysis/accuracy'
+import { formatGameRating, playedLike } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
 import { ClassIcon } from '../components/ClassIcon'
@@ -793,7 +793,12 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     else if (walk.done && ply === n) {
       const side = (c: 'w' | 'b') => {
         const p = c === 'w' ? game.white : game.black
-        return { name: p.name, you: game.userColor === colorName(c), accuracy: summary?.accuracy[colorName(c)] ?? null, rating: p.rating }
+        return {
+          name: p.name,
+          you: game.userColor === colorName(c),
+          accuracy: summary?.accuracy[colorName(c)] ?? null,
+          playedLike: summary ? playedLike(summary, colorName(c), p.rating) : null,
+        }
       }
       guideView = { kind: 'done', players: [side('w'), side('b')] }
     } else guideView = { kind: 'paused', review: cardReview }
@@ -1030,7 +1035,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         ref={boardColumn}
         className={`mx-auto w-full min-w-0 max-w-3xl touch-pan-y touch-pinch-zoom lg:max-w-none ${phoneSummary ? 'max-lg:hidden' : ''}`}
       >
-        <PlayerBar game={game} color={topPlayer} clock={clockAt(topPlayer)} accuracy={summary?.accuracy[colorName(topPlayer)]} />
+        <PlayerBar game={game} color={topPlayer} clock={clockAt(topPlayer)} summary={summary} />
         <div className="mx-auto my-1.5 flex max-w-(--phone-board) gap-[3px] sm:gap-2 lg:max-w-none">
           <div className="flex">
             <EvalBar score={barScore} orientation={orientation} />
@@ -1049,7 +1054,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             />
           </div>
         </div>
-        <PlayerBar game={game} color={bottomPlayer} clock={clockAt(bottomPlayer)} accuracy={summary?.accuracy[colorName(bottomPlayer)]} />
+        <PlayerBar game={game} color={bottomPlayer} clock={clockAt(bottomPlayer)} summary={summary} />
         {/* Retry mistakes on a phone is just the board, the puzzle and the footer. */}
         {/* Off the game, your line takes the strip's place; the footer has undo and redo unless the guide needs it. */}
         <div className="mt-1 lg:hidden">
@@ -1345,11 +1350,13 @@ function formatClock(s: number) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}${tenths}`
 }
 
-function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | null; accuracy?: number | null }) {
-  const p = props.color === 'w' ? props.game.white : props.game.black
-  const isUser = props.game.userColor === colorName(props.color)
+function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | null; summary?: Summary }) {
+  const side = colorName(props.color)
+  const p = props.game[side]
+  const isUser = props.game.userColor === side
+  const accuracy = props.summary?.accuracy[side]
   // Only with a listed rating: without one it's a range too wide for this bar (the summary has it).
-  const rating = props.accuracy != null && p.rating ? gameRating(props.accuracy, p.rating) : null
+  const rating = props.summary && p.rating ? playedLike(props.summary, side, p.rating) : null
   const profile = usePlayerProfile(profilePlatform(props.game), p.name)
   return (
     <div className="flex items-center justify-between gap-2 px-1 text-sm">
@@ -1365,7 +1372,7 @@ function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | 
           />
         )}
         {p.rating && <span className="text-muted">({p.rating})</span>}
-        {props.accuracy != null && <span className="chip bg-black/5 dark:bg-white/10">{pct(props.accuracy)}%</span>}
+        {accuracy != null && <span className="chip bg-black/5 dark:bg-white/10">{pct(accuracy)}%</span>}
         {rating && (
           <span className="chip hidden bg-black/5 sm:inline-flex dark:bg-white/10" title="Game rating: the rating this game was played like">
             plays {formatGameRating(rating)}

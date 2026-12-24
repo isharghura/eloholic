@@ -1,4 +1,4 @@
-import { gameRating } from '../analysis/accuracy'
+import { playedLike } from '../analysis/accuracy'
 import type { MoveClass } from '../analysis/types'
 import { CLASS_META } from '../components/classMeta'
 import { formatEval } from '../lib/format'
@@ -46,7 +46,7 @@ export function gamePrompt(b: PromptInput): string {
     const side = (c: 'white' | 'black') => {
       const acc = s.accuracy[c]
       // Only with a listed rating to start from: without one the estimate is too wide to coach on.
-      const rated = acc !== null && g[c].rating ? gameRating(acc, g[c].rating) : null
+      const rated = g[c].rating ? playedLike(s, c, g[c].rating) : null
       const est = rated && 'rating' in rated ? rated.rating : null
       const counts = COUNTED.map((cls) => [cls, s.counts[c][cls] ?? 0] as const)
         .filter(([, n]) => n > 0)

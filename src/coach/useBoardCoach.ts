@@ -1,7 +1,7 @@
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { Chess } from 'chess.js'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { gameRating } from '../analysis/accuracy'
+import { playedLike } from '../analysis/accuracy'
 import type { ParsedGame } from '../analysis/reviewGame'
 import type { MoveClass, MoveReview, ReviewSummary } from '../analysis/types'
 import { CLASS_META } from '../components/classMeta'
@@ -124,7 +124,7 @@ async function getReview(board: RefObject<CoachBoard | null>) {
     return 'This game has no review. Ask the user to press "Review" on the Game Review tab, or open it again.'
   }
   const side = (c: 'white' | 'black') => {
-    const rated = s.accuracy[c] !== null && b.game[c].rating ? gameRating(s.accuracy[c], b.game[c].rating) : null
+    const rated = b.game[c].rating ? playedLike(s, c, b.game[c].rating) : null
     return {
       accuracy: s.accuracy[c] === null ? null : +s.accuracy[c].toFixed(1),
       // Only with a listed rating to start from: without one the estimate is too wide to coach on.

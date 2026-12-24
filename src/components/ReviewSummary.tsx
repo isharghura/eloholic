@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { formatGameRating, gameRating, phaseAccuracy, phaseGrade } from '../analysis/accuracy'
+import { formatGameRating, phaseAccuracy, phaseGrade, playedLike } from '../analysis/accuracy'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { CLASS_ORDER, type MoveClass, type MoveReview, type ReviewSummary as Summary } from '../analysis/types'
 import type { GameRecord, Player } from '../db/db'
@@ -46,8 +46,8 @@ export function ReviewSummary(props: {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
-        <PlayerTile game={game} side="w" accuracy={summary.accuracy.white} />
-        <PlayerTile game={game} side="b" accuracy={summary.accuracy.black} />
+        <PlayerTile game={game} side="w" summary={summary} />
+        <PlayerTile game={game} side="b" summary={summary} />
       </div>
 
       <div>{used.filter((c) => NOTABLE.has(c)).map(countRow)}</div>
@@ -181,11 +181,13 @@ function momentDetail(m: MoveReview, myColor: 'w' | 'b' | null): string {
  * One side: who, how accurate, and the rating it played like. One figure when the game lists the
  * player's rating; a range when accuracy is all there is to go on.
  */
-function PlayerTile({ game, side, accuracy }: { game: GameRecord; side: 'w' | 'b'; accuracy: number | null }) {
-  const player: Player = side === 'w' ? game.white : game.black
-  const you = game.userColor === (side === 'w' ? 'white' : 'black')
+function PlayerTile({ game, side, summary }: { game: GameRecord; side: 'w' | 'b'; summary: Summary }) {
+  const color = side === 'w' ? 'white' : 'black'
+  const player: Player = game[color]
+  const you = game.userColor === color
   const profile = usePlayerProfile(profilePlatform(game), player.name)
-  const rating = accuracy === null ? null : gameRating(accuracy, player.rating)
+  const accuracy = summary.accuracy[color]
+  const rating = playedLike(summary, color, player.rating)
   const quiet = side === 'w' ? 'text-stone-600' : 'text-stone-300'
   return (
     <div

@@ -46,7 +46,7 @@ import type { PositionEval } from '../engine/types'
 import { parseInfo } from '../engine/uci'
 import { fenKey } from '../lib/chess'
 import { loadBook } from '../openings/book'
-import { gameRating } from './accuracy'
+import { gameRating, playedLike } from './accuracy'
 import { type LabelledGame, pct, scoreGames } from './benchmark'
 import { buildReview, movesToRecheck, parseGame, RECHECK_EXTRA_DEPTH, terminalEval } from './reviewGame'
 import { exchangeOffer, offeredMaterial, sacrificeValue } from './sacrifice'
@@ -604,13 +604,13 @@ describe.skipIf(!process.env.BENCH || !existsSync(GAME_RATINGS))('game rating vs
     const sides = games.flatMap((g) => {
       const { summary } = buildReview(g.parsed, g.parsed.fens.map((fen) => terminalEval(fen) ?? evals[fenKey(fen)]))
       return (['white', 'black'] as const).map((side, i) => {
-        const ours = (accuracy: number) => (gameRating(accuracy, g[side]) as { rating: number }).rating
+        const rating = (r: ReturnType<typeof playedLike>) => (r as { rating: number }).rating
         return {
           source: g.source,
           rating: g[side],
           theirs: g.gameRating[i],
-          ours: ours(summary.accuracy[side] ?? 0),
-          onTheirAccuracy: ours(g.accuracy[i]),
+          ours: rating(playedLike(summary, side, g[side])),
+          onTheirAccuracy: rating(gameRating(g.accuracy[i], g[side])),
         }
       })
     })

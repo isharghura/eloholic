@@ -1,6 +1,6 @@
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { formatGameRating, gameRating } from '../analysis/accuracy'
+import { formatGameRating, type GameRating } from '../analysis/accuracy'
 import { RETRY_STOP_CLASSES, whyBest, type RetryVerdict } from '../analysis/guided'
 import type { MoveReview } from '../analysis/types'
 import { colorName } from '../lib/chess'
@@ -20,7 +20,7 @@ export type GuideView =
   | { kind: 'shown'; target: MoveReview }
   /** A move you played into the line on the board, off its course; worth retrying if it's an inaccuracy or worse. */
   | { kind: 'lineMove'; review: MoveReview; canRetry: boolean }
-  | { kind: 'done'; players: { name: string; you: boolean; accuracy: number | null; rating?: number }[] }
+  | { kind: 'done'; players: { name: string; you: boolean; accuracy: number | null; playedLike: GameRating | null }[] }
 
 export interface GuideActions {
   onPlay: () => void
@@ -134,16 +134,13 @@ export function GuidedBody({ view }: { view: GuideView }) {
       return (
         <div className="space-y-0.5 text-sm">
           <div className="font-display text-base">Review done</div>
-          {view.players.map((p, i) => {
-            const r = p.accuracy === null ? null : gameRating(p.accuracy, p.rating)
-            return (
-              <div key={i} className="flex items-baseline gap-2">
-                <span className="min-w-0 flex-1 truncate">{p.you ? 'You' : p.name}</span>
-                {r && <span className="text-xs whitespace-nowrap text-muted">played like {formatGameRating(r)}</span>}
-                <b className="w-12 text-right tabular-nums">{p.accuracy === null ? '–' : p.accuracy.toFixed(1)}</b>
-              </div>
-            )
-          })}
+          {view.players.map((p, i) => (
+            <div key={i} className="flex items-baseline gap-2">
+              <span className="min-w-0 flex-1 truncate">{p.you ? 'You' : p.name}</span>
+              {p.playedLike && <span className="text-xs whitespace-nowrap text-muted">played like {formatGameRating(p.playedLike)}</span>}
+              <b className="w-12 text-right tabular-nums">{p.accuracy === null ? '–' : p.accuracy.toFixed(1)}</b>
+            </div>
+          ))}
         </div>
       )
   }

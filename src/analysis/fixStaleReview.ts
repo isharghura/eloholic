@@ -1,5 +1,5 @@
 import type { PositionEval } from '../engine/types'
-import { gameAccuracy } from './accuracy'
+import { gameAccuracies } from './accuracy'
 import { lossBand } from './classify'
 import { coachText } from './coach'
 import { offeredMaterial } from './sacrifice'
@@ -38,7 +38,7 @@ export function demoteStaleBrilliants(review: { moves: MoveReview[]; summary: Re
  */
 export function refreshAccuracy(review: { positions: PositionEval[]; moves: MoveReview[]; summary: ReviewSummary }) {
   if (!review.positions?.length || !review.moves.length) return
-  review.summary.accuracy = gameAccuracy(review.positions, review.moves)
+  Object.assign(review.summary, gameAccuracies(review.positions, review.moves))
 }
 
 /**

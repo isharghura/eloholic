@@ -45,6 +45,8 @@ export interface MoveReview {
 
 export interface ReviewSummary {
   accuracy: { white: number | null; black: number | null }
+  /** The accuracy a game rating goes by (see gameAccuracies). Missing from old reviews saved without their evaluations. */
+  ratingAccuracy?: { white: number | null; black: number | null }
   counts: { white: Partial<Record<MoveClass, number>>; black: Partial<Record<MoveClass, number>> }
   opening?: { eco: string; name: string }
   /** Plies with the largest swings, biggest first. */
