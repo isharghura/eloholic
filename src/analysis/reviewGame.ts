@@ -150,9 +150,10 @@ export function buildReview(
     const mateBefore = moverMate(before, color)
     const givesMate = after.source === 'terminal' && after.lines[0]?.mate !== undefined
     const mateAfter = givesMate ? 1 : moverMate(after, color)
-    // Only a near-best move can be brilliant, and the offer check costs a few scans
-    // of the legal moves: skip it for the rest.
-    const nearBest = playedIsBest || ratedBefore - ratedAfter <= T.brilliantMaxLoss
+    // Only a near-best move can be brilliant, and only a big slip a blunder for what it leaves
+    // hanging. The offer check costs a few scans of the legal moves: skip it for the rest.
+    const ratedLoss = ratedBefore - ratedAfter
+    const checkOffer = playedIsBest || ratedLoss <= T.brilliantMaxLoss || ratedLoss >= T.hangingLoss
     const other = before.lines[playedIsBest ? 1 : 0]
 
     const cls: MoveClass = classifyMove({
@@ -160,10 +161,11 @@ export function buildReview(
       epAfter: ratedAfter,
       epSecond: second === undefined ? undefined : second / 100,
       playedIsBest,
+      playedIsSecond: before.lines[1]?.move === uci,
       legalMoves,
       isBook,
       unnamedBook,
-      sacrifice: nearBest && (!isBook || unnamedBook) ? offeredMaterial(move.before, move.after, move.to) : 0,
+      sacrifice: checkOffer && (!isBook || unnamedBook) ? offeredMaterial(move.before, move.after, move.to) : 0,
       alternativeCp: other && (color === 'w' ? 1 : -1) * scoreToCp(other),
       mateBefore,
       mateAfter,

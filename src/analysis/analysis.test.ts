@@ -258,14 +258,46 @@ describe('classification', () => {
     const lost = { ...base, epBefore: 0.03, epAfter: 0 }
     expect(classifyMove({ ...lost, mateAfter: -3 })).toBe('mistake')
     expect(classifyMove({ ...lost, epBefore: 0, mateAfter: -1 })).toBe('mistake')
-    // A longer mate is judged by the loss, like any other move,
-    expect(classifyMove({ ...lost, mateAfter: -4 })).toBe('excellent')
+    // A longer mate is good at best,
+    expect(classifyMove({ ...lost, mateAfter: -4 })).toBe('good')
+    expect(classifyMove({ ...lost, epBefore: 0, mateAfter: -9 })).toBe('good')
+    expect(classifyMove({ ...lost, epBefore: 0.08, mateAfter: -4 })).toBe('inaccuracy')
     // one that was coming anyway doesn't count,
     expect(classifyMove({ ...lost, mateBefore: -3, mateAfter: -2 })).toBe('excellent')
     // the engine's own choice is still best,
     expect(classifyMove({ ...lost, playedIsBest: true, mateAfter: -3 })).toBe('best')
     // and throwing away a good position stays a blunder.
     expect(classifyMove({ ...base, epBefore: 0.5, epAfter: 0, mateAfter: -2 })).toBe('blunder')
+  })
+  it("calls a move that ties with the engine's choice best only for a strong player's second choice", () => {
+    const tie = { ...base, rating: 2400, playedIsSecond: true }
+    expect(classifyMove(tie)).toBe('best')
+    expect(classifyMove({ ...tie, playedIsSecond: false })).toBe('excellent')
+    expect(classifyMove({ ...tie, rating: 1500 })).toBe('excellent')
+    expect(classifyMove({ ...tie, rating: undefined })).toBe('excellent')
+    // In a level ending they are all best, as before.
+    expect(classifyMove({ ...tie, rating: 1500, playedIsSecond: false, moveNumber: 40, beforeCp: 0 })).toBe('best')
+  })
+  it("is kinder to a strong player's slip in a game that is still as good as won", () => {
+    const won = { ...base, epBefore: 0.98, epAfter: 0.91 }
+    expect(classifyMove({ ...won, rating: 2400 })).toBe('excellent')
+    expect(classifyMove({ ...won, epBefore: 0.95, rating: 2400 })).toBe('excellent')
+    // Only for strong players, and only with that much left.
+    expect(classifyMove({ ...won, rating: 1500 })).toBe('inaccuracy')
+    expect(classifyMove(won)).toBe('inaccuracy')
+    expect(classifyMove({ ...won, epBefore: 0.96, epAfter: 0.89, rating: 2400 })).toBe('inaccuracy')
+  })
+  it('needs a bigger loss for a mistake while still clearly ahead', () => {
+    expect(classifyMove({ ...base, epBefore: 0.85, epAfter: 0.74 })).toBe('inaccuracy')
+    expect(classifyMove({ ...base, epBefore: 0.87, epAfter: 0.74 })).toBe('mistake')
+    expect(classifyMove({ ...base, epBefore: 0.75, epAfter: 0.64 })).toBe('mistake')
+  })
+  it('calls a mistake that leaves a piece hanging a blunder', () => {
+    // Big on a strong player's own curve, not quite a blunder on the plain one.
+    const slip = { ...base, epBefore: 0.6, epAfter: 0.28, plainLoss: 0.2 }
+    expect(classifyMove({ ...slip, sacrifice: 3 })).toBe('blunder')
+    expect(classifyMove({ ...slip, sacrifice: 1 })).toBe('mistake')
+    expect(classifyMove({ ...slip, epAfter: 0.32, sacrifice: 3 })).toBe('mistake')
   })
   it('labels a slower mate by the moves it costs', () => {
     const mating = { ...base, epBefore: 1, epAfter: 1 }
