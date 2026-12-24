@@ -95,12 +95,12 @@ export function ReviewSummary(props: {
           </section>
           <WorkOnInGame game={game} onJump={props.onKeyMoment} />
           <div className="text-center text-xs text-muted">
-            {summary.opening ? `${summary.opening.eco} ${summary.opening.name}` : 'Unknown opening'} ·{' '}
-            <span className="whitespace-nowrap">
+            <div>{summary.opening ? `${summary.opening.eco} ${summary.opening.name}` : 'Unknown opening'}</div>
+            <div>
               {formatDate(game.date)}
               {/* Pasted PGNs usually carry only a date (stored as midnight), so no time for them. */}
               {game.platform !== 'pgn' && ` at ${formatTime(game.date)}`}
-            </span>
+            </div>
           </div>
         </>
       )}
@@ -170,11 +170,11 @@ const CLASS_PHRASE: Record<MoveClass, string> = {
   blunder: 'is a blunder',
 }
 
-/** "You · Qf6 was best", "Opponent", "Black · Qc7 was best". */
+/** "You (Qf6 was best)", "Opponent", "Black (Qc7 was best)". */
 function momentDetail(m: MoveReview, myColor: 'w' | 'b' | null): string {
   const who = myColor ? (m.color === myColor ? 'You' : 'Opponent') : m.color === 'w' ? 'White' : 'Black'
   const good = m.cls === 'brilliant' || m.cls === 'great'
-  return !good && m.bestSan && m.bestSan !== m.san ? `${who} · ${m.bestSan} was best` : who
+  return !good && m.bestSan && m.bestSan !== m.san ? `${who} (${m.bestSan} was best)` : who
 }
 
 /**

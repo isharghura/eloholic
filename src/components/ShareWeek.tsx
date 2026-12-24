@@ -62,7 +62,7 @@ function ShareWeekDialog({ r, onClose }: { r: WeekReport; onClose: () => void })
     setDone(null)
     try {
       if (method === 'share') {
-        await navigator.share({ files: [file], text: 'My week in chess · reviewed free at https://eloholic.pages.dev' })
+        await navigator.share({ files: [file], text: 'My week in chess, reviewed free at https://eloholic.pages.dev' })
       } else if (method === 'copy') {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': png.blob })])
         setDone('Copied. Paste it into a post or a chat.')

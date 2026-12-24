@@ -424,7 +424,7 @@ function AccountRow({ account, count }: { account: Account; count: number | unde
         <span className="font-medium">{account.username}</span>{' '}
         <span className="text-muted">
           {siteName(account.platform)}
-          {games && ` · ${games}`}
+          {games && `, ${games}`}
         </span>
       </span>
       {confirming ? (

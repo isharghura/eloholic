@@ -1169,7 +1169,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                 />
               </div>
               <div className="text-xs text-muted">
-                {settings.engine} · depth {settings.analysisDepth} · {settings.useCloud ? 'cloud evals on' : 'local only'}
+                {settings.engine}, depth {settings.analysisDepth}, {settings.useCloud ? 'cloud evals on' : 'local only'}
               </div>
             </div>
           )}

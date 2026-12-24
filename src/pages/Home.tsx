@@ -241,13 +241,13 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
   )
 }
 
-/** "Added magnus · 16 new games. Show them" after adding an account: its games may be older than the newest ten. */
+/** "Added magnus, 16 new games. Show them" after adding an account: its games may be older than the newest ten. */
 function AddedLine({ account, newGames, onShow, onClose }: { account: Account; newGames: number; onShow: () => void; onClose: () => void }) {
   return (
     <div className="flex items-center gap-2 text-sm text-muted">
       <span>
         Added <span className="font-medium text-stone-800 dark:text-stone-200">{account.username}</span>
-        {newGames > 0 ? ` · ${newGames} new ${newGames === 1 ? 'game' : 'games'}. ` : ' · no new games found.'}
+        {newGames > 0 ? `, ${newGames} new ${newGames === 1 ? 'game' : 'games'}. ` : ', no new games found.'}
         {newGames > 0 && (
           <button type="button" className="text-accent underline" onClick={onShow}>
             Show them

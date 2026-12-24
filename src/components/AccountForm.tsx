@@ -100,7 +100,7 @@ export function AccountForm({
       {importing && imp.progress && (
         <div className="flex items-center justify-between text-sm text-muted">
           <span>
-            {imp.progress.phase} · {imp.progress.games} games
+            {imp.progress.phase}, {imp.progress.games} games
           </span>
           <button type="button" className="underline" onClick={imp.cancel}>
             Cancel import

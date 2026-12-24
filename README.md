@@ -5,9 +5,9 @@
 <p align="center"><b>Free chess game review. Every move classified, no account, no daily limit.</b></p>
 
 <p align="center">
-  <a href="https://eloholic.pages.dev"><b>Open the app</b></a> ·
-  <a href="docs/features.md">Features</a> ·
-  <a href="docs/coach.md">AI coach</a> ·
+  <a href="https://eloholic.pages.dev"><b>Open the app</b></a> &nbsp;&nbsp;
+  <a href="docs/features.md">Features</a> &nbsp;&nbsp;
+  <a href="docs/coach.md">AI coach</a> &nbsp;&nbsp;
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 

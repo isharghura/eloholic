@@ -34,7 +34,7 @@ export function cardStats(r: WeekReport): CardStat[] {
     {
       label: r.games === 1 ? 'Game played' : 'Games played',
       value: String(r.games),
-      sub: { text: `${r.wdl.win} won · ${r.wdl.draw} drawn · ${r.wdl.loss} lost`, tone: 'plain' },
+      sub: { text: `${r.wdl.win} won, ${r.wdl.draw} drawn, ${r.wdl.loss} lost`, tone: 'plain' },
     },
   ]
   if (r.accuracy !== null) {

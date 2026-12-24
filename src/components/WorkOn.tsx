@@ -84,8 +84,9 @@ export function WorkOnInGame({ game, onJump }: { game: GameRecord; onJump: (ply:
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{it.title}</span>
               <span className="block truncate text-xs text-muted">
-                {here ? `This game at ${moveLabel(here.ply, here.san)} · ` : ''}
-                {it.count} of {w.games} games
+                {here
+                  ? `This game at ${moveLabel(here.ply, here.san)} (${it.count} of ${w.games} games)`
+                  : `${it.count} of ${w.games} games`}
               </span>
             </span>
           )

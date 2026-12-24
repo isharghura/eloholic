@@ -31,7 +31,7 @@ export function ChartTip({ children }: { children: React.ReactNode }) {
 export function WdlText({ w }: { w: Wdl }) {
   return (
     <span>
-      {w.win}W · {w.draw}D · {w.loss}L
+      {w.win}W {w.draw}D {w.loss}L
     </span>
   )
 }
@@ -40,7 +40,7 @@ export function WdlText({ w }: { w: Wdl }) {
 export function WdlBar({ w, tall }: { w: Wdl; tall?: boolean }) {
   const t = total(w) || 1
   return (
-    <div className={`flex w-full gap-[2px] ${tall ? 'h-4' : 'h-2.5'} overflow-hidden rounded`} title={`${w.win} wins · ${w.draw} draws · ${w.loss} losses`}>
+    <div className={`flex w-full gap-[2px] ${tall ? 'h-4' : 'h-2.5'} overflow-hidden rounded`} title={`${w.win} wins, ${w.draw} draws, ${w.loss} losses`}>
       {w.win > 0 && <div style={{ width: `${(w.win / t) * 100}%`, background: 'var(--win)' }} />}
       {w.draw > 0 && <div style={{ width: `${(w.draw / t) * 100}%`, background: 'var(--draw)' }} />}
       {w.loss > 0 && <div style={{ width: `${(w.loss / t) * 100}%`, background: 'var(--loss)' }} />}
