@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js'
+import { Chess, type Square } from 'chess.js'
 import type { PositionEval } from '../engine/types'
 import { PIECE_NAME, PIECE_VALUE, moveToUci, parseUci, standardCastling, uciLineToSan } from '../lib/chess'
 import { openingName } from '../openings/book'
@@ -7,6 +7,7 @@ import {
   describeSwap,
   forkInLine,
   hangingPiece,
+  type LineOutcome,
   ideaOf,
   materialReason,
   newThreat,
@@ -15,12 +16,13 @@ import {
   sacrificePoint,
   standingShift,
   wasHanging,
+  winsInLine,
 } from './reasons'
-import type { MoveClass, MoveReview } from './types'
+import type { MoveClass, MoveReview, SecondLook } from './types'
 import { moverMate, moverWin } from './winChance'
 
 /** Raise this when the notes below change, and saved reviews get the new ones when they're opened. */
-export const NOTES_VERSION = 3
+export const NOTES_VERSION = 4
 
 export interface CoachInput {
   cls: MoveClass
@@ -43,6 +45,16 @@ export interface CoachInput {
   epSecond?: number
   /** The move takes back on the square where the opponent just captured. */
   takesBack?: boolean
+  /** The best move would have: the piece it takes back. */
+  bestTakesBack?: string
+  /** A second search. Whatever it doesn't bear out is left unsaid. */
+  look?: SecondLook
+}
+
+/** What `say` makes of the engine's lines, if the second search leads to the same words. */
+function agreed(c: CoachInput, say: (l: SecondLook) => string | null): string | null {
+  const first = say({ best: c.bestPv ?? [], reply: c.replyPv ?? [], epBefore: c.epBefore, epAfter: c.epAfter, epSecond: c.epSecond })
+  return first && c.look && say(c.look) !== first ? null : first
 }
 
 const other = (color: 'w' | 'b') => (color === 'w' ? 'Black' : 'White')
@@ -59,6 +71,8 @@ function moveOf(c: CoachInput): string | null {
 /** " Best was Nf3, which develops the knight." withoutAnswer() in guided.ts cuts this sentence out. */
 function bestWas(c: CoachInput, wins?: string): string {
   if (!c.bestSan) return ''
+  // Both may take back: then that isn't what sets the best move apart, and nothing is won by it.
+  if (c.bestTakesBack) return ` Best was ${c.bestSan}${c.takesBack ? '' : `, which takes back the ${c.bestTakesBack}`}.`
   const played = c.bestUci && !wins ? moveOf(c) : null
   const idea = wins ? `wins ${wins}` : played ? ideaOf(c.fenBefore, c.bestUci!, played, c.bestPv, c.replyPv) : null
   return ` Best was ${c.bestSan}${idea ? `, which ${idea}` : ''}.`
@@ -68,9 +82,14 @@ function bestWas(c: CoachInput, wins?: string): string {
 function whatItDoes(c: CoachInput): string | null {
   const played = c.replyPv ? moveOf(c) : null
   if (!played) return null
-  const line = [played, ...c.replyPv!]
-  const fork = forkInLine(c.fenBefore, line)
-  const does = captureDoes(c.fenBefore, line, !!c.takesBack) ?? (fork ? `forks ${fork}` : ideaOf(c.fenBefore, played, null, line))
+  const does =
+    agreed(c, ({ reply }) => captureDoes(c.fenBefore, [played, ...reply], !!c.takesBack)) ??
+    agreed(c, ({ reply }) => {
+      const line = [played, ...reply]
+      const fork = winsInLine(c.fenBefore, line, c.color) ? forkInLine(c.fenBefore, line) : null
+      return fork && `forks ${fork}`
+    }) ??
+    ideaOf(c.fenBefore, played, null, [played, ...c.replyPv!])
   return does ? `${c.san} ${does}.` : null
 }
 
@@ -92,13 +111,13 @@ export function coachText(c: CoachInput): string {
       const piece = sacrificed(c.fenAfter)
       const mates = c.mateAfter && c.mateAfter > 0
       const played = piece && c.replyPv ? moveOf(c) : null
-      const point = played ? sacrificePoint(c.fenBefore, [played, ...c.replyPv!], c.epAfter, c.mateAfter) : null
+      const point = played ? agreed(c, ({ reply, epAfter }) => sacrificePoint(c.fenBefore, [played, ...reply], epAfter, c.mateAfter)) : null
       if (!piece) return `${c.san} is a brilliant sacrifice${mates ? ' that forces mate' : ''}.`
       return `${c.san} gives up ${piece}${mates && !point ? ` and forces mate in ${c.mateAfter}` : ''}.${point ? ` ${point}` : ''}`
     }
     case 'great': {
-      const rest = c.epAfter !== undefined && c.epSecond !== undefined ? otherwise(c.color, c.epAfter, c.epSecond) : null
-      return `${c.san}! The only good move here.${rest ? ` ${rest}` : ''}`
+      const rest = agreed(c, ({ epAfter, epSecond }) => (epAfter !== undefined && epSecond !== undefined ? otherwise(c.color, epAfter, epSecond) : null))
+      return `${c.san}! ${rest ? `The only good move here. ${rest}` : 'Clearly the best move here.'}`
     }
     case 'best':
       if (c.mateAfter && c.mateAfter > 0) return `${c.san} is best: mate in ${c.mateAfter}.`
@@ -125,30 +144,43 @@ export function coachText(c: CoachInput): string {
   const best = c.bestPv ?? []
   const played = moveOf(c)
   // A pawn doesn't explain a blunder: say how the game turned instead.
-  const material = played && reply.length ? materialReason(c.fenBefore, [played, ...reply], best, c.color, c.cls === 'blunder' ? 2 : 1) : null
+  const enough = c.cls === 'blunder' ? 2 : 1
+  const material = played && reply.length ? materialReason(c.fenBefore, [played, ...reply], best, c.color, enough) : null
+  const second = material && c.look?.reply.length ? materialReason(c.fenBefore, [played!, ...c.look.reply], c.look.best, c.color, enough) : null
+  const sameBest = !c.look || c.look.best[0] === best[0]
 
-  if (material?.kind === 'loses') {
-    const { net, lost, won, lostOn, opponentQueens } = material.outcome
-    const better = () => bestWas(c, material.best && !material.best.queens ? describeSwap(material.best.won, material.best.lost) : undefined)
-    if (opponentQueens) return `${c.san} lets ${other(c.color)} queen a pawn.${better()}`
+  if (material?.kind === 'loses' && (!c.look || second?.kind === 'loses')) {
+    const { net, lost, won, opponentQueens } = material.outcome
+    const wins = (m: typeof material | null) => (m?.best && !m.best.queens ? describeSwap(m.best.won, m.best.lost) : undefined)
+    const better = () => bestWas(c, sameBest && (!c.look || wins(second) === wins(material)) ? wins(material) : undefined)
+    if (opponentQueens && (!second || second.outcome.opponentQueens)) return `${c.san} lets ${other(c.color)} queen a pawn.${better()}`
     const next = uciLineToSan(c.fenAfter, reply, 1)[0]
-    const fork = forkInLine(c.fenAfter, reply)
-    if (fork) return `${c.san} allows ${next}, forking ${fork}.${better()}`
+    const sameReply = !c.look || c.look.reply[0] === reply[0]
+    const fork = agreed(c, (l) => forkInLine(c.fenAfter, l.reply))
+    if (fork && sameReply) return `${c.san} allows ${next}, forking ${fork}.${better()}`
     const { to } = parseUci(reply[0])
     const taken = hangingPiece(after, to)
     // Some of it can come back later; it still hangs if most of it doesn't.
-    if (taken && net * 2 <= -PIECE_VALUE[taken]) {
+    if (taken && sameReply && Math.max(net, second?.outcome.net ?? net) * 2 <= -PIECE_VALUE[taken]) {
       const already = to !== parseUci(played!).to && wasHanging(c.fenBefore, to)
       return `${c.san} ${already ? 'leaves' : 'hangs'} the ${PIECE_NAME[taken]} on ${to}${already ? ' hanging' : ''}.${better()}`
     }
-    return `${c.san} loses ${lostOn ? `the ${PIECE_NAME[lost[0]]} on ${lostOn}` : describeSwap(lost, won)} after ${next}.${better()}`
+    // Both searches lose something: name it only if they lose the same.
+    const what = (o: LineOutcome) => (o.lostOn ? `the ${PIECE_NAME[o.lost[0]]} on ${o.lostOn}` : describeSwap(o.lost, o.won))
+    const swap = second && describeSwap(second.outcome.lost, second.outcome.won) !== describeSwap(lost, won)
+    const loses = !second || what(second.outcome) === what(material.outcome) ? what(material.outcome) : swap ? 'material' : describeSwap(lost, won)
+    return `${c.san} loses ${loses}${sameReply ? ` after ${next}` : ''}.${better()}`
   }
-  if (material && c.bestSan) {
+  if (material?.kind === 'misses' && c.bestSan && (!c.look || (second?.kind === 'misses' && sameBest))) {
     const { won, lost, queens } = material.outcome
-    if (queens) return `${c.san} misses a chance to queen a pawn with ${c.bestSan}.`
-    const fork = forkInLine(c.fenBefore, best)
+    // Taking back isn't winning anything.
+    if (c.bestTakesBack) return c.takesBack ? `${c.san} takes back with the wrong piece.${better()}` : `${c.san} misses a chance to take back the ${c.bestTakesBack} with ${c.bestSan}.`
+    if (queens && (!second || second.outcome.queens)) return `${c.san} misses a chance to queen a pawn with ${c.bestSan}.`
+    const fork = agreed(c, (l) => forkInLine(c.fenBefore, l.best))
     if (fork) return `${c.san} misses a fork of ${fork} with ${c.bestSan}.`
-    return `${c.san} misses a chance to win ${describeSwap(won, lost)} with ${c.bestSan}.`
+    const swap = describeSwap(won, lost)
+    const wins = second && describeSwap(second.outcome.won, second.outcome.lost) !== swap ? 'material' : swap
+    return `${c.san} misses a chance to win ${wins} with ${c.bestSan}.`
   }
 
   if (played && c.bestUci) {
@@ -157,7 +189,7 @@ export function coachText(c: CoachInput): string {
       return `${c.san} allows ${uciLineToSan(c.fenAfter, reply, 1)[0]}, which threatens ${threat.what}.${better()}`
   }
 
-  const shift = c.epBefore !== undefined && c.epAfter !== undefined ? standingShift(c.color, c.epBefore, c.epAfter) : null
+  const shift = agreed(c, ({ epBefore, epAfter }) => (epBefore !== undefined && epAfter !== undefined ? standingShift(c.color, epBefore, epAfter) : null))
   // Short, so the whole note fits under the board on a small phone.
   if (c.cls === 'miss' && shift) return `${c.san} lets ${other(c.color)} off. ${shift}${better()}`
   if (c.cls === 'miss') return `${c.san} misses the chance to punish ${other(c.color)}'s last move.${better()}`
@@ -166,10 +198,46 @@ export function coachText(c: CoachInput): string {
   return `${shift ?? `${c.san} is ${label}.`}${better()}`
 }
 
-/** The note for a saved move, from the evals of the positions before and after it and the move before it. */
+/** A second search that bears nothing out: what's left is what the board alone shows. */
+const NOTHING: SecondLook = { best: [], reply: [] }
+
+/**
+ * The note for a saved move, from the evals of the positions before and after it and the move
+ * before it. Without a second look, it leaves out whatever needs one.
+ */
 export function noteFor(m: MoveReview, before: PositionEval, after: PositionEval, prev?: MoveReview): string {
+  return coachText({ ...inputFor(m, before, after, prev), look: m.look ?? NOTHING })
+}
+
+/** Whether a second look could let the note say more than it does. */
+export function wantsLook(m: MoveReview, before: PositionEval, after: PositionEval, prev?: MoveReview): boolean {
+  if (m.look || FIXED.has(m.cls)) return false
+  const c = inputFor(m, before, after, prev)
+  return coachText(c) !== coachText({ ...c, look: NOTHING })
+}
+
+/** What a second search of the positions before and after a move says about it. */
+export function lookFrom(m: MoveReview, before: PositionEval, after: PositionEval): SecondLook {
+  const ep = (pe: PositionEval, line = 0) => {
+    const win = moverWin(pe, m.color, line)
+    return win === undefined ? undefined : win / 100
+  }
+  return {
+    // As far as a note reads into a line, and one move more, to see whether a trade is over.
+    best: standardCastling(m.fenBefore, before.lines[0]?.pv ?? []).slice(0, LOOK_PLIES),
+    reply: standardCastling(m.fenAfter, after.lines[0]?.pv ?? []).slice(0, LOOK_PLIES),
+    epBefore: ep(before),
+    epAfter: ep(after),
+    epSecond: ep(before, 1),
+  }
+}
+const LOOK_PLIES = 16
+
+function inputFor(m: MoveReview, before: PositionEval, after: PositionEval, prev?: MoveReview): CoachInput {
   const isBest = m.uci === m.bestUci
-  return coachText({
+  const tookOn = prev?.san.includes('x') ? prev.uci.slice(2, 4) : null
+  const bestTakesBack = !isBest && tookOn && m.bestSan?.includes('x') && m.bestUci?.slice(2, 4) === tookOn
+  return {
     cls: m.cls,
     san: m.san,
     color: m.color,
@@ -184,8 +252,9 @@ export function noteFor(m: MoveReview, before: PositionEval, after: PositionEval
     epBefore: m.epBefore,
     epAfter: m.epAfter,
     epSecond: secondBest(before, m.color),
-    takesBack: !!prev?.san.includes('x') && m.san.includes('x') && prev.uci.slice(2, 4) === m.uci.slice(2, 4),
-  })
+    takesBack: !!tookOn && m.san.includes('x') && m.uci.slice(2, 4) === tookOn,
+    bestTakesBack: bestTakesBack ? PIECE_NAME[new Chess(m.fenBefore).get(tookOn as Square)!.type] : undefined,
+  }
 }
 
 /** The mover's expected points after the second-best move, when the engine gave one. */

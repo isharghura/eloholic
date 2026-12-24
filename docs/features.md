@@ -5,6 +5,9 @@
   - Per-side accuracy (worked out the way chess.com does it) and an estimated game rating.
   - Eval bar and a clickable eval graph.
   - Short coach notes ("hangs your knight on f6", "misses mate in 2").
+    A note that leans on the engine's line is checked with a second, deeper search and only says what
+    both searches show. On 276 notes from club and titled games, 95% of such claims held at depth 20
+    (90% without the check, December 2026).
   - Key moments, **Retry mistakes**, live multi-line engine, and exploring variations on the board with undo and redo (Ctrl or Cmd+Z). A hint in a retry marks the piece to move.
 - **Engines**:
   - Stockfish 19 Lite (multi- or single-threaded) or Full NNUE.

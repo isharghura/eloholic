@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { parseGame, reviewGame, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
+import { parseGame, reviewGame, secondLook, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
@@ -259,6 +259,28 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   useEffect(() => {
     if (redoAt !== null) startReview(redoAt)
   }, [redoAt, startReview])
+
+  // A review from before notes got a second look, or from a shared link: take that look now.
+  // Labels don't change, and the notes only gain what it bears out.
+  const lookAt = savedAnalysis?.gameId === game.id && redoAt === null ? savedAnalysis : null
+  useEffect(() => {
+    if (!lookAt) return
+    const ctrl = new AbortController()
+    const s = useSettings.getState()
+    secondLook(parsed.fens, lookAt.positions, lookAt.moves, {
+      engine: getPool().urgentView(),
+      depth: s.analysisDepth,
+      useCloud: false,
+      signal: ctrl.signal,
+    })
+      .then((moves) => {
+        if (!ctrl.signal.aborted && moves.some((m, i) => m !== lookAt.moves[i])) return db.analyses.update(game.id, { moves, notes: lookAt.notes })
+      })
+      .catch(() => {}) // The page was left: the next visit tries again.
+    return () => ctrl.abort()
+    // Once per saved review, not every time the page reads it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.id, lookAt?.createdAt, parsed])
 
   // ---- Current position ----
   const varMove = variation && variation.idx > 0 ? variation.moves[variation.idx - 1] : null

@@ -12,7 +12,7 @@ vi.mock('../db/db', () => ({
     },
   },
 }))
-const { evaluatePosition, parseGame, reviewGame } = await import('./reviewGame')
+const { buildReview, evaluatePosition, parseGame, reviewGame } = await import('./reviewGame')
 
 const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3'
 const line = (multipv: number, depth: number, cp: number): EngineLine => ({ multipv, depth, score: { cp }, pv: ['g8f6'] })
@@ -84,5 +84,37 @@ describe('a game that repeats positions', () => {
     // Someone resigned or ran out of time there instead: no draw.
     saved.clear()
     expect(scores(await reviewGame(game('1-0'), drifting()))[8]).toEqual(got[0])
+  })
+})
+
+describe('the second look behind the notes', () => {
+  beforeEach(() => saved.clear())
+
+  // 26.Nd4 leaves the knight to the rook, or so the first search says.
+  const FENS = '[SetUp "1"]\n[FEN "3r2k1/1b3ppp/p7/8/8/5N2/PP3PPP/4R1K1 w - - 0 25"]\n[Result "*"]\n\n25. Nd4 h6 *'
+  const engine = (deeper: string[]) => {
+    const search = vi.fn(async ({ fen, depth }: { fen: string; depth: number }): Promise<EngineLine[]> => {
+      const black = fen.split(' ')[1] === 'b'
+      const after = fen.includes('3N4')
+      const pv = !after ? ['h2h3', 'h7h6'] : !black ? ['d4f3'] : depth > 16 ? deeper : ['d8d4', 'h2h3', 'h7h6']
+      return [{ multipv: 1, depth, score: { cp: after && black ? 500 : 20 }, pv }]
+    })
+    return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false }
+  }
+
+  it('only changes the notes', async () => {
+    for (const [deeper, coach] of [
+      [['d8d4', 'g2g3', 'h7h6'], 'Nd4 hangs the knight on d4. Best was h3.'],
+      [['h7h6', 'd4f3', 'g7g6'], /^(?!.*hangs)/],
+    ] as const) {
+      saved.clear()
+      const game = parseGame(FENS)
+      const got = await reviewGame(game, engine([...deeper]))
+      expect(got.moves[0].coach).toMatch(coach)
+      expect(got.positions.map((p) => p.depth)).toEqual([16, 16, 16])
+      const plain = buildReview(game, got.positions)
+      expect(got.summary).toEqual(plain.summary)
+      expect(got.moves.map((m) => m.cls)).toEqual(plain.moves.map((m) => m.cls))
+    }
   })
 })
