@@ -544,7 +544,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setWalk({ playing: true, stop: null, done: false })
     showBoard()
   }
-  /** Phones: browsing on your own, play the review on from the move you're on. */
+  /** Browsing on your own, play the review on from the move you're on (a phone's Review button, or Enter). */
   const reviewFromHere = () => {
     track('guided_review_started', { from: 'here' })
     setTab('review')
@@ -863,6 +863,39 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     onNextGame: nextGame ? goNext : undefined,
   }
   const guidePanel = guideProps ? <GuidedPanel {...guideProps} /> : null
+
+  // Enter goes on to the next moment: from a stop or a retry, the summary, or a move of the game.
+  // Your own line, the coach and the end of the review leave the key alone.
+  let nextMoment: (() => void) | null = null
+  if (tab !== 'coach' && reviews) {
+    if (guideView) nextMoment = guideView.kind === 'done' ? null : continueGuide
+    else if (!variation && ply < n) nextMoment = ply === 0 ? startWalk : reviewFromHere
+  }
+  // On its way there already, or still grading a try: nothing to skip.
+  const busy = guideView?.kind === 'playing' || guideView?.kind === 'grading'
+  // Whether the focus was moved with Tab since the last click.
+  const tabbed = useRef(false)
+  useEffect(() => {
+    const onPointer = () => {
+      tabbed.current = false
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') tabbed.current = true
+      if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || !nextMoment || !(e.target instanceof Element)) return
+      if (e.target.closest('input, textarea, select')) return
+      // A button reached with Tab takes the key itself. One clicked with the mouse has the focus too, but doesn't.
+      // (:focus-visible can't tell them apart: it matches a clicked button as soon as a key goes down.)
+      if (tabbed.current && e.target.closest('button, a')) return
+      e.preventDefault()
+      if (!e.repeat && !busy) nextMoment()
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  })
 
   // ---- Phones: a top bar with the way back, and the review's buttons in a footer ----
   const openTab = (t: 'moves' | 'coach') => {
