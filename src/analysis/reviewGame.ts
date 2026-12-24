@@ -7,11 +7,11 @@ import { moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
 import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
 import { gameAccuracy, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
-import { NOTES_VERSION, coachText } from './coach'
+import { NOTES_VERSION, noteFor } from './coach'
 import { captureGain, offeredMaterial } from './sacrifice'
 import { THRESHOLDS as T } from './thresholds'
 import type { MoveClass, MoveReview, ReviewSummary } from './types'
-import { moverMate, ratingScale, scoreToCp, winPercent } from './winChance'
+import { moverMate, moverWin, ratingScale, scoreToCp } from './winChance'
 
 export interface ParsedGame {
   startFen: string
@@ -95,13 +95,6 @@ export async function evaluatePosition(fen: string, s: EvalSettings, ply = 0): P
   }
   await db.evalCache.put({ key, eval: result })
   return result
-}
-
-const moverWin = (pe: PositionEval, color: 'w' | 'b', line = 0, scale = 1): number | undefined => {
-  const l = pe.lines[line]
-  if (!l) return undefined
-  const w = winPercent({ cp: l.cp, mate: l.mate }, scale)
-  return color === 'w' ? w : 100 - w
 }
 
 /**
@@ -197,21 +190,7 @@ export function buildReview(
       bestPv: best?.pv,
       coach: '',
     }
-    review.coach = coachText({
-      cls,
-      san: move.san,
-      color,
-      fenBefore: move.before,
-      fenAfter: move.after,
-      bestSan: playedIsBest ? undefined : bestSan,
-      bestUci: playedIsBest ? undefined : best?.move,
-      bestPv: playedIsBest ? undefined : best?.pv,
-      replyPv: after.lines[0]?.pv,
-      mateBefore,
-      mateAfter,
-      epBefore,
-      epAfter,
-    })
+    review.coach = noteFor(review, before, after, reviews[i - 1])
     reviews.push(review)
     prevLoss = Math.max(0, ratedBefore - ratedAfter)
   })

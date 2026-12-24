@@ -2,12 +2,24 @@ import { Chess } from 'chess.js'
 import type { PositionEval } from '../engine/types'
 import { PIECE_NAME, PIECE_VALUE, moveToUci, parseUci, standardCastling, uciLineToSan } from '../lib/chess'
 import { openingName } from '../openings/book'
-import { describeSwap, forkInLine, hangingPiece, ideaOf, materialReason, standingShift, wasHanging } from './reasons'
+import {
+  captureDoes,
+  describeSwap,
+  forkInLine,
+  hangingPiece,
+  ideaOf,
+  materialReason,
+  newThreat,
+  otherwise,
+  sacrificed,
+  standingShift,
+  wasHanging,
+} from './reasons'
 import type { MoveClass, MoveReview } from './types'
-import { moverMate } from './winChance'
+import { moverMate, moverWin } from './winChance'
 
 /** Raise this when the notes below change, and saved reviews get the new ones when they're opened. */
-export const NOTES_VERSION = 1
+export const NOTES_VERSION = 2
 
 export interface CoachInput {
   cls: MoveClass
@@ -26,6 +38,10 @@ export interface CoachInput {
   /** The mover's expected points before (best play) and after the move. */
   epBefore?: number
   epAfter?: number
+  /** The same after the second-best move. */
+  epSecond?: number
+  /** The move takes back on the square where the opponent just captured. */
+  takesBack?: boolean
 }
 
 const other = (color: 'w' | 'b') => (color === 'w' ? 'Black' : 'White')
@@ -43,8 +59,18 @@ function moveOf(c: CoachInput): string | null {
 function bestWas(c: CoachInput, wins?: string): string {
   if (!c.bestSan) return ''
   const played = c.bestUci && !wins ? moveOf(c) : null
-  const idea = wins ? `which wins ${wins}` : played ? ideaOf(c.fenBefore, c.bestUci!, played, c.bestPv, c.replyPv) : null
-  return ` Best was ${c.bestSan}${idea ? `, ${idea}` : ''}.`
+  const idea = wins ? `wins ${wins}` : played ? ideaOf(c.fenBefore, c.bestUci!, played, c.bestPv, c.replyPv) : null
+  return ` Best was ${c.bestSan}${idea ? `, which ${idea}` : ''}.`
+}
+
+/** What a good move does: "Nf3 develops the knight." Null when nothing simple stands out. */
+function whatItDoes(c: CoachInput): string | null {
+  const played = c.replyPv ? moveOf(c) : null
+  if (!played) return null
+  const line = [played, ...c.replyPv!]
+  const fork = forkInLine(c.fenBefore, line)
+  const does = captureDoes(c.fenBefore, line, !!c.takesBack) ?? (fork ? `forks ${fork}` : ideaOf(c.fenBefore, played, null, line))
+  return does ? `${c.san} ${does}.` : null
 }
 
 /**
@@ -61,16 +87,19 @@ export function coachText(c: CoachInput): string {
     }
     case 'forced':
       return `${c.san} was the only legal move.`
-    case 'brilliant':
-      return c.mateAfter && c.mateAfter > 0
-        ? `${c.san}!! A brilliant sacrifice that forces mate.`
-        : `${c.san}!! A brilliant sacrifice.`
-    case 'great':
-      return `${c.san}! The only good move here.`
+    case 'brilliant': {
+      const piece = sacrificed(c.fenAfter)
+      return `${c.san}!! A brilliant sacrifice${piece ? ` of ${piece}` : ''}${c.mateAfter && c.mateAfter > 0 ? ' that forces mate' : ''}.`
+    }
+    case 'great': {
+      const rest = c.epAfter !== undefined && c.epSecond !== undefined ? otherwise(c.color, c.epAfter, c.epSecond) : null
+      return `${c.san}! The only good move here.${rest ? ` ${rest}` : ''}`
+    }
     case 'best':
-      return c.mateAfter && c.mateAfter > 0 ? `${c.san} is best: mate in ${c.mateAfter}.` : `${c.san} is the best move.`
+      if (c.mateAfter && c.mateAfter > 0) return `${c.san} is best: mate in ${c.mateAfter}.`
+      return whatItDoes(c) ?? `${c.san} is the best move.`
     case 'excellent':
-      return `${c.san} is excellent.`
+      return whatItDoes(c) ?? `${c.san} is excellent.`
     case 'good':
       if (c.mateBefore !== undefined && c.mateBefore > 0)
         return `${c.san} is good, but there was mate in ${c.mateBefore}.${better()}`
@@ -117,6 +146,12 @@ export function coachText(c: CoachInput): string {
     return `${c.san} misses a chance to win ${describeSwap(won, lost)} with ${c.bestSan}.`
   }
 
+  if (played && c.bestUci) {
+    const threat = newThreat(c.fenBefore, played, reply, c.bestUci)
+    if (threat && threat.value >= (c.cls === 'inaccuracy' ? 1 : 2))
+      return `${c.san} allows ${uciLineToSan(c.fenAfter, reply, 1)[0]}, which threatens ${threat.what}.${better()}`
+  }
+
   const shift = c.epBefore !== undefined && c.epAfter !== undefined ? standingShift(c.color, c.epBefore, c.epAfter) : null
   // Short, so the whole note fits under the board on a small phone.
   if (c.cls === 'miss' && shift) return `${c.san} lets ${other(c.color)} off. ${shift}${better()}`
@@ -126,8 +161,8 @@ export function coachText(c: CoachInput): string {
   return `${shift ?? `${c.san} is ${label}.`}${better()}`
 }
 
-/** The note for a saved move, from the evals of the positions before and after it. */
-export function noteFor(m: MoveReview, before: PositionEval, after: PositionEval): string {
+/** The note for a saved move, from the evals of the positions before and after it and the move before it. */
+export function noteFor(m: MoveReview, before: PositionEval, after: PositionEval, prev?: MoveReview): string {
   const isBest = m.uci === m.bestUci
   return coachText({
     cls: m.cls,
@@ -143,11 +178,19 @@ export function noteFor(m: MoveReview, before: PositionEval, after: PositionEval
     mateAfter: after.source === 'terminal' && after.lines[0]?.mate !== undefined ? 1 : moverMate(after, m.color),
     epBefore: m.epBefore,
     epAfter: m.epAfter,
+    epSecond: secondBest(before, m.color),
+    takesBack: !!prev?.san.includes('x') && m.san.includes('x') && prev.uci.slice(2, 4) === m.uci.slice(2, 4),
   })
 }
 
-/** Labels whose note gives a reason or names a better move. */
-const EXPLAINED = new Set<MoveClass>(['good', 'inaccuracy', 'mistake', 'miss', 'blunder'])
+/** The mover's expected points after the second-best move, when the engine gave one. */
+export function secondBest(before: PositionEval, color: 'w' | 'b'): number | undefined {
+  const win = moverWin(before, color, 1)
+  return win === undefined ? undefined : win / 100
+}
+
+/** Labels whose note says the same whatever the engine found. A book move's needs the book, too. */
+const FIXED = new Set<MoveClass>(['book', 'forced'])
 
 /** A saved review with its notes rewritten if they come from older rules. Labels stay as they are. */
 export function freshNotes<T extends { positions: PositionEval[]; moves: MoveReview[]; notes?: number }>(review: T): T {
@@ -155,7 +198,7 @@ export function freshNotes<T extends { positions: PositionEval[]; moves: MoveRev
   const moves = review.moves.map((m, i) => {
     const before = review.positions[i]
     const after = review.positions[i + 1]
-    return EXPLAINED.has(m.cls) && before && after ? { ...m, coach: noteFor(m, before, after) } : m
+    return !FIXED.has(m.cls) && before && after ? { ...m, coach: noteFor(m, before, after, review.moves[i - 1]) } : m
   })
   return { ...review, moves, notes: NOTES_VERSION }
 }

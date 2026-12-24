@@ -131,6 +131,73 @@ describe('when no material changes hands', () => {
   })
 })
 
+describe('what a bad move lets the opponent do', () => {
+  const AFTER_E6 = 'rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
+
+  it('names the reply and what it hits', () => {
+    expect(note(AFTER_E6, 'inaccuracy', 'Bc4 d5 exd5 exd5 Bb3 Nf6', 'd4 d5 Nc3 Nf6')).toBe('Bc4 allows d5, which threatens the bishop on c4. Best was d4.')
+  })
+
+  it('leaves out a threat the best move allows too', () => {
+    // The bishop is on c4 already, whatever White plays.
+    const fen = 'rnbqkbnr/pppp1pp1/4p2p/8/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 0 3'
+    expect(note(fen, 'inaccuracy', 'h3 d5 exd5 exd5 Bb3 Nf6', 'a3 d5 exd5 exd5 Bb3 Nf6')).toBe('h3 is an inaccuracy. Best was a3.')
+  })
+
+  it('leaves out a piece that is taken straight off', () => {
+    // ...d5 hits the bishop, but exd5 takes the pawn for good.
+    const fen = 'rnbqkbnr/ppp2ppp/3p4/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
+    expect(note(fen, 'inaccuracy', 'Bc4 d5 exd5 a6 h3 h6', 'd4 a6 h3 h6')).toBe('Bc4 is an inaccuracy. Best was d4.')
+  })
+
+  it('says when the threat is mate', () => {
+    // The bishop on d3 looks at h7: with the queen on h5 too, Qxh7 is mate.
+    const fen = 'r4rk1/pbq2ppp/1p6/8/8/3B4/PPP2PPP/R2Q1RK1 b - - 0 15'
+    expect(note(fen, 'mistake', 'a6 Qh5 g6 Qg4', 'g6 c3 Rfe8 Qg4')).toBe('a6 allows Qh5, which threatens mate. Best was g6.')
+  })
+})
+
+describe('what a good move does', () => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+  /** The note for the engine's own move. */
+  const good = (fen: string, played: string, extra: Partial<CoachInput> = {}, cls: MoveClass = 'best') => {
+    const chess = new Chess(fen)
+    const m = chess.move(played.split(' ')[0])
+    return coachText({ cls, san: m.san, color: m.color, fenBefore: fen, fenAfter: chess.fen(), replyPv: line(fen, played).slice(1), epBefore: 0.5, epAfter: 0.5, ...extra })
+  }
+
+  it('says it in a few words', () => {
+    expect(good(START, 'Nf3 d5 d4 Nf6')).toBe('Nf3 develops the knight.')
+    expect(good('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 4 5', 'O-O a6 h3 h6')).toBe('O-O gets the king safe.')
+    expect(good('rnbqkbnr/ppp2ppp/8/3pp3/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 3', 'Nxe5 Nf6 d4 Be7')).toBe('Nxe5 wins a pawn.')
+    expect(good('rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2', 'Qxd5 Nc3 Qd8 d4', { takesBack: true })).toBe('Qxd5 takes back the pawn.')
+    expect(good('rnbqkbnr/ppp1pppp/8/8/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 4', 'Nf3 Nf6 d4 Bg4', {}, 'excellent')).toBe('Nf3 develops the knight.')
+    expect(good('r1bqkbnr/ppp2ppp/2np4/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4', 'Bxc6+ bxc6 d4 exd4')).toBe('Bxc6+ trades a bishop for a knight.')
+    expect(good('6k1/5ppp/8/2n5/8/8/3P1PPP/6K1 w - - 0 30', 'd4 Nd7 h3 h6')).toBe('d4 threatens the knight on c5.')
+  })
+
+  it('stays plain when nothing stands out, or the line is missing', () => {
+    expect(good('6k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 30', 'h3 h6 g3 g6')).toBe('h3 is the best move.')
+    expect(good('6k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 30', 'h3 h6 g3 g6', {}, 'excellent')).toBe('h3 is excellent.')
+    expect(good(START, 'Nf3 d5', { replyPv: undefined })).toBe('Nf3 is the best move.')
+  })
+
+  it('says how the rest compare with a great move', () => {
+    expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.5 }, 'great')).toBe('Nf3! The only good move here. Anything else leaves White about equal.')
+    expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.65 }, 'great')).toBe('Nf3! The only good move here. Anything else leaves White only better.')
+    expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.78 }, 'great')).toBe('Nf3! The only good move here.')
+  })
+
+  it('names what a brilliant move gives up', () => {
+    const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 6 5'
+    expect(good(fen, 'Bxf7+ Ke7 Bb3 h6', {}, 'brilliant')).toMatch(/^Bxf7\+!! A brilliant sacrifice/)
+    expect(good('6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 30', 'Qd7 h6', {}, 'brilliant')).toBe('Qd7!! A brilliant sacrifice.')
+    const give = '6k1/5ppp/4p3/8/2B5/8/5PPP/6K1 w - - 0 30'
+    expect(good(give, 'Bxe6 fxe6 h3 h6', {}, 'brilliant')).toBe('Bxe6!! A brilliant sacrifice of the bishop on e6.')
+    expect(good(give, 'Bxe6 fxe6 h3 h6', { mateAfter: 4 }, 'brilliant')).toBe('Bxe6!! A brilliant sacrifice of the bishop on e6 that forces mate.')
+  })
+})
+
 describe('themes read from the notes', () => {
   const theme = (cls: MoveClass, coach: string) => errorTheme({ cls, coach })
 
@@ -144,6 +211,9 @@ describe('themes read from the notes', () => {
     expect(theme('blunder', 'Bxf7 hangs your bishop on f7. Best was Nf3.')).toBe('hanging')
     expect(theme('mistake', 'Bd3 loses material. Best was Nf3.')).toBe('hanging')
     expect(theme('mistake', 'White goes from better to about equal. Best was O-O.')).toBeNull()
+    expect(theme('mistake', 'Bc4 allows d5, which threatens the bishop on c4. Best was d4.')).toBeNull()
+    expect(theme('great', 'Nf3! The only good move here. Anything else leaves White worse.')).toBeNull()
+    expect(theme('best', 'Bxd4 wins a rook.')).toBeNull()
   })
 
   it('leaves single pawns out, unless the move is a miss', () => {
@@ -174,5 +244,22 @@ describe('notes in a saved review', () => {
     expect(saved.moves[0].coach).toBe('Nd4 loses material. Best was h3.')
     expect(fresh.notes).toBe(NOTES_VERSION)
     expect(freshNotes(fresh)).toBe(fresh)
+    // Notes from an earlier version of the rules are rewritten too.
+    expect(freshNotes({ ...saved, notes: NOTES_VERSION - 1 }).moves).toEqual(fresh.moves)
+  })
+
+  it('knows a recapture from the move before it', () => {
+    const start = '6k1/5ppp/2p5/3p4/4P3/2N5/5PPP/6K1 w - - 0 30'
+    const game = new Chess(start)
+    const played = ['exd5', 'cxd5'].map((san) => game.move(san))
+    const moves = played.map(
+      (p, i) =>
+        ({
+          ply: i + 1, san: p.san, uci: p.lan, color: p.color, fenBefore: p.before, fenAfter: p.after, cls: 'best', epBefore: 0.5, epAfter: 0.5, accuracy: 100,
+          bestUci: p.lan, bestSan: p.san, bestPv: [p.lan], coach: '',
+        }) as MoveReview,
+    )
+    const positions = [evalOf(['e4d5', 'c6d5', 'c3d5'], 90), evalOf(['c6d5', 'c3d5'], 90), evalOf(['c3d5'], 90)]
+    expect(freshNotes({ positions, moves }).moves[1].coach).toBe('cxd5 takes back the pawn.')
   })
 })

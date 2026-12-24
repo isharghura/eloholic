@@ -43,7 +43,7 @@ export function fixReviewCastling(a: Pick<AnalysisRecord, 'positions' | 'moves' 
     }
     // The text for these doesn't name the best move, and a book move's needs the book, which isn't loaded here.
     if (m.cls === 'book' || m.cls === 'forced' || !before || !after) return
-    m.coach = noteFor(m, before, after)
+    m.coach = noteFor(m, before, after, a.moves[i - 1])
   })
   // The engine's own move scores full marks, so accuracy can go up.
   if (changed && a.positions.length) a.summary.accuracy = gameAccuracy(a.positions, a.moves)

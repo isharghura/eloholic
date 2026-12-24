@@ -1,6 +1,6 @@
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { PIECE_NAME, PIECE_VALUE, parseUci, playUci } from '../lib/chess'
-import { exchangeGain, withTurn } from './sacrifice'
+import { captureGain, exchangeGain, exchangeOffer, withTurn } from './sacrifice'
 
 /**
  * What the engine's lines say about a move, in facts a player can check on the board.
@@ -229,46 +229,117 @@ function threatOf(before: Chess, after: Chess): Offer {
   return offer.value > had ? offer : none
 }
 
-/** Whether a move threatens mate next. */
+/** Squares the king of the side to move could step to, counting to `max`. */
+function kingSquares(chess: Chess, max: number): number {
+  const side = chess.turn()
+  const [king] = chess.findPiece({ type: 'k', color: side })
+  let free = 0
+  for (const file of [-1, 0, 1]) {
+    for (const rank of [-1, 0, 1]) {
+      const f = String.fromCharCode(king.charCodeAt(0) + file)
+      const r = Number(king[1]) + rank
+      if ((!file && !rank) || f < 'a' || f > 'h' || r < 1 || r > 8) continue
+      const to = `${f}${r}` as Square
+      if (chess.get(to)?.color !== side && !chess.isAttacked(to, side === 'w' ? 'b' : 'w') && ++free > max) return free
+    }
+  }
+  return free
+}
+
+/**
+ * Whether a move threatens mate next. Trying every move for mate is slow, so it only looks
+ * when the king is short of squares, which misses the odd mate but never invents one.
+ */
 function threatensMate(before: Chess, after: Chess): boolean {
-  if (after.inCheck() || after.isGameOver()) return false
+  if (after.inCheck() || after.isGameOver() || kingSquares(after, 2) > 2) return false
   return withTurn(after, before.turn())
     .moves()
     .some((san) => san.endsWith('#'))
 }
 
 /**
- * What the engine's move does that the played one doesn't, to follow "Best was Nf3,".
- * Null when nothing simple sets them apart.
+ * The opponent's reply to a bad move, when it threatens something it couldn't have
+ * threatened after the best move: "mate", or the piece it hits.
  */
-export function ideaOf(fenBefore: string, bestUci: string, playedUci: string, bestPv: string[] = [], replyPv: string[] = []): string | null {
-  const best = playUci(fenBefore, bestUci)
+export function newThreat(fenBefore: string, playedUci: string, reply: string[], bestUci: string): { what: string; value: number } | null {
   const played = playUci(fenBefore, playedUci)
-  if (!best || !played) return null
+  const best = playUci(fenBefore, bestUci)
+  const answer = played && reply.length ? playUci(played.chess.fen(), reply[0]) : null
+  if (!played || !best || !answer || goneFirst(played.chess.fen(), reply)) return null
+  const same = playUci(best.chess.fen(), reply[0])
+  if (threatensMate(played.chess, answer.chess)) return same && threatensMate(best.chess, same.chess) ? null : { what: 'mate', value: 100 }
+  const threat = threatOf(played.chess, answer.chess)
+  if (!threat.square) return null
+  const either = same ? threatOf(best.chess, same.chess) : null
+  if (either && either.square === threat.square && either.value >= threat.value) return null
+  return { what: `the ${PIECE_NAME[answer.chess.get(threat.square)!.type]} on ${threat.square}`, value: threat.value }
+}
+
+/** What a capture does on its own square: wins the piece, or trades it off. Null for other moves. */
+export function captureDoes(fenBefore: string, line: string[], takesBack: boolean): string | null {
+  const played = playUci(fenBefore, line[0])
+  if (!played?.move.captured || played.move.promotion) return null
+  const { move } = played
+  const captured = PIECE_NAME[move.captured!]
+  if (takesBack) return `takes back the ${captured}`
+  const outcome = lineOutcome(fenBefore, line, move.color)
+  const end = lineOutcome(fenBefore, line, move.color, END)
+  if (outcome && end && outcome.net >= 1 && end.net >= 1 && captureGain(played.chess.fen(), move.to, move.captured!) >= 1)
+    return `wins ${describeSwap(outcome.won, outcome.lost)}`
+  if (!takenBack(line)) return null
+  if (move.piece === move.captured) return `trades ${captured}s`
+  return PIECE_VALUE[move.piece] === PIECE_VALUE[move.captured!] ? `trades a ${PIECE_NAME[move.piece]} for a ${captured}` : null
+}
+
+/** Whether the piece that makes the line's first move is taken at once. */
+const takenBack = (line: string[]) => !!line[1] && parseUci(line[1]).to === parseUci(line[0]).to
+
+/**
+ * Whether that piece can't carry out a threat, because it's taken first. A pawn taken and
+ * replaced by another (d5, exd5 exd5) still hits what the first one did.
+ */
+function goneFirst(fen: string, line: string[]): boolean {
+  const played = playUci(fen, line[0])
+  if (!played) return true
+  const { to } = played.move
+  if (!takenBack(line)) return exchangeGain(played.chess, to) > 0
+  if (played.move.piece !== 'p' || !line[2] || parseUci(line[2]).to !== to) return true
+  const taken = playUci(played.chess.fen(), line[1])
+  return !taken || playUci(taken.chess.fen(), line[2])?.move.piece !== 'p'
+}
+
+/**
+ * What the engine's move does that the played one doesn't, to follow "Best was Nf3, which".
+ * With no played move, what the move does compared with passing. Null when nothing simple
+ * stands out.
+ */
+export function ideaOf(fenBefore: string, bestUci: string, playedUci: string | null, bestPv: string[] = [], replyPv: string[] = []): string | null {
+  const best = playUci(fenBefore, bestUci)
+  const played = playedUci ? playUci(fenBefore, playedUci) : null
+  if (!best || (playedUci && !played)) return null
   const before = new Chess(fenBefore)
   const side = before.turn()
 
-  if (threatensMate(before, best.chess) && !threatensMate(before, played.chess)) return 'which threatens mate'
+  if (threatensMate(before, best.chess) && !(played && threatensMate(before, played.chess))) return 'threatens mate'
 
   const danger = standingThreat(before)
-  if (danger.square && !best.move.captured && exchangeGain(played.chess, danger.square) > 0 && played.move.from !== danger.square) {
+  if (danger.square && !best.move.captured && !(played && (exchangeGain(played.chess, danger.square) === 0 || played.move.from === danger.square))) {
     const name = PIECE_NAME[before.get(danger.square)!.type]
     const left = bestCapture(best.chess).value
     if (left < danger.value) {
-      if (best.move.from === danger.square) return `which gets the ${name} out of danger`
-      if (exchangeGain(best.chess, danger.square) === 0) return `which protects the ${name} on ${danger.square}`
+      if (best.move.from === danger.square) return `gets the ${name} out of danger`
+      if (exchangeGain(best.chess, danger.square) === 0) return `protects the ${name} on ${danger.square}`
     }
   }
 
   const castles = (m: { isKingsideCastle(): boolean; isQueensideCastle(): boolean }) => m.isKingsideCastle() || m.isQueensideCastle()
-  if (castles(best.move) && !castles(played.move)) return 'which gets the king safe'
+  if (castles(best.move) && !(played && castles(played.move))) return 'gets the king safe'
 
   // A piece about to be taken off threatens nothing.
-  const swapped = !!bestPv[1] && parseUci(bestPv[1]).to === best.move.to
-  const mine = swapped ? { value: 0, square: null } : threatOf(before, best.chess)
-  const theirs = mine.square ? threatOf(before, played.chess) : mine
-  if (mine.square && !(theirs.square === mine.square && theirs.value >= mine.value))
-    return `which threatens the ${PIECE_NAME[best.chess.get(mine.square)!.type]} on ${mine.square}`
+  const mine = goneFirst(fenBefore, bestPv.length ? bestPv : [bestUci]) ? { value: 0, square: null } : threatOf(before, best.chess)
+  const theirs = mine.square && played ? threatOf(before, played.chess) : null
+  if (mine.square && !(theirs && theirs.square === mine.square && theirs.value >= mine.value))
+    return `threatens the ${PIECE_NAME[best.chess.get(mine.square)!.type]} on ${mine.square}`
 
   const queensGone = (line: string[]) => {
     const chess = new Chess(fenBefore)
@@ -282,19 +353,19 @@ export function ideaOf(fenBefore: string, bestUci: string, playedUci: string, be
     return countPieces(chess, 'w').q + countPieces(chess, 'b').q === 0
   }
   const hasQueens = countPieces(before, 'w').q === 1 && countPieces(before, 'b').q === 1
-  if (hasQueens && queensGone(bestPv) && !queensGone([playedUci, ...replyPv])) return 'which trades queens'
+  if (hasQueens && queensGone(bestPv) && !(playedUci && queensGone([playedUci, ...replyPv]))) return 'trades queens'
 
   const develops = (m: { piece: PieceSymbol; from: Square; to: Square }) =>
     isMinor(m.piece) && m.from[1] === homeRank(side) && m.to[1] !== homeRank(side)
-  if (Number(before.fen().split(' ')[5]) <= 15 && develops(best.move) && !develops(played.move))
-    return `which develops the ${PIECE_NAME[best.move.piece]}`
+  if (Number(before.fen().split(' ')[5]) <= 15 && develops(best.move) && !(played && develops(played.move)))
+    return `develops the ${PIECE_NAME[best.move.piece]}`
 
   const openFile = (file: string) => {
     for (let r = 1; r <= 8; r++) if (before.get(`${file}${r}` as Square)?.type === 'p') return false
     return true
   }
   const takesFile = (m: { piece: PieceSymbol; from: Square; to: Square }) => m.piece === 'r' && !openFile(m.from[0]) && openFile(m.to[0])
-  if (takesFile(best.move) && !takesFile(played.move)) return 'which puts the rook on an open file'
+  if (takesFile(best.move) && !(played && takesFile(played.move))) return 'puts the rook on an open file'
   return null
 }
 
@@ -303,6 +374,18 @@ function standing(ep: number): number {
   return ep >= 0.75 ? 4 : ep >= 0.59 ? 3 : ep > 0.41 ? 2 : ep > 0.25 ? 1 : 0
 }
 const STANDING = ['losing', 'worse', 'about equal', 'better', 'winning']
+
+/** The piece a sacrifice leaves to be taken: "the knight on f7". */
+export function sacrificed(fenAfter: string): string | null {
+  const { square } = exchangeOffer(fenAfter)
+  return square ? `the ${PIECE_NAME[new Chess(fenAfter).get(square)!.type]} on ${square}` : null
+}
+
+/** How the game would stand after the second-best move, when that's worse than after the one played. */
+export function otherwise(color: Color, epAfter: number, epSecond: number): string | null {
+  const to = standing(epSecond)
+  return to < standing(epAfter) ? `Anything else leaves ${color === 'w' ? 'White' : 'Black'} ${to === 3 ? 'only ' : ''}${STANDING[to]}.` : null
+}
 
 /** "White goes from winning to only better." Null when the move doesn't change how the game stands. */
 export function standingShift(color: Color, epBefore: number, epAfter: number): string | null {
