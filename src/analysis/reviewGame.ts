@@ -3,7 +3,7 @@ import { db } from '../db/db'
 import type { Searcher } from '../engine/pool'
 import { cloudEval, fixEvalCastling, tablebaseEval } from '../engine/remote'
 import type { PositionEval } from '../engine/types'
-import { fenKey, moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
+import { moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
 import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
 import { gameAccuracy, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
@@ -61,7 +61,8 @@ export async function evaluatePosition(fen: string, s: EvalSettings, ply = 0): P
   const multiPv = s.multiPv ?? 2
   const term = terminalEval(fen)
   if (term) return term
-  const key = `${s.engine.flavor}:${s.depth}:${multiPv}:${fenKey(fen)}`
+  // With the halfmove clock: the engine's score drifts towards a draw as it runs up.
+  const key = `${s.engine.flavor}:${s.depth}:${multiPv}:${fen.split(' ').slice(0, 5).join(' ')}`
   const cached = await db.evalCache.get(key)
   if (cached) {
     // Cloud evals saved before castling was converted.
@@ -77,6 +78,8 @@ export async function evaluatePosition(fen: string, s: EvalSettings, ply = 0): P
   }
   if (!result) {
     const lines = await s.engine.search({ fen, depth: s.depth, multiPv, signal: s.signal })
+    // A search that was stopped early must not be saved as this depth's score.
+    if (lines.length === 0 || lines.some((l) => l.depth < s.depth)) throw new Error('The engine was stopped before it finished')
     const whiteToMove = fen.split(' ')[1] === 'w'
     const sign = whiteToMove ? 1 : -1
     result = {
@@ -89,7 +92,6 @@ export async function evaluatePosition(fen: string, s: EvalSettings, ply = 0): P
         mate: l.score.mate === undefined ? undefined : sign * l.score.mate,
       })),
     }
-    if (result.lines.length === 0) throw new Error('Engine returned no lines (search cancelled?)')
   }
   await db.evalCache.put({ key, eval: result })
   return result

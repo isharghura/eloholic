@@ -61,9 +61,16 @@ export class Engine {
   private queue: Job[] = []
   private options = { threads: 1, hash: 32, multiPv: 1 }
   private dead = false
+  private repeatable: boolean
 
-  constructor(flavor: EngineFlavor, opts: { threads?: number; hash?: number } = {}) {
+  /**
+   * `repeatable` empties the engine's hash before every search. Left in, what earlier searches
+   * put there nudges the scores, so the same position scores differently from one time to the
+   * next. With it (and one thread), a search to a given depth always gives the same answer.
+   */
+  constructor(flavor: EngineFlavor, opts: { threads?: number; hash?: number; repeatable?: boolean } = {}) {
     this.flavor = resolveFlavor(flavor)
+    this.repeatable = opts.repeatable ?? false
     this.worker = new Worker(workerUrl(this.flavor))
     this.worker.onmessage = (e) => this.onLine(String(e.data))
     let readyResolve!: () => void
@@ -129,6 +136,7 @@ export class Engine {
     if (!job) return
     this.current = job
     await this.ready
+    if (this.repeatable) this.send('ucinewgame')
     const multiPv = job.multiPv ?? 1
     if (multiPv !== this.options.multiPv) {
       this.options.multiPv = multiPv
