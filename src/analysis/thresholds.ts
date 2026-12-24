@@ -86,6 +86,21 @@ export const THRESHOLDS = {
    * and for 1 of 22 that allow mate in 4.
    */
   mistakeMateIn: 3,
+  /**
+   * With this little left after the move, a good move is excellent for a player rated at
+   * least this: nothing much was at stake. chess.com called 161 of 285 such moves
+   * excellent and 25 good.
+   */
+  lostExcellentWin: 0.1,
+  lostExcellentRating: 1000,
+  /**
+   * In a losing position (at most this left), a strong player's inaccuracy that loses
+   * less than this is good. Between 1000 and 2200, chess.com keeps as many of these as
+   * it drops.
+   */
+  losingGoodWin: 0.2,
+  losingGoodLoss: 0.07,
+  losingGoodRating: 2200,
   /** Still mating, but this many moves slower at most is excellent, by the length of the mate (1 to 4; any for longer ones). */
   mateSlowerExcellent: [1, 1, 2, 4],
 } as const
