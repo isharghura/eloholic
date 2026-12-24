@@ -5,7 +5,7 @@ import { formatGameRating, gameAccuracy, gameRating, moveAccuracy, phaseAccuracy
 import type { PositionEval } from '../engine/types'
 import { phaseOf, START_FEN } from '../lib/chess'
 import { classifyMove, lossBand } from './classify'
-import { captureGain, offeredMaterial, sacrificeValue } from './sacrifice'
+import { captureGain, offeredMaterial, plainRetreat, sacrificeValue } from './sacrifice'
 import type { MoveClass } from './types'
 import { ratingScale, winPercent } from './winChance'
 
@@ -165,6 +165,41 @@ describe('classification', () => {
     expect(classifyMove({ ...takes, rating: 1500, materialWon: 0 })).toBe('great')
     // ...and chess.com is kinder to beginners.
     expect(classifyMove({ ...takes, rating: 700 })).toBe('great')
+  })
+  it('does not call moving an attacked piece to safety great', () => {
+    const saves = { ...base, playedIsBest: true, epSecond: 0.2, plainRetreat: true }
+    expect(classifyMove({ ...saves, rating: 1358 })).toBe('best')
+    expect(classifyMove({ ...saves, rating: 1358, plainRetreat: false })).toBe('great')
+    // It is still great as the answer to a slip, for a strong player, or without a rating.
+    expect(classifyMove({ ...saves, rating: 1358, prevOpponentLoss: 0.05 })).toBe('great')
+    expect(classifyMove({ ...saves, rating: 2000 })).toBe('great')
+    expect(classifyMove(saves)).toBe('great')
+  })
+  it('tells a plain retreat from one that makes a threat', () => {
+    const retreat = (fen: string, san: string) => {
+      const move = new Chess(fen).move(san)
+      return plainRetreat(move.before, move.after, move.from, move.to)
+    }
+    // chess.com game of 2026-12-24: 10.Bd5 (great there) saves the bishop and hits the rook,
+    // 10...Ra7 (not great) only saves the rook.
+    expect(retreat('rnbq1rk1/4pp1p/p2p1bp1/1pp5/2B1P3/P2PBN2/1PP2PPP/R2QK2R w KQ - 0 10', 'Bd5')).toBe(false)
+    expect(retreat('rnbq1rk1/4pp1p/p2p1bp1/1ppB4/4P3/P2PBN2/1PP2PPP/R2QK2R b KQ - 1 10', 'Ra7')).toBe(true)
+    // From a knight a pawn attacks: Nc2 hits that pawn, Nb5 the one on a7.
+    expect(retreat('4k3/p7/8/8/1p6/N7/8/4K3 w - - 0 1', 'Nb1')).toBe(true)
+    expect(retreat('4k3/p7/8/8/1p6/N7/8/4K3 w - - 0 1', 'Nc2')).toBe(false)
+    expect(retreat('4k3/p7/8/8/1p6/N7/8/4K3 w - - 0 1', 'Nb5')).toBe(false)
+    // A piece nobody attacks, a capture and a check aren't retreats either.
+    expect(retreat('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'Ra2')).toBe(false)
+    expect(retreat('4k3/2p5/1p6/1p6/1p6/N7/8/4K3 w - - 0 1', 'Nxb5')).toBe(false)
+    expect(retreat('8/3k4/8/8/1p6/N7/8/4K3 w - - 0 1', 'Nc4')).toBe(true)
+    expect(retreat('8/8/3k4/8/1p6/N7/8/4K3 w - - 0 1', 'Nc4+')).toBe(false)
+  })
+  it('calls keeping a level ending level best', () => {
+    const shuffle = { ...base, epAfter: 0.496, moveNumber: 44, beforeCp: 2 }
+    expect(classifyMove(shuffle)).toBe('best')
+    expect(classifyMove({ ...shuffle, epAfter: 0.49 })).toBe('excellent')
+    expect(classifyMove({ ...shuffle, moveNumber: 30 })).toBe('excellent')
+    expect(classifyMove({ ...shuffle, beforeCp: -11 })).toBe('excellent')
   })
   it('labels a sound sacrifice as brilliant', () => {
     const sacrifice = { ...base, playedIsBest: true, epBefore: 0.6, epAfter: 0.62, sacrifice: 3 }

@@ -226,3 +226,38 @@ export function offeredMaterial(fenBefore: string, fenAfter: string, to: string)
   }
   return offer.value
 }
+
+/**
+ * Whether a move does nothing but take an attacked piece to safety: the piece could be
+ * taken by a cheaper one, or had no defender, and the move isn't a capture or a check and
+ * makes no new threat (on a dearer piece, or one without a defender). Getting out of check
+ * and king moves don't count.
+ */
+export function plainRetreat(fenBefore: string, fenAfter: string, from: Square, to: Square): boolean {
+  const before = new Chess(fenBefore)
+  const piece = before.get(from)
+  if (!piece || piece.type === 'k' || before.inCheck()) return false
+  const side = piece.color
+  const enemy: Color = side === 'w' ? 'b' : 'w'
+  const value = PIECE_VALUE[piece.type]
+  // A king only ever takes a piece without a defender.
+  const attackers = before.attackers(from, enemy)
+  const attacked =
+    attackers.length > 0 &&
+    (before.attackers(from, side).length === 0 || attackers.some((sq) => (PIECE_VALUE[before.get(sq)!.type] || 100) < value))
+  if (!attacked) return false
+
+  const after = new Chess(fenAfter)
+  if (after.inCheck() || material(after, enemy) < material(before, enemy)) return false
+  return !after.board().some((row) =>
+    row.some(
+      (p) =>
+        p &&
+        p.color === enemy &&
+        p.type !== 'k' &&
+        after.attackers(p.square, side).includes(to) &&
+        !before.attackers(p.square, side).includes(from) &&
+        (PIECE_VALUE[p.type] > value || after.attackers(p.square, enemy).length === 0),
+    ),
+  )
+}

@@ -67,6 +67,12 @@ export const THRESHOLDS = {
    * every rating above this; below it, with 50 of 91.
    */
   greatWinsMaterialRating: 1000,
+  /**
+   * Great: not for a player rated below this who just moves an attacked piece to safety
+   * (plainRetreat) when the opponent's last move wasn't a slip (greatQuietLoss): it is the
+   * obvious move. chess.com called 4 of 23 such moves great, against 103 of 180 above this.
+   */
+  greatRetreatRating: 2000,
   /** Miss: opponent's previous move lost at least this much... */
   missOpponentLoss: 0.1,
   /** ...and the mover gave some of it back: at least this much... */
@@ -107,6 +113,14 @@ export const THRESHOLDS = {
   losingGoodWin: 0.2,
   losingGoodLoss: 0.07,
   losingGoodRating: 2200,
+  /**
+   * In a level ending (from this move on, the best move within this many centipawns of
+   * equal), an excellent move that loses at most this much is best: chess.com called 47 of
+   * 63 such moves best and 12 excellent. Nearly all of them are strong players' moves.
+   */
+  levelEndingMove: 31,
+  levelEndingCp: 10,
+  levelEndingLoss: 0.005,
   /** Still mating, but this many moves slower at most is excellent, by the length of the mate (1 to 4; any for longer ones). */
   mateSlowerExcellent: [1, 1, 2, 4],
 } as const
