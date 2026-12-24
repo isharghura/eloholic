@@ -380,7 +380,7 @@ function PlayGame({ from }: { from: FromReview | null }) {
     {game && (
       <PhoneTopBar
         title="Bot game"
-        note={`${TIME_CONTROLS.find((t) => t.id === game.tc)?.label} · you play ${game.userColor}`}
+        note={`${TIME_CONTROLS.find((t) => t.id === game.tc)?.label}, you play ${game.userColor}`}
         onBack={leave}
         backLabel={from ? 'Back to the review' : undefined}
       />
@@ -420,9 +420,9 @@ function PlayGame({ from }: { from: FromReview | null }) {
                 </button>
               )}
               <div>
-                <div className="font-semibold">Maia bot · {game.botRating}</div>
+                <div className="font-semibold">Maia bot ({game.botRating})</div>
                 <div className="text-xs text-muted">
-                  {TIME_CONTROLS.find((t) => t.id === game.tc)?.label} · you play {game.userColor}
+                  {TIME_CONTROLS.find((t) => t.id === game.tc)?.label}, you play {game.userColor}
                 </div>
                 <OpeningName fens={game.fens} className="mt-0.5" />
               </div>
@@ -485,7 +485,7 @@ function SetupPanel(props: { setup: Setup; onChange: (s: Setup) => void; onStart
             const v = mid + d
             return (
               <button key={i} className={`chip ${setup.botRating === v ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`} onClick={() => set({ botRating: v })}>
-                {['Easier', 'Your level', 'Harder'][i]} · {v}
+                {['Easier', 'Your level', 'Harder'][i]} {v}
               </button>
             )
           })}

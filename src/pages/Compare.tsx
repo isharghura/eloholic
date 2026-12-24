@@ -196,7 +196,7 @@ function AddFriend({ onAdded }: { onAdded: (f: Account) => void }) {
       {running && imp.progress && (
         <div className="flex justify-between text-sm text-muted">
           <span>
-            {imp.progress.phase} · {imp.progress.games} games
+            {imp.progress.phase}, {imp.progress.games} games
           </span>
           <button type="button" className="underline" onClick={imp.cancel}>
             Cancel
@@ -374,16 +374,16 @@ function CompareBody(props: {
                       <ColorDot color={o.color} /> {o.name}
                     </td>
                     <td className="py-1.5 text-right tabular-nums">
-                      {o.me.score.toFixed(0)}% <span className="text-muted">· {o.me.games}</span>
+                      {o.me.score.toFixed(0)}% <span className="text-muted">({o.me.games})</span>
                     </td>
                     <td className="py-1.5 text-right tabular-nums">
-                      {o.them.score.toFixed(0)}% <span className="text-muted">· {o.them.games}</span>
+                      {o.them.score.toFixed(0)}% <span className="text-muted">({o.them.games})</span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-1 text-xs text-muted">Score % · games</p>
+            <p className="mt-1 text-xs text-muted">Score % (games)</p>
           </div>
         )}
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -589,7 +589,7 @@ function PairedWdl({ label, a, b, names }: { label: string; a: Wdl; b: Wdl; name
     <div className="grid grid-cols-[6rem_1fr_7.5rem] items-center gap-3 text-sm">
       <span className="truncate text-muted">{name}</span>
       <WdlBar w={w} />
-      <span className="text-right text-xs tabular-nums text-muted">{total(w) ? `${score(w).toFixed(0)}% · ${total(w)} games` : '-'}</span>
+      <span className="text-right text-xs tabular-nums text-muted">{total(w) ? `${score(w).toFixed(0)}%, ${total(w)} games` : '-'}</span>
     </div>
   )
   return (
@@ -637,7 +637,7 @@ function OnlyList({ title, rows }: { title: string; rows: OpeningRow[] }) {
             <ColorDot color={r.color} /> {r.name}
           </span>
           <span className="tabular-nums text-muted">
-            {score(r.wdl).toFixed(0)}% · {r.games}
+            {score(r.wdl).toFixed(0)}% ({r.games})
           </span>
         </div>
       ))}

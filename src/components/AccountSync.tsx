@@ -28,7 +28,7 @@ function resultText(r: SyncResult): string {
   return `${games}${failed}.`
 }
 
-/** "Refreshing 2 of 3: magnus (lichess) · 40 games" while a refresh runs. */
+/** "Refreshing 2 of 3: magnus (lichess), 40 games checked" while a refresh runs. */
 function Progress() {
   const imp = useImport()
   const saved = useIsSaved()
@@ -37,7 +37,7 @@ function Progress() {
     <div className="flex items-center justify-between gap-3 text-sm text-muted">
       <span className="min-w-0 truncate">
         Refreshing {imp.queue && imp.queue.total > 1 && `${imp.queue.index + 1} of ${imp.queue.total}: `}
-        {imp.running.username} ({site(imp.running)}){imp.progress && ` · ${imp.progress.games} games checked`}
+        {imp.running.username} ({site(imp.running)}){imp.progress && `, ${imp.progress.games} games checked`}
       </span>
       <button type="button" className="shrink-0 underline" onClick={imp.cancel}>
         Cancel
@@ -106,9 +106,8 @@ export function SyncLine() {
         <div className="flex flex-wrap items-center gap-x-1.5">
           <span>
             {oldest ? `Synced ${timeAgo(oldest, now)}` : 'Not synced yet'}
-            {fresh > 0 && ` · ${fresh} new ${fresh === 1 ? 'game' : 'games'}`}
+            {fresh > 0 && `, ${fresh} new ${fresh === 1 ? 'game' : 'games'}`}
           </span>
-          <span aria-hidden>·</span>
           <button type="button" className="underline hover:text-stone-900 dark:hover:text-stone-100" disabled={busy} onClick={() => imp.syncAll()}>
             Refresh
           </button>
@@ -177,7 +176,7 @@ export function AccountChips({
               : 'bg-black/5 text-muted hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10'
           }`}
         >
-          <span className={`font-medium ${on(a) ? '' : 'text-stone-800 dark:text-stone-200'}`}>{a.username}</span> · {site(a)}
+          <span className={`font-medium ${on(a) ? '' : 'text-stone-800 dark:text-stone-200'}`}>{a.username}</span> ({site(a)})
           {on(a) && <X size={11} strokeWidth={2.5} className="ml-1 inline -translate-y-px" aria-hidden />}
         </button>
       ))}

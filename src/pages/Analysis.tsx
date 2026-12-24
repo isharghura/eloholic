@@ -255,7 +255,7 @@ export default function AnalysisPage() {
     <div className="max-lg:flex max-lg:h-full max-lg:flex-col">
     <PhoneTopBar
       title={view === 'board' ? 'Analysis' : view === 'moves' ? 'Moves' : 'Paste a position or a game'}
-      note={view === 'board' && accuracy && accuracy.white != null && accuracy.black != null && `White ${pct(accuracy.white)}% · Black ${pct(accuracy.black)}%`}
+      note={view === 'board' && accuracy && accuracy.white != null && accuracy.black != null && `White ${pct(accuracy.white)}%, Black ${pct(accuracy.black)}%`}
       onBack={() => (view === 'board' ? navigate(backTo()) : setView('board'))}
       close={view !== 'board'}
       backLabel={view === 'board' ? undefined : 'Back to the board'}

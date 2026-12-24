@@ -63,7 +63,7 @@ function DailyPuzzle() {
         <h2 className="text-base">Daily puzzle</h2>
         <p className="text-sm text-muted">
           {entry?.done ? (entry.solved ? 'Solved. A new one tomorrow.' : 'Done. A new one tomorrow.') : `${toMove === 'white' ? 'White' : 'Black'} to move`}
-          {streak > 1 && ` ${entry?.done ? '' : '· '}${streak} days in a row`}
+          {streak > 1 && `${entry?.done ? '' : '.'} ${streak} days in a row`}
         </p>
       </div>
       {!entry?.done && (

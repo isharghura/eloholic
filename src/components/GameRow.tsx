@@ -70,7 +70,7 @@ export function GameRow({
     game.platform === 'pgn' ? 'PGN' : game.platform === 'chesscom' ? 'chess.com' : game.platform,
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(', ')
   const result = game.userResult && RESULT[game.userResult]
   return (
     <Link
@@ -100,7 +100,7 @@ export function GameRow({
             <span className="md:block md:text-sm">{formatShortDate(game.date)}</span>
             {game.platform !== 'pgn' && (
               <>
-                <span className="md:hidden"> · </span>
+                <span className="md:hidden">, </span>
                 <span className="md:block">{formatTime(game.date)}</span>
               </>
             )}

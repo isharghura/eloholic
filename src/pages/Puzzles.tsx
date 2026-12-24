@@ -164,7 +164,7 @@ function FromMyGames(props: { counts: Counts; past: number; recentIds: string[];
           <div className="flex justify-between">
             <span>
               {batch.total > 0 ? 'Reviewing your games' : 'Checking positions'}
-              {finder.found > 0 && ` · ${finder.found} found`}
+              {finder.found > 0 && `, ${finder.found} found`}
             </span>
             <span className="tabular-nums">
               {finder.done} of {finder.total}

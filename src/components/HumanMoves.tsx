@@ -122,7 +122,7 @@ export function HumanMoves(props: HumanMovesProps) {
           </div>
           <div className="text-xs text-muted">
             {label(rating(turn))} with {turn === 'w' ? 'White' : 'Black'} score {pct(here.wdl.win + here.wdl.draw / 2)} from here (win{' '}
-            {pct(here.wdl.win)} · draw {pct(here.wdl.draw)} · loss {pct(here.wdl.loss)}).
+            {pct(here.wdl.win)}, draw {pct(here.wdl.draw)}, loss {pct(here.wdl.loss)}).
           </div>
         </>
       )}

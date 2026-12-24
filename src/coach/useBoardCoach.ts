@@ -268,7 +268,7 @@ export function useBoardCoach(
         context: boardContext(cur),
         live: true,
         effort: 'low',
-        display: `${who} ${moveLabel(ply, r.san)} · ${CLASS_META[r.cls].label}`,
+        display: `${who} ${moveLabel(ply, r.san)}: ${CLASS_META[r.cls].label}`,
       })
     }, 700)
     return () => clearTimeout(t)
