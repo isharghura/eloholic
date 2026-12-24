@@ -108,6 +108,7 @@ export function classifyMove(m: ClassifyInput): MoveClass {
 
   // Without a rating, judge it as most players' moves are judged.
   const obviousCapture = (m.materialWon ?? 0) > 0 && (m.rating ?? Infinity) >= T.greatWinsMaterialRating
+  const quiet = (m.prevOpponentLoss ?? 0) < T.greatQuietLoss
   if (
     m.playedIsBest &&
     // chess.com calls checkmate Best, even when it was the only good move.
@@ -116,7 +117,7 @@ export function classifyMove(m: ClassifyInput): MoveClass {
     !m.isRecapture &&
     !obviousCapture &&
     m.epBefore - m.epSecond >= T.greatGap &&
-    m.epSecond < T.greatMaxSecond &&
+    m.epSecond < (quiet ? T.greatMaxSecondQuiet : T.greatMaxSecond) &&
     m.epAfter >= T.greatMinWinAfter
   )
     return 'great'
