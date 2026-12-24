@@ -28,6 +28,32 @@ export const THRESHOLDS = {
    */
   blunder: 0.3,
   /**
+   * A mistake that loses at least this on the mover's own curve and leaves this much
+   * material hanging (offeredMaterial) is a blunder too. chess.com said so for 33 of 43.
+   */
+  hangingLoss: 0.3,
+  hangingMaterial: 2,
+  /**
+   * A mistake that still leaves the mover at least this well off is an inaccuracy when it
+   * loses less than this: chess.com called only 23 of 124 such moves a mistake or a blunder.
+   */
+  aheadWin: 0.7,
+  aheadMistake: 0.125,
+  /**
+   * With at least this left after the move the game is still as good as won, and what would be
+   * a good move or an inaccuracy is excellent for a player rated at least this. chess.com said
+   * so for 146 of 193. There were too few by weaker players to tell.
+   */
+  wonWin: 0.9,
+  wonExcellentRating: 2000,
+  /**
+   * A move the engine scores the same as its own choice is best only if it was the engine's
+   * second choice and the player is rated at least this. chess.com called 434 of 829 of those
+   * best. When it wasn't one of the engine's top two that was 549 of 1,498, and for weaker
+   * players 36 of 116. Most of the others were excellent.
+   */
+  tieBestRating: 2000,
+  /**
    * Brilliant: near-best move (losing at most this much) that offers at least
    * this much material (offeredMaterial). 0.05 rather than 0.02: at review depth
    * the engine often ranks chess.com's brilliant sacrifices just below best.
@@ -95,7 +121,8 @@ export const THRESHOLDS = {
   /**
    * Letting the opponent force mate in this many moves or fewer is a mistake at least,
    * however lost the position already was. chess.com says so for 63 of 68 such moves,
-   * and for 1 of 22 that allow mate in 4.
+   * and for 1 of 22 that allow mate in 4. Allowing a longer mate is good at best: of 201 such
+   * moves that lost too little to matter, it called 106 good and 40 excellent.
    */
   mistakeMateIn: 3,
   /**

@@ -9,11 +9,13 @@ export interface ClassifyInput {
   /** Mover's expected points for the second-best move, if known. */
   epSecond?: number
   playedIsBest: boolean
+  /** The move was the engine's second choice. */
+  playedIsSecond?: boolean
   legalMoves: number
   isBook: boolean
   /** Theory, but not on the way to a named line: a sacrifice there can still be brilliant, as on chess.com. */
   unnamedBook?: boolean
-  /** Material the move offers (from offeredMaterial). */
+  /** Material the move offers (from offeredMaterial). Only needed near the best move, and at a loss of THRESHOLDS.hangingLoss or more. */
   sacrifice: number
   /**
    * Evaluation in centipawns, from the mover's side, of the best move other than
@@ -84,11 +86,11 @@ function mateLabel(m: ClassifyInput): MoveClass | null {
 }
 
 /**
- * Does the move let the opponent force a quick mate that wasn't there? In a lost
- * position win chances hardly move, so the loss alone can't tell.
+ * In how many moves the opponent can now force a mate that wasn't there before, or
+ * undefined. In a lost position win chances hardly move, so the loss alone can't tell.
  */
-function allowsQuickMate({ mateBefore, mateAfter }: ClassifyInput): boolean {
-  return mateBefore === undefined && mateAfter !== undefined && mateAfter < 0 && -mateAfter <= T.mistakeMateIn
+function allowedMate({ mateBefore, mateAfter }: ClassifyInput): number | undefined {
+  return mateBefore === undefined && mateAfter !== undefined && mateAfter < 0 ? -mateAfter : undefined
 }
 
 export function classifyMove(m: ClassifyInput): MoveClass {
@@ -133,7 +135,10 @@ export function classifyMove(m: ClassifyInput): MoveClass {
   if (m.playedIsBest) return 'best'
   const mate = mateLabel(m)
   if (mate) return mate
-  if (loss < 0.001 && !allowsQuickMate(m)) return 'best'
+  const allowed = allowedMate(m)
+  const allowsQuickMate = allowed !== undefined && allowed <= T.mistakeMateIn
+  // The engine scores it the same as its own choice, which isn't enough for chess.com.
+  if (loss < 0.001 && !allowsQuickMate && m.playedIsSecond && (m.rating ?? 0) >= T.tieBestRating) return 'best'
 
   if (
     m.prevOpponentLoss !== undefined &&
@@ -144,8 +149,13 @@ export function classifyMove(m: ClassifyInput): MoveClass {
   )
     return 'miss'
 
-  const band = lossBand(loss, m.plainLoss)
-  if (allowsQuickMate(m)) return band === 'blunder' ? band : 'mistake'
+  let band = lossBand(loss, m.plainLoss)
+  if (band === 'mistake' && loss >= T.hangingLoss && m.sacrifice >= T.hangingMaterial) band = 'blunder'
+  if (allowsQuickMate) return band === 'blunder' ? band : 'mistake'
+  if (band === 'mistake' && m.epAfter >= T.aheadWin && loss < T.aheadMistake) band = 'inaccuracy'
+  // chess.com is kinder about a strong player's small slips while the game is still as good as won.
+  if ((band === 'good' || band === 'inaccuracy') && m.epAfter >= T.wonWin && (m.rating ?? 0) >= T.wonExcellentRating) return 'excellent'
+  if ((band === 'excellent' || band === 'good') && allowed !== undefined) return 'good'
   // Shuffling in a level ending: every move that keeps it level is as good as the engine's.
   const levelEnding = (m.moveNumber ?? 0) >= T.levelEndingMove && Math.abs(m.beforeCp ?? Infinity) <= T.levelEndingCp
   if (levelEnding && loss <= T.levelEndingLoss) return 'best'
