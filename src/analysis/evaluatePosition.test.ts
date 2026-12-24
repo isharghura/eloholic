@@ -18,7 +18,7 @@ const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3'
 const line = (multipv: number, depth: number, cp: number): EngineLine => ({ multipv, depth, score: { cp }, pv: ['g8f6'] })
 const settings = (answers: EngineLine[][]) => {
   const search = vi.fn(async () => answers.shift() ?? [])
-  return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false, useTablebase: false }
+  return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false }
 }
 
 describe('evaluatePosition', () => {
@@ -64,7 +64,7 @@ describe('a game that repeats positions', () => {
         { multipv: 2, depth, score: { cp: cp - 1 }, pv: [b] },
       ]
     })
-    return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false, useTablebase: false }
+    return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false }
   }
   const scores = (r: Awaited<ReturnType<typeof reviewGame>>) => r.positions.map((p) => [p.depth, p.lines[0].cp])
 

@@ -327,9 +327,6 @@ export default function SettingsPage() {
             <Row label="Lichess cloud evals" note="Instant deep evals for common opening positions (sends positions to lichess.org)">
               <input type="checkbox" checked={s.useCloud} onChange={(e) => s.set({ useCloud: e.target.checked })} />
             </Row>
-            <Row label="Endgame tablebase" note="Perfect evals with 7 or fewer pieces (lichess tablebase)">
-              <input type="checkbox" checked={s.useTablebase} onChange={(e) => s.set({ useTablebase: e.target.checked })} />
-            </Row>
           </div>
           <HumanMovesSettings />
           <div className="space-y-4">

@@ -35,7 +35,7 @@ React and TypeScript, built with Vite and styled with Tailwind CSS. Stockfish ru
 
 | Path | What |
 | --- | --- |
-| `src/engine/` | UCI wrapper around the Stockfish web worker, lichess cloud eval and tablebase clients |
+| `src/engine/` | UCI wrapper around the Stockfish web worker, lichess cloud eval client |
 | `src/analysis/` | Win%, accuracy, classification (`thresholds.ts` holds every tunable number), sacrifice detection, coach text, review pipeline, background batch reviews |
 | `src/maia/` | Maia-3 input/output encoding, onnxruntime-web worker, model download and cache |
 | `src/import/` | chess.com and lichess importers, PGN helpers |

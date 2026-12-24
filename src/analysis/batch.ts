@@ -38,7 +38,7 @@ export const useBatch = create<BatchState>((set, get) => {
     const depth = s.batchDepth
     const result = await reviewGame(
       parseGame(game.pgn),
-      { engine, depth, useCloud: s.useCloud, useTablebase: s.useTablebase, concurrency: engine.size },
+      { engine, depth, useCloud: s.useCloud, concurrency: engine.size },
       undefined,
       signal,
     )

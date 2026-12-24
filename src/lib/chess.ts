@@ -83,10 +83,6 @@ export function materialBalance(chess: Chess): number {
   return total
 }
 
-export function pieceCount(fen: string): number {
-  return fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').length
-}
-
 /** Legal destinations in chessground's format. */
 export function legalDests(chess: Chess): Map<string, string[]> {
   const dests = new Map<string, string[]>()

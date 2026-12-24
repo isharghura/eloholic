@@ -26,7 +26,6 @@ export interface Settings {
   threads: number
   hash: number
   useCloud: boolean
-  useTablebase: boolean
   boardTheme: string
   pieceSet: string
   coordinates: boolean
@@ -74,7 +73,6 @@ export const DEFAULT_SETTINGS: Settings = {
   threads: Math.max(1, Math.min(8, cores - 1)),
   hash: 64,
   useCloud: true,
-  useTablebase: true,
   boardTheme: 'brown',
   pieceSet: 'cburnett',
   coordinates: true,
@@ -122,11 +120,12 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: 'chess-analysis-settings',
-      version: 9,
+      version: 10,
       // v2 added `friends`. v6 removed sound: drop the old sound settings.
       // v7 removed achievements: drop the pop-up setting.
       // v8 brought sound back (Eloholic's own set), on by default.
       // v9 merged review and live depth into one analysis strength, kept from the review depth.
+      // v10 removed endgame tablebase lookups: drop their setting.
       migrate: (state) => {
         const s = { ...(state as Record<string, unknown>) }
         s.analysisDepth ??= s.reviewDepth ?? DEFAULT_SETTINGS.analysisDepth
@@ -137,6 +136,7 @@ export const useSettings = create<SettingsStore>()(
         s.sound ??= DEFAULT_SETTINGS.sound
         s.volume ??= DEFAULT_SETTINGS.volume
         delete s.achievementPopups
+        delete s.useTablebase
         localStorage.removeItem('achievements-seen')
         return s as unknown as SettingsStore
       },

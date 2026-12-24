@@ -1,9 +1,9 @@
 import { Chess, type Move } from 'chess.js'
 import { db } from '../db/db'
 import type { Searcher } from '../engine/pool'
-import { cloudEval, fixEvalCastling, tablebaseEval } from '../engine/remote'
+import { cloudEval, fixEvalCastling } from '../engine/remote'
 import type { PositionEval } from '../engine/types'
-import { fenKey, moveToUci, pieceCount, uciLineToSan } from '../lib/chess'
+import { fenKey, moveToUci, uciLineToSan } from '../lib/chess'
 import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
 import { gameAccuracy, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
@@ -47,7 +47,6 @@ export interface EvalSettings {
   depth: number
   multiPv?: number
   useCloud: boolean
-  useTablebase: boolean
   /** Consecutive cloud misses; after a few, the game has left known theory. */
   cloudMisses?: number
   /** Positions to evaluate at once (with an engine pool). Default 1. */
@@ -56,7 +55,13 @@ export interface EvalSettings {
   signal?: AbortSignal
 }
 
-/** Evaluate one position: cache → terminal → tablebase → cloud → local engine. */
+/**
+ * Evaluate one position: cache → terminal → cloud → local engine.
+ *
+ * Endgames aren't looked up in lichess's tablebase: a long one is a hundred requests, lichess
+ * turns some of them down, and which ones changed the labels and accuracy from one review of
+ * a game to the next (2026-12-24).
+ */
 export async function evaluatePosition(fen: string, s: EvalSettings, ply = 0): Promise<PositionEval> {
   const multiPv = s.multiPv ?? 2
   const term = terminalEval(fen)
@@ -71,8 +76,7 @@ export async function evaluatePosition(fen: string, s: EvalSettings, ply = 0): P
   }
 
   let result: PositionEval | null = null
-  if (s.useTablebase && pieceCount(fen) <= 7) result = await tablebaseEval(fen)
-  if (!result && s.useCloud && ply < 40 && (s.cloudMisses ?? 0) < 3) {
+  if (s.useCloud && ply < 40 && (s.cloudMisses ?? 0) < 3) {
     result = await cloudEval(fen, s.depth, multiPv)
     s.cloudMisses = result ? 0 : (s.cloudMisses ?? 0) + 1
   }
