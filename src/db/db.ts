@@ -197,6 +197,23 @@ class ChessDb extends Dexie {
         .filter((r) => r.eval.source === 'tablebase')
         .delete(),
     )
+    // v11: game accuracy is worked out from the last move back, as chess.com's is. Recompute it, in the digests too.
+    this.version(11).stores({}).upgrade(async (tx) => {
+      const fresh = new Map<string, ReviewSummary['accuracy']>()
+      await tx
+        .table<AnalysisRecord, 'gameId'>('analyses')
+        .toCollection()
+        .modify((a) => {
+          refreshAccuracy(a)
+          fresh.set(a.gameId, a.summary.accuracy)
+        })
+      await tx
+        .table<ReviewDigest, 'gameId'>('digests')
+        .toCollection()
+        .modify((d) => {
+          d.accuracy = fresh.get(d.gameId) ?? d.accuracy
+        })
+    })
   }
 }
 
@@ -232,7 +249,7 @@ export async function importData(file: File) {
     const analyses: AnalysisRecord[] = data.analyses ?? []
     for (const a of analyses) {
       demoteStaleBrilliants(a) // backups made before v2
-      refreshAccuracy(a) // and before v6
+      refreshAccuracy(a) // and before v11
       fixReviewCastling(a) // and before v8
     }
     await saveReviews(analyses)
