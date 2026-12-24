@@ -81,7 +81,7 @@ describe('fixReviewCastling', () => {
     const a = review('a3', 'inaccuracy')
     expect(fixReviewCastling(a)).toBe(true)
     expect(a.moves[0]).toMatchObject({ cls: 'inaccuracy', bestUci: 'e1g1', bestSan: 'O-O', bestPv: ['e1g1', 'f8c5'] })
-    expect(a.moves[0].coach).toContain('Best was O-O.')
+    expect(a.moves[0].coach).toContain('Best was O-O, which gets the king safe.')
     expect(a.positions[0].lines[0]).toMatchObject({ move: 'e1g1', pv: ['e1g1', 'f8c5'] })
   })
 

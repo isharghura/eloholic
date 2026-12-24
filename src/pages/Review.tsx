@@ -6,6 +6,7 @@ import { parseGame, reviewGame, terminalEval, type ReviewProgress } from '../ana
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
+import { freshNotes } from '../analysis/coach'
 import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, retryVerdict, withoutAnswer } from '../analysis/guided'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
@@ -78,7 +79,10 @@ export default function ReviewPage() {
   const game = useLiveQuery(async () => (id ? ((await db.games.get(decodeURIComponent(id))) ?? null) : null), [id])
   // Same here: the view decides on mount whether to start a review, so it must not
   // mount before this lookup is done, or it re-reviews (and overwrites) a reviewed game.
-  const analysis = useLiveQuery(async () => (id ? ((await db.analyses.get(decodeURIComponent(id))) ?? null) : null), [id])
+  const analysis = useLiveQuery(async () => {
+    const saved = id ? await db.analyses.get(decodeURIComponent(id)) : undefined
+    return saved ? freshNotes(saved) : null
+  }, [id])
 
   if (game === undefined || analysis === undefined) return <div className="p-8 text-muted">Loading…</div>
   if (!game) {

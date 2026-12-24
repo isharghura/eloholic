@@ -45,6 +45,8 @@ export interface AnalysisRecord {
   positions: PositionEval[]
   moves: MoveReview[]
   summary: ReviewSummary
+  /** Which rules wrote the moves' notes (NOTES_VERSION). Older ones are rewritten when the review opens. */
+  notes?: number
 }
 
 export interface EvalCacheRecord {

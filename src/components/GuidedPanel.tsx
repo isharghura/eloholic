@@ -1,7 +1,7 @@
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
-import { RETRY_STOP_CLASSES, type RetryVerdict } from '../analysis/guided'
+import { RETRY_STOP_CLASSES, whyBest, type RetryVerdict } from '../analysis/guided'
 import type { MoveReview } from '../analysis/types'
 import { colorName } from '../lib/chess'
 import { ClassIcon } from './ClassIcon'
@@ -96,6 +96,8 @@ export function GuidedBody({ view }: { view: GuideView }) {
           {view.evals[0]} → {view.evals[1]}
         </span>
       )
+      // Found the engine's own move: say what it does.
+      const why = view.tried.uci === view.target.bestUci && whyBest(view.target.coach, view.target.bestSan).replace(', which ', '')
       return (
         <div className="flex gap-3 rounded-lg p-3 short:py-1.5" style={{ background: `${CLASS_META[view.tried.cls].color}22` }}>
           <ClassIcon cls={view.tried.cls} size={28} />
@@ -111,6 +113,7 @@ export function GuidedBody({ view }: { view: GuideView }) {
                 {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.{evals}</div>}
               </>
             )}
+            {view.verdict === 'solved' && why && <div className="text-stone-600 dark:text-stone-300">It {why}.</div>}
             {!view.reply && evals && <div>{evals}</div>}
           </div>
         </div>
@@ -121,7 +124,8 @@ export function GuidedBody({ view }: { view: GuideView }) {
     case 'shown':
       return (
         <div className="text-sm">
-          The best move was <b>{view.target.bestSan}</b>.
+          The best move was <b>{view.target.bestSan}</b>
+          {whyBest(view.target.coach, view.target.bestSan)}.
         </div>
       )
     case 'done':
