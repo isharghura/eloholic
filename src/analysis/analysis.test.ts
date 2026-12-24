@@ -33,48 +33,64 @@ describe('accuracy', () => {
     expect(moveAccuracy(80, 75)).toBeGreaterThan(80)
     expect(moveAccuracy(80, 30)).toBeLessThan(15)
   })
-  const evalAt = (score: number | { mate: number }): PositionEval => ({
-    depth: 16,
-    source: 'engine',
-    lines: [{ move: '', pv: [], ...(typeof score === 'number' ? { cp: score } : score) }],
-  })
-  /** Accuracy of a game with these evaluations (White's view); `cls` labels moves by index, and `best` ones are the engine's. */
-  const accuracyOf = (scores: (number | { mate: number })[], cls: Record<number, MoveClass> = {}, best: number[] = []) =>
+  type TestScore = number | { mate: number }
+  const line = (score: TestScore, move = '') => ({ move, pv: [], ...(typeof score === 'number' ? { cp: score } : score) })
+  const evalAt = (...lines: PositionEval['lines']): PositionEval => ({ depth: 16, source: 'engine', lines })
+  /** Accuracy of a game in which e2e4 is always the move played; `cls` labels moves by index. */
+  const accuracyFrom = (positions: PositionEval[], cls: Record<number, MoveClass> = {}) =>
     gameAccuracy(
-      scores.map(evalAt),
-      scores.slice(1).map((_, i) => ({
-        color: i % 2 === 0 ? ('w' as const) : ('b' as const),
-        cls: cls[i] ?? 'good',
-        uci: 'e2e4',
-        bestUci: best.includes(i) ? 'e2e4' : 'd2d4',
-      })),
+      positions,
+      positions.slice(1).map((_, i) => ({ color: i % 2 === 0 ? ('w' as const) : ('b' as const), cls: cls[i] ?? 'good', uci: 'e2e4' })),
     )
+  /** The same when these are the scores (White's view) of the best other move in each position. */
+  const accuracyOf = (scores: TestScore[], cls: Record<number, MoveClass> = {}) => accuracyFrom(scores.map((s) => evalAt(line(s))), cls)
   it('averages a score for every move', () => {
     expect(accuracyOf(Array(41).fill(0))).toEqual({ white: 100, black: 100 })
-    // White gives away 0.028 of worth (level to -75) in one of two moves: 100 - 28 - 8/30 * 35.
+    // White gives away 0.027 of worth (level to -75) in one of two moves.
     const acc = accuracyOf([0, 0, 0, -75, -75])
-    expect(acc.white).toBeCloseTo((100 + (72 - (0.008 / 0.03) * 35)) / 2, 5)
+    expect(acc.white).toBeCloseTo((100 + (74 - (0.007 / 0.03) * 39)) / 2, 5)
     expect(acc.black).toBe(100)
   })
   it('scores blunders below zero, but never a whole game', () => {
-    // Level to -900 loses 0.28: about -82, so one in four moves costs far more than 25 points.
-    expect(accuracyOf([0, 0, 0, 0, 0, 0, 0, -900]).white).toBeCloseTo((300 - 68 - 0.8 * 18) / 4, 5)
+    // Level to -900 loses 0.272: about -82, so one in four moves costs far more than 25 points.
+    expect(accuracyOf([0, 0, 0, 0, 0, 0, 0, -900]).white).toBeCloseTo((300 - 70 - 0.72 * 16) / 4, 5)
     expect(accuracyOf([0, -900, 0, -900, 0]).white).toBe(0)
   })
-  it("gives book moves and the engine's choice full marks and leaves forced moves out", () => {
+  it('gives book moves full marks and leaves forced moves out', () => {
     const scores = [0, -75, -75, -75, -75]
     const bad = accuracyOf(scores).white!
     expect(bad).toBeLessThan(90)
     expect(accuracyOf(scores, { 0: 'book' }).white).toBe(100)
-    expect(accuracyOf(scores, {}, [0]).white).toBe(100)
     expect(accuracyOf(scores, { 2: 'forced' }).white).toBeCloseTo(2 * bad - 100, 5)
     expect(accuracyOf(scores, { 0: 'forced', 2: 'forced' }).white).toBe(100)
   })
   it('handles forced mates', () => {
     // A slower mate is a small slip; letting the mate go and being mated is a blunder.
-    expect(accuracyOf([{ mate: 2 }, { mate: 5 }]).white).toBe(76)
-    expect(accuracyOf([{ mate: -2 }, { mate: -1 }]).white).toBe(76)
+    expect(accuracyOf([{ mate: 2 }, { mate: 5 }]).white).toBe(74)
+    expect(accuracyOf([{ mate: -2 }, { mate: -1 }]).white).toBe(74)
     expect(accuracyOf([{ mate: 2 }, { mate: -0.5 }]).white).toBe(0)
+    // Two ways to mate at once: the one played is as good as the engine's.
+    expect(accuracyOf([{ mate: 1 }, { mate: 0.5 }]).white).toBe(100)
+    // Mate in 2 before the move is mate in 1 after it: right on schedule.
+    expect(accuracyOf([{ mate: 2 }, { mate: 1 }]).white).toBe(100)
+  })
+  it('keeps the move played as the best one until another move beats what it turned out to be worth', () => {
+    // The engine liked e2e4 at +60, then found it worth only 10. Nothing else was better than that.
+    const kept = [evalAt(line(60, 'e2e4'), line(5, 'd2d4')), evalAt(line(10))]
+    expect(accuracyFrom(kept).white).toBe(100)
+    const beaten = [evalAt(line(60, 'e2e4'), line(50, 'd2d4')), evalAt(line(10))]
+    expect(accuracyFrom(beaten).white).toBeLessThan(100)
+    // It liked another move, but e2e4 came out better.
+    expect(accuracyFrom([evalAt(line(20, 'd2d4')), evalAt(line(30))]).white).toBe(100)
+  })
+  it('judges a move on what the position after it turned out to be worth', () => {
+    // After Black's move the engine saw nothing for White; White's reply shows there was a pawn in it.
+    const missed = [evalAt(line(0)), evalAt(line(0)), evalAt(line(0, 'd2d4')), evalAt(line(100))]
+    expect(accuracyFrom(missed)).toMatchObject({ white: 100 })
+    expect(accuracyFrom(missed).black!).toBeLessThan(70)
+    // It saw a pawn there, and the best reply shows there was none: nothing to charge Black for.
+    const imagined = [evalAt(line(0)), evalAt(line(0)), evalAt(line(100, 'e2e4'), line(-50, 'd2d4')), evalAt(line(0))]
+    expect(accuracyFrom(imagined)).toEqual({ white: 100, black: 100 })
   })
   it('has no accuracy for a side that never moved', () => {
     expect(accuracyOf([0, 0])).toEqual({ white: 100, black: null })

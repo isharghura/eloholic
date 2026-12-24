@@ -416,6 +416,11 @@ describe.skipIf(!process.env.BENCH)('accuracy vs chess.com', () => {
   // Replaced 2026-12-23 by chess.com's own method (see gameAccuracy). Its numbers
   // are fitted to 1,932 sides: these games, 250 titled ones, two events and the
   // Game Rating set. Out of fold these games went from 3.72 to 2.88.
+  // Settled from the last move back since 2026-12-24 (see settle in accuracy.ts). Refitting
+  // the numbers with and without it, out of fold: these games 2.69 without and 2.55 with,
+  // the Game Rating ones 2.96 and 2.75, 500 titled games 1.96 and 1.86. The numbers used are
+  // halfway from the old ones to that refit: all the way made the Game Rating games worse
+  // than before (2.62), and halfway every set is better than it was.
   it("compares our game accuracy with chess.com's", { timeout: 3 * 60 * 60_000 }, async () => {
     mkdirSync(CACHE, { recursive: true })
     await loadBook()
