@@ -11,7 +11,6 @@
   - Depth presets: 12, 16, 20 or 24, or a custom depth.
   - MultiPV, threads and hash settings.
   - Optional lichess cloud evals for opening positions.
-  - lichess endgame tablebase for positions with 7 or fewer pieces.
 - **Human moves (Maia-3)**:
   - Shows what players of a given rating would actually play in the position, from CSSLab's human-move model running in your browser.
   - For the move just played: "38% of 1180-rated players would play Nxe5 here; the best move is found by 46%". This tells you whether a mistake was a common one, and how hard the right move was to find.

@@ -90,7 +90,6 @@ export function useVariationReview(
       engine: getPool().urgentView(),
       depth: s.analysisDepth,
       useCloud: s.useCloud,
-      useTablebase: s.useTablebase,
       signal: ctrl.current.signal,
     }
     fens.forEach((fen, k) => {

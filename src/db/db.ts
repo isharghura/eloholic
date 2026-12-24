@@ -189,6 +189,14 @@ class ChessDb extends Dexie {
     // v9: engine scores now come out the same every time. Drop the ones saved before, some of
     // them from searches stopped partway, so reviews don't mix the two. Saved reviews keep theirs.
     this.version(9).stores({}).upgrade((tx) => tx.table('evalCache').clear())
+    // v10: endgames are scored by the engine alone. Drop the tablebase scores saved before, so a
+    // new review doesn't mix the two. Saved reviews keep theirs.
+    this.version(10).stores({}).upgrade((tx) =>
+      tx
+        .table<EvalCacheRecord, 'key'>('evalCache')
+        .filter((r) => r.eval.source === 'tablebase')
+        .delete(),
+    )
   }
 }
 

@@ -90,7 +90,6 @@ export function useTreeReview(tree: MoveTree): {
       engine: getPool().urgentView(),
       depth: s.analysisDepth,
       useCloud: s.useCloud,
-      useTablebase: s.useTablebase,
       signal: ctrl.current.signal,
     }
     for (const n of tree.nodes.values()) {

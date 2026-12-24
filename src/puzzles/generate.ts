@@ -134,7 +134,7 @@ async function extendSolution(fen: string, solution: string[], pv: string[], col
     }
     if (current.isGameOver()) return
     const fenNow = current.fen()
-    const pe = await evaluatePosition(fenNow, { engine: opts.engine, depth: opts.depth + 2, useCloud: false, useTablebase: false, multiPv: 2 })
+    const pe = await evaluatePosition(fenNow, { engine: opts.engine, depth: opts.depth + 2, useCloud: false, multiPv: 2 })
     const top = pe.lines[0]
     if (!top?.move) return
     const b = ep(pe, color) ?? 0

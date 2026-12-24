@@ -54,7 +54,7 @@ See [everything it does](docs/features.md).
 Your games, reviews and stats are stored in your browser (IndexedDB), not on a server of ours. There's no account. Some features do need other sites:
 
 - **Importing** asks chess.com or lichess for the username you type. If your browser can't reach chess.com directly, the request goes through [a small proxy](functions/api/chesscom/%5B%5Bpath%5D%5D.ts) on this site.
-- **Reviewing** looks up opening positions in lichess's cloud evaluations, and endgames with 7 or fewer pieces in its tablebase. Only the position is sent, not the players' names. You can turn both off in Settings → Advanced.
+- **Reviewing** looks up opening positions in lichess's cloud evaluations. Only the position is sent, not the players' names. You can turn this off in Settings → Advanced.
 - **Lichess puzzles** are fetched from lichess, and the **Maia models** are downloaded from Hugging Face.
 - **The AI coach**, if you use it, passes your game to the AI you choose.
 

@@ -209,7 +209,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       }
       const result = await reviewGame(
         parsed,
-        { engine, depth: s.analysisDepth, useCloud: s.useCloud, useTablebase: s.useTablebase, concurrency: pool.size },
+        { engine, depth: s.analysisDepth, useCloud: s.useCloud, concurrency: pool.size },
         (p, evals) => {
           pending = { p, evals: [...evals] }
           timer ??= setTimeout(flush, PROGRESS_MS)
