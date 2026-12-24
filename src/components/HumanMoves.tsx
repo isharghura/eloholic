@@ -5,7 +5,8 @@ import { MAIA_MODELS } from '../maia/models'
 import { useSettings } from '../settings'
 import { CLASS_META } from './classMeta'
 
-const PRESETS = [1100, 1500, 1900]
+/** Ratings to choose from: what Maia-3 covers, in steps of 100. */
+const RATINGS = Array.from({ length: 23 }, (_, i) => 600 + i * 100)
 
 export interface HumanMovesProps {
   /** Position on the board. */
@@ -32,7 +33,6 @@ export function HumanMoves(props: HumanMovesProps) {
   const status = useMaiaStatus()
   const hasGameRatings = !!(props.ratings.w && props.ratings.b)
   const [choice, setChoice] = useState<'game' | number>(hasGameRatings ? 'game' : fallback)
-  const [custom, setCustom] = useState(fallback)
 
   const turn = props.fen.split(' ')[1] as 'w' | 'b'
   const rating = (side: 'w' | 'b') => (choice === 'game' ? (props.ratings[side] ?? fallback) : choice)
@@ -46,36 +46,27 @@ export function HumanMoves(props: HumanMovesProps) {
   const here = predictions?.[0]
   const before = predictions?.[1]
   const label = (r: number) => `${r}-rated players`
+  // The default rating from Settings can fall between the steps.
+  const ratings = RATINGS.includes(fallback) ? RATINGS : [...RATINGS, fallback].sort((a, b) => a - b)
 
   const progress = status.status === 'downloading' && status.progress
   return (
     <div className="space-y-2 text-sm">
-      <div className="flex flex-wrap items-center gap-1">
-        {hasGameRatings && (
-          <Chip active={choice === 'game'} onClick={() => setChoice('game')} title="Each side at their rating in this game">
-            Game ratings
-          </Chip>
-        )}
-        {PRESETS.map((r) => (
-          <Chip key={r} active={choice === r} onClick={() => setChoice(r)}>
-            {r}
-          </Chip>
-        ))}
-        <input
-          type="number"
-          min={600}
-          max={2800}
-          step={100}
-          aria-label="Custom rating"
-          className={`input w-20 px-2 py-0.5 text-xs ${typeof choice === 'number' && !PRESETS.includes(choice) ? 'ring-1 ring-accent' : ''}`}
-          value={custom}
-          onChange={(e) => {
-            const r = Math.max(600, Math.min(2800, Number(e.target.value) || 1500))
-            setCustom(r)
-            setChoice(r)
-          }}
-        />
-      </div>
+      <label className="flex items-center justify-between gap-2 text-xs text-muted">
+        Players rated
+        <select
+          className="input px-2 py-1 text-xs"
+          value={choice}
+          onChange={(e) => setChoice(e.target.value === 'game' ? 'game' : Number(e.target.value))}
+        >
+          {hasGameRatings && <option value="game">Same as this game</option>}
+          {ratings.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </select>
+      </label>
 
       {(status.status === 'loading' || progress) && !predictions && (
         <div className="space-y-1">
@@ -86,7 +77,7 @@ export function HumanMoves(props: HumanMovesProps) {
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
             <div
-              className="h-full bg-[#8557c4] transition-all"
+              className="h-full bg-accent transition-all"
               style={{ width: progress ? `${(progress.loaded / progress.total) * 100}%` : '15%' }}
             />
           </div>
@@ -112,17 +103,19 @@ export function HumanMoves(props: HumanMovesProps) {
               >
                 <span className="font-mono text-[13px] font-semibold">{m.san}</span>
                 <span className="flex items-center gap-1.5">
-                  <span className="h-1.5 rounded-full bg-[#8557c4]" style={{ width: `${Math.max(2, m.p * 100)}%` }} />
-                  {m.uci === props.engineBest && <Tag>engine best</Tag>}
+                  <span className="h-1.5 rounded-sm bg-stone-400" style={{ width: `${Math.max(2, m.p * 100)}%` }} />
+                  {m.uci === props.engineBest && <Tag>best</Tag>}
                   {m.uci === props.nextPlayed && <Tag>played</Tag>}
                 </span>
                 <span className="text-right text-xs tabular-nums text-muted">{pct(m.p)}</span>
               </div>
             ))}
           </div>
-          <div className="text-xs text-muted">
-            {label(rating(turn))} with {turn === 'w' ? 'White' : 'Black'} score {pct(here.wdl.win + here.wdl.draw / 2)} from here (win{' '}
-            {pct(here.wdl.win)}, draw {pct(here.wdl.draw)}, loss {pct(here.wdl.loss)}).
+          <div
+            className="text-xs text-muted"
+            title={`Win ${pct(here.wdl.win)}, draw ${pct(here.wdl.draw)}, loss ${pct(here.wdl.loss)}`}
+          >
+            {label(rating(turn))} score {pct(here.wdl.win + here.wdl.draw / 2)} from here as {turn === 'w' ? 'White' : 'Black'}.
           </div>
         </>
       )}
@@ -135,7 +128,7 @@ function LastMoveNote({ last, probs, who }: { last: NonNullable<HumanMovesProps[
   const best = last.bestUci && last.bestUci !== last.uci ? probs.find((m) => m.uci === last.bestUci) : undefined
   const cls = last.cls ? CLASS_META[last.cls] : undefined
   return (
-    <div className="rounded-md bg-[#8557c4]/10 px-2 py-1.5 text-xs leading-relaxed">
+    <div>
       <b>{pct(played)}</b> of {who} would play <b>{last.san}</b>
       {cls && <span style={{ color: cls.ink }}> ({cls.label.toLowerCase()})</span>} there.
       {best && (
@@ -148,18 +141,4 @@ function LastMoveNote({ last, probs, who }: { last: NonNullable<HumanMovesProps[
   )
 }
 
-function Chip(props: { active: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
-  return (
-    <button
-      title={props.title}
-      onClick={props.onClick}
-      className={`chip ${props.active ? 'bg-[#8557c4] text-white' : 'bg-black/5 dark:bg-white/5'}`}
-    >
-      {props.children}
-    </button>
-  )
-}
-
-const Tag = ({ children }: { children: React.ReactNode }) => (
-  <span className="whitespace-nowrap rounded bg-black/5 px-1 text-[10px] text-muted dark:bg-white/10">{children}</span>
-)
+const Tag = ({ children }: { children: React.ReactNode }) => <span className="whitespace-nowrap text-xs text-muted">{children}</span>
