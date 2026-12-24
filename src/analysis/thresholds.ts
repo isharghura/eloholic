@@ -55,6 +55,12 @@ export const THRESHOLDS = {
    */
   greatMaxSecond: 0.8,
   /**
+   * ...and lower still when the opponent's last move lost less than this: with nothing to
+   * punish, a second move this good is enough. chess.com called 36 of 104 such moves great.
+   */
+  greatQuietLoss: 0.05,
+  greatMaxSecondQuiet: 0.7,
+  /**
    * Great: not for a player rated at least this whose move just wins material
    * (captureGain): taking it is the obvious move, and chess.com calls it best.
    * Of 699 such captures we called great, it agreed with 114, much the same at
