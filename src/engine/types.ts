@@ -15,7 +15,7 @@ export interface PositionEval {
   /** Best lines, best first. Scores are from White's point of view. */
   lines: { move: string; pv: string[]; cp?: number; mate?: number }[]
   depth: number
-  /** `tablebase` is only in reviews saved before 2026-12-24. */
+  /** `cloud` (lichess's opening scores) and `tablebase` are only in reviews saved up to 2026-12-24. */
   source: 'engine' | 'cloud' | 'tablebase' | 'terminal'
 }
 

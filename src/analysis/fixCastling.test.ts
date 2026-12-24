@@ -1,6 +1,5 @@
 import { Chess } from 'chess.js'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cloudEval } from '../engine/remote'
+import { describe, expect, it } from 'vitest'
 import type { PositionEval } from '../engine/types'
 import { standardCastling } from '../lib/chess'
 import { isCorrect } from '../puzzles/generate'
@@ -10,8 +9,6 @@ import type { MoveClass, MoveReview, ReviewSummary } from './types'
 /** Italian game, White to move and able to castle. */
 const ITALIAN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4'
 const BOTH_SIDES = 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1'
-
-afterEach(() => vi.unstubAllGlobals())
 
 describe('standardCastling', () => {
   it('rewrites castling on either side, for both colours', () => {
@@ -32,14 +29,6 @@ describe('standardCastling', () => {
     const line = ['e1g1', 'f8c5']
     expect(standardCastling(ITALIAN, line)).toBe(line)
   })
-})
-
-it('reads castling from the lichess cloud as a move the board can play', async () => {
-  const body = { depth: 40, pvs: [{ moves: 'e1h1 f8c5', cp: 20 }, { moves: 'd2d3 f8c5 e1h1', cp: 15 }] }
-  vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body)))
-  const pe = await cloudEval(ITALIAN, 16, 2)
-  expect(pe!.lines.map((l) => l.pv)).toEqual([['e1g1', 'f8c5'], ['d2d3', 'f8c5', 'e1g1']])
-  expect(pe!.lines[0].move).toBe('e1g1')
 })
 
 describe('fixPuzzleCastling', () => {

@@ -213,7 +213,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       }
       const result = await reviewGame(
         parsed,
-        { engine, depth, useCloud: s.useCloud, concurrency: pool.size },
+        { engine, depth, concurrency: pool.size },
         (p, evals) => {
           pending = { p, evals: [...evals] }
           timer ??= setTimeout(flush, PROGRESS_MS)
@@ -270,7 +270,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     secondLook(parsed.fens, lookAt.positions, lookAt.moves, {
       engine: getPool().urgentView(),
       depth: s.analysisDepth,
-      useCloud: false,
       signal: ctrl.signal,
     })
       .then((moves) => {
@@ -1227,7 +1226,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                 />
               </div>
               <div className="text-xs text-muted">
-                {settings.engine}, depth {settings.analysisDepth}, {settings.useCloud ? 'cloud evals on' : 'local only'}
+                {settings.engine}, depth {settings.analysisDepth}
               </div>
             </div>
           )}

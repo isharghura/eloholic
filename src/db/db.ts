@@ -216,6 +216,14 @@ class ChessDb extends Dexie {
     })
     // v12: reviews also keep the accuracy that game ratings go by.
     this.version(12).stores({}).upgrade((tx) => tx.table<AnalysisRecord, 'gameId'>('analyses').toCollection().modify(refreshAccuracy))
+    // v13: openings are scored by the engine alone too. Drop the scores lichess gave, so a new
+    // review doesn't mix the two. Saved reviews keep theirs.
+    this.version(13).stores({}).upgrade((tx) =>
+      tx
+        .table<EvalCacheRecord, 'key'>('evalCache')
+        .filter((r) => r.eval.source === 'cloud')
+        .delete(),
+    )
   }
 }
 

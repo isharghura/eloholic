@@ -1,5 +1,5 @@
 import type { AnalysisRecord, PuzzleRecord } from '../db/db'
-import { fixEvalCastling } from '../engine/remote'
+import type { PositionEval } from '../engine/types'
 import { standardCastling, uciLineToSan } from '../lib/chess'
 import { gameAccuracies } from './accuracy'
 import { noteFor } from './coach'
@@ -7,6 +7,19 @@ import type { MoveClass } from './types'
 
 /** Labels that already say as much as "best", or don't depend on the engine's move. */
 const KEEP = new Set<MoveClass>(['brilliant', 'great', 'best', 'book', 'forced'])
+
+/** Rewrite lichess's castling in a saved eval, in place. Returns whether anything changed. */
+function fixEvalCastling(fen: string, pe: PositionEval): boolean {
+  let changed = false
+  for (const l of pe.lines) {
+    const pv = standardCastling(fen, l.pv)
+    if (pv === l.pv) continue
+    l.pv = pv
+    l.move = pv[0]
+    changed = true
+  }
+  return changed
+}
 
 /**
  * Reviews saved before castling was converted hold lichess's e1h1 as the best move: no

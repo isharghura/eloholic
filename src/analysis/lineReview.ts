@@ -89,14 +89,13 @@ export function useTreeReview(tree: MoveTree): {
     const settings = {
       engine: getPool().urgentView(),
       depth: s.analysisDepth,
-      useCloud: s.useCloud,
       signal: ctrl.current.signal,
     }
     for (const n of tree.nodes.values()) {
       const id = fenKey(n.fen)
       if (evals.has(id) || searching.current.has(id)) continue
       searching.current.add(id)
-      evaluatePosition(n.fen, settings, n.ply)
+      evaluatePosition(n.fen, settings)
         .then((pe) => setEvals((m) => new Map(m).set(id, pe)))
         .catch(() => {}) // The page was left.
         .finally(() => searching.current.delete(id))

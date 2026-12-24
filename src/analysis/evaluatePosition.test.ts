@@ -18,7 +18,7 @@ const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3'
 const line = (multipv: number, depth: number, cp: number): EngineLine => ({ multipv, depth, score: { cp }, pv: ['g8f6'] })
 const settings = (answers: EngineLine[][]) => {
   const search = vi.fn(async () => answers.shift() ?? [])
-  return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false }
+  return { engine: { flavor: 'lite-single', search }, depth: 16 }
 }
 
 describe('evaluatePosition', () => {
@@ -64,7 +64,7 @@ describe('a game that repeats positions', () => {
         { multipv: 2, depth, score: { cp: cp - 1 }, pv: [b] },
       ]
     })
-    return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false }
+    return { engine: { flavor: 'lite-single', search }, depth: 16 }
   }
   const scores = (r: Awaited<ReturnType<typeof reviewGame>>) => r.positions.map((p) => [p.depth, p.lines[0].cp])
 
@@ -75,6 +75,14 @@ describe('a game that repeats positions', () => {
       expect(got.slice(4, 8)).toEqual(got.slice(0, 4))
       expect(got[8]).toEqual(got[0])
     })
+
+  it('asks no website for scores, which could turn it down', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    await reviewGame(parseGame('1. e4 e5 2. Nf3 Nc6 3. Bb5 *'), drifting())
+    vi.unstubAllGlobals()
+    expect(fetch).not.toHaveBeenCalled()
+  })
 
   it('scores the end of a game drawn by repetition as level', async () => {
     const got = scores(await reviewGame(game('1/2-1/2'), drifting()))
@@ -99,7 +107,7 @@ describe('the second look behind the notes', () => {
       const pv = !after ? ['h2h3', 'h7h6'] : !black ? ['d4f3'] : depth > 16 ? deeper : ['d8d4', 'h2h3', 'h7h6']
       return [{ multipv: 1, depth, score: { cp: after && black ? 500 : 20 }, pv }]
     })
-    return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false }
+    return { engine: { flavor: 'lite-single', search }, depth: 16 }
   }
 
   it('only changes the notes', async () => {

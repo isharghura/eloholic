@@ -1,7 +1,6 @@
 import { Chess, type Move } from 'chess.js'
 import { db } from '../db/db'
 import type { Searcher } from '../engine/pool'
-import { cloudEval, fixEvalCastling } from '../engine/remote'
 import type { PositionEval } from '../engine/types'
 import { fenKey, moveToUci, uciLineToSan } from '../lib/chess'
 import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
@@ -46,9 +45,6 @@ export interface EvalSettings {
   engine: Searcher
   depth: number
   multiPv?: number
-  useCloud: boolean
-  /** Consecutive cloud misses; after a few, the game has left known theory. */
-  cloudMisses?: number
   /** Positions to evaluate at once (with an engine pool). Default 1. */
   concurrency?: number
   /** Drops searches still waiting for an engine once the review is cancelled. */
@@ -56,46 +52,35 @@ export interface EvalSettings {
 }
 
 /**
- * Evaluate one position: cache → terminal → cloud → local engine.
+ * Evaluate one position: cache → terminal → engine.
  *
- * Endgames aren't looked up in lichess's tablebase: a long one is a hundred requests, lichess
- * turns some of them down, and which ones changed the labels and accuracy from one review of
- * a game to the next (2026-12-24).
+ * Nothing is looked up on lichess, neither openings in its cloud nor endgames in its tablebase:
+ * it turns requests down after a few, and which ones changed the labels and accuracy from one
+ * review of a game to the next (2026-12-24).
  */
-export async function evaluatePosition(fen: string, s: EvalSettings, ply = 0): Promise<PositionEval> {
+export async function evaluatePosition(fen: string, s: EvalSettings): Promise<PositionEval> {
   const multiPv = s.multiPv ?? 2
   const term = terminalEval(fen)
   if (term) return term
   // With the halfmove clock: the engine's score drifts towards a draw as it runs up.
   const key = `${s.engine.flavor}:${s.depth}:${multiPv}:${fen.split(' ').slice(0, 5).join(' ')}`
   const cached = await db.evalCache.get(key)
-  if (cached) {
-    // Cloud evals saved before castling was converted.
-    if (cached.eval.source === 'cloud') fixEvalCastling(fen, cached.eval)
-    return cached.eval
-  }
+  if (cached) return cached.eval
 
-  let result: PositionEval | null = null
-  if (s.useCloud && ply < 40 && (s.cloudMisses ?? 0) < 3) {
-    result = await cloudEval(fen, s.depth, multiPv)
-    s.cloudMisses = result ? 0 : (s.cloudMisses ?? 0) + 1
-  }
-  if (!result) {
-    const lines = await s.engine.search({ fen, depth: s.depth, multiPv, signal: s.signal })
-    // A search that was stopped early must not be saved as this depth's score.
-    if (lines.length === 0 || lines.some((l) => l.depth < s.depth)) throw new Error('The engine was stopped before it finished')
-    const whiteToMove = fen.split(' ')[1] === 'w'
-    const sign = whiteToMove ? 1 : -1
-    result = {
-      depth: Math.max(0, ...lines.map((l) => l.depth)),
-      source: 'engine',
-      lines: lines.map((l) => ({
-        move: l.pv[0],
-        pv: l.pv,
-        cp: l.score.cp === undefined ? undefined : sign * l.score.cp,
-        mate: l.score.mate === undefined ? undefined : sign * l.score.mate,
-      })),
-    }
+  const lines = await s.engine.search({ fen, depth: s.depth, multiPv, signal: s.signal })
+  // A search that was stopped early must not be saved as this depth's score.
+  if (lines.length === 0 || lines.some((l) => l.depth < s.depth)) throw new Error('The engine was stopped before it finished')
+  const whiteToMove = fen.split(' ')[1] === 'w'
+  const sign = whiteToMove ? 1 : -1
+  const result: PositionEval = {
+    depth: Math.max(0, ...lines.map((l) => l.depth)),
+    source: 'engine',
+    lines: lines.map((l) => ({
+      move: l.pv[0],
+      pv: l.pv,
+      cp: l.score.cp === undefined ? undefined : sign * l.score.cp,
+      mate: l.score.mate === undefined ? undefined : sign * l.score.mate,
+    })),
   }
   await db.evalCache.put({ key, eval: result })
   return result
@@ -286,7 +271,7 @@ export async function reviewGame(
   const score = (p: number, settings: EvalSettings, searches: Promise<PositionEval>[]): Promise<PositionEval> =>
     p === last && repetitionDraw
       ? Promise.resolve({ depth: 0, source: 'terminal', lines: [{ move: '', pv: [], cp: 0 }] })
-      : (searches[first[p]] ??= evaluatePosition(game.fens[first[p]], settings, first[p]))
+      : (searches[first[p]] ??= evaluatePosition(game.fens[first[p]], settings))
   const searches: Promise<PositionEval>[] = []
   let done = 0
   const check = () => {
@@ -301,34 +286,21 @@ export async function reviewGame(
     onProgress?.({ done, total }, positions.slice(0, prefix))
   }
 
-  // Opening positions go one at a time while the cloud still knows them: cloud
-  // lookups decide, in order, when the game has left theory.
-  let i = 0
-  const cloudPhase = () => s.useCloud && i < 40 && (s.cloudMisses ?? 0) < 3
-  while (i < total && ((s.concurrency ?? 1) <= 1 || cloudPhase())) {
+  // The positions are independent: a pool gets them all at once and schedules them.
+  const evaluate = async (i: number) => {
     check()
     finish(i, await score(i, s, searches))
-    i++
   }
-
-  // The rest are independent: evaluate them all at once and let the pool schedule them.
-  if (i < total) {
-    const rest = { ...s, useCloud: false }
-    await Promise.all(
-      game.fens.slice(i).map(async (_, k) => {
-        check()
-        finish(i + k, await score(i + k, rest, searches))
-      }),
-    )
-    check()
-  }
+  if ((s.concurrency ?? 1) > 1) await Promise.all(game.fens.map((_, i) => evaluate(i)))
+  else for (let i = 0; i < total; i++) await evaluate(i)
+  check()
 
   // A second, deeper look at the moves whose verdict depends on depth, so a sound
   // sacrifice isn't called "good" because the first search was too shallow for it.
   const shallow = buildReview(game, positions)
   const recheck = movesToRecheck(positions, shallow.moves)
   if (recheck.length === 0) return { positions, ...shallow, moves: await secondLook(game.fens, positions, shallow.moves, s) }
-  const deeper = { ...s, depth: s.depth + RECHECK_EXTRA_DEPTH, useCloud: false }
+  const deeper = { ...s, depth: s.depth + RECHECK_EXTRA_DEPTH }
   const plies = [...new Set(recheck.flatMap((m) => [m, m + 1]))]
   const deepSearches: Promise<PositionEval>[] = []
   // Only these plies get the deeper score, not every repeat of them: the moves around a
@@ -354,7 +326,7 @@ export const LOOK_EXTRA_DEPTH = 2
  * It adds about 10-30% to a review.
  */
 export async function secondLook(fens: string[], positions: PositionEval[], moves: MoveReview[], s: EvalSettings): Promise<MoveReview[]> {
-  const deeper = { ...s, depth: s.depth + LOOK_EXTRA_DEPTH, useCloud: false }
+  const deeper = { ...s, depth: s.depth + LOOK_EXTRA_DEPTH }
   const searches = new Map<string, Promise<PositionEval>>()
   const search = (fen: string) => {
     const key = fenKey(fen)

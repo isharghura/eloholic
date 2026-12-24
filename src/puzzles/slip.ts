@@ -16,7 +16,7 @@ export async function slipPuzzle(slip: OpeningSlip): Promise<string> {
   if (await db.puzzles.get(id)) return id
   // The check searched this position, so this is normally read from the eval cache.
   const depth = Math.max(useSettings.getState().batchDepth, SLIP_DEPTH)
-  const pe = await evaluatePosition(slip.fen, { engine: getPool().urgentView(), depth, useCloud: false })
+  const pe = await evaluatePosition(slip.fen, { engine: getPool().urgentView(), depth })
   const chess = new Chess()
   let prev
   for (const san of slip.line) prev = chess.move(san)
