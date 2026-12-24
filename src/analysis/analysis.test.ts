@@ -474,19 +474,38 @@ describe('buildReview with reuse', () => {
         ],
       }
     }
-    let misses = 0
-    for (let trial = 0; trial < 30; trial++) {
-      const evals = game.fens.map((_, i) => randomEval(i))
-      const full = buildReview(game, evals)
-      misses += full.moves.filter((m) => m.cls === 'miss').length
-      for (let k = 1; k < game.moves.length; k++) {
-        const next = [...evals]
-        next[k] = randomEval(k)
-        const partial = buildReview(game, next, { moves: full.moves, redo: new Set([k - 1, k, k + 1]) })
-        expect(partial, `trial ${trial}, position ${k}`).toEqual(buildReview(game, next))
-      }
+    /** Changes position k: redoing the moves around it has to give what a full rebuild does. */
+    const change = (evals: PositionEval[], base: ReturnType<typeof buildReview>, k: number, to: PositionEval, what: string) => {
+      const next = [...evals]
+      next[k] = to
+      const full = buildReview(game, next)
+      expect(buildReview(game, next, { moves: base.moves, redo: new Set([k - 1, k, k + 1]) }), `${what}, position ${k}`).toEqual(full)
+      return full
     }
-    // The test only means something if the cross-move rule (a miss answers the opponent's mistake) fires.
-    expect(misses).toBeGreaterThan(10)
+
+    // A miss answers the opponent's mistake, so the label of the move after can change too. Random
+    // scores hardly ever do that (1 change in 50): set it up at every position instead.
+    const scored = (i: number, cp: number): PositionEval => {
+      const played = i < game.moves.length ? game.moves[i].from + game.moves[i].to : ''
+      const [a, b] = new Chess(game.fens[i]).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')).filter((u) => u !== played)
+      return { depth: 16, source: 'engine', lines: [a, b].map((move) => ({ move, pv: [move], cp })) }
+    }
+    for (let k = 1; k + 1 < game.moves.length; k++) {
+      const winning = game.moves[k + 1].color === 'w' ? 600 : -600
+      // Move k throws a level game away, and move k + 1 throws it back: a miss.
+      const evals = game.fens.map((_, i) => scored(i, i === k + 1 ? winning : 0))
+      const base = buildReview(game, evals)
+      expect(base.moves[k + 1].cls, `position ${k}`).toBe('miss')
+      // With position k lost already, move k gave nothing away.
+      const full = change(evals, base, k, scored(k, winning), 'a miss')
+      expect(full.moves[k + 1].cls, `position ${k}`).not.toBe('miss')
+    }
+
+    // And whatever else random scores turn up.
+    for (let trial = 0; trial < 3; trial++) {
+      const evals = game.fens.map((_, i) => randomEval(i))
+      const base = buildReview(game, evals)
+      for (let k = 1; k < game.moves.length; k++) change(evals, base, k, randomEval(k), `trial ${trial}`)
+    }
   })
 })
