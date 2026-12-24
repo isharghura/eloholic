@@ -6,6 +6,7 @@ import { PgnForm } from '../components/PgnForm'
 import { RefreshAllButton, SyncStatus } from '../components/AccountSync'
 import { scroller } from '../lib/scroll'
 import { isFriendGame } from '../import/owner'
+import { useAutoSync } from '../import/useAutoSync'
 import type { TimeClass } from '../db/db'
 import { useDigests, useGames } from '../db/library'
 
@@ -20,6 +21,7 @@ export default function Games() {
   const [filtering, setFiltering] = useState(false)
   const games = useGames()
   const analysed = useDigests()
+  useAutoSync()
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
