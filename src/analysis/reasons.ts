@@ -384,7 +384,7 @@ export function sacrificed(fenAfter: string): string | null {
 /** How the game would stand after the second-best move, when that's worse than after the one played. */
 export function otherwise(color: Color, epAfter: number, epSecond: number): string | null {
   const to = standing(epSecond)
-  return to < standing(epAfter) ? `Anything else leaves ${color === 'w' ? 'White' : 'Black'} ${to === 3 ? 'only ' : ''}${STANDING[to]}.` : null
+  return to < standing(epAfter) ? `Anything else leaves ${color === 'w' ? 'White' : 'Black'} ${STANDING[to]}${to === 3 ? ', but not winning' : ''}.` : null
 }
 
 /** "White goes from winning to only better." Null when the move doesn't change how the game stands. */

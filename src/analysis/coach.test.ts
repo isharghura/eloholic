@@ -184,7 +184,7 @@ describe('what a good move does', () => {
 
   it('says how the rest compare with a great move', () => {
     expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.5 }, 'great')).toBe('Nf3! The only good move here. Anything else leaves White about equal.')
-    expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.65 }, 'great')).toBe('Nf3! The only good move here. Anything else leaves White only better.')
+    expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.65 }, 'great')).toBe('Nf3! The only good move here. Anything else leaves White better, but not winning.')
     expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.78 }, 'great')).toBe('Nf3! The only good move here.')
   })
 
