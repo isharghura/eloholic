@@ -9,6 +9,7 @@ import { useSettings } from './settings'
 import { applyBoardStyle } from './theme/boards'
 import { unlockAudio } from './theme/sound'
 import { CoachAppLink } from './coach/AppLink'
+import { PageError } from './components/PageError'
 import { notePage } from './lib/backTo'
 import { loadPage } from './lib/loadPage'
 import { useOwnScreen } from './lib/ownScreen'
@@ -27,7 +28,14 @@ const PAGES = {
   settings: () => import('./pages/Settings'),
 }
 /** A page whose code is fetched when it's opened. */
-const page = (load: () => Promise<{ default: ComponentType }>) => lazy(() => loadPage(load))
+const page = (load: () => Promise<{ default: ComponentType }>) => {
+  const Page = lazy(() => loadPage(load))
+  return () => (
+    <PageError>
+      <Page />
+    </PageError>
+  )
+}
 const Review = page(PAGES.review)
 const Games = page(PAGES.games)
 const Stats = page(PAGES.stats)
