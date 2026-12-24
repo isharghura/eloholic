@@ -52,20 +52,26 @@ export function hangingValue(chess: Chess, side: Color): { value: number; square
  * when going on would lose material.
  */
 export function exchangeGain(chess: Chess, square: Square): number {
-  let cheapest: { from: Square; promotion?: string; value: number } | null = null
-  // Only the pieces that bear on the square: listing every legal move is slow.
-  for (const from of chess.attackers(square, chess.turn())) {
-    const value = PIECE_VALUE[chess.get(from)!.type] || 100
-    if (cheapest && value >= cheapest.value) continue
-    const m = chess.moves({ square: from, verbose: true }).find((m) => m.to === square && m.captured && !m.isEnPassant())
-    if (m) cheapest = { from, promotion: m.promotion, value }
+  const side = chess.turn()
+  const target = chess.get(square)
+  if (!target || target.color === side) return 0
+  const lastRank = square[1] === '1' || square[1] === '8'
+  const attackers = chess
+    .attackers(square, side)
+    .map((from) => ({ from, type: chess.get(from)!.type }))
+    .sort((a, b) => (PIECE_VALUE[a.type] || 100) - (PIECE_VALUE[b.type] || 100))
+  for (const { from, type } of attackers) {
+    // Trying the capture is far quicker than listing the piece's legal moves to look for it.
+    try {
+      chess.move({ from, to: square, promotion: type === 'p' && lastRank ? 'n' : undefined })
+    } catch {
+      continue // pinned, or a king taking a defended piece
+    }
+    const gain = PIECE_VALUE[target.type] - exchangeGain(chess, square)
+    chess.undo()
+    return Math.max(0, gain)
   }
-  if (!cheapest) return 0
-  const taken = PIECE_VALUE[chess.get(square)!.type]
-  chess.move({ from: cheapest.from, to: square, promotion: cheapest.promotion })
-  const gain = taken - exchangeGain(chess, square)
-  chess.undo()
-  return Math.max(0, gain)
+  return 0
 }
 
 /**

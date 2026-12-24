@@ -50,6 +50,14 @@ export function whiteWin(pe: PositionEval): number {
   return winPercent({ cp: top.cp, mate: top.mate })
 }
 
+/** Win chance in percent for `color` after the engine's first (or `line`th) choice. */
+export const moverWin = (pe: PositionEval, color: 'w' | 'b', line = 0, scale = 1): number | undefined => {
+  const l = pe.lines[line]
+  if (!l) return undefined
+  const w = winPercent({ cp: l.cp, mate: l.mate }, scale)
+  return color === 'w' ? w : 100 - w
+}
+
 /** Moves to mate for `color` in a position (negative when being mated), if there is a forced mate. */
 export const moverMate = (pe: PositionEval, color: 'w' | 'b'): number | undefined => {
   const m = pe.lines[0]?.mate

@@ -88,7 +88,7 @@ describe('fixReviewCastling', () => {
   it('sees that castling was the best move', () => {
     const a = review('O-O', 'excellent')
     expect(fixReviewCastling(a)).toBe(true)
-    expect(a.moves[0]).toMatchObject({ cls: 'best', coach: 'O-O is the best move.' })
+    expect(a.moves[0]).toMatchObject({ cls: 'best', coach: 'O-O gets the king safe.' })
     expect(a.summary.counts.white).toEqual({ best: 1 })
     expect(a.summary.accuracy.white).toBe(100)
   })

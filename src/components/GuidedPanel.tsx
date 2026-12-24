@@ -96,6 +96,8 @@ export function GuidedBody({ view }: { view: GuideView }) {
           {view.evals[0]} → {view.evals[1]}
         </span>
       )
+      // The reason often names the reply already: "allows d5, which threatens the bishop on c4".
+      const reply = view.reply && !view.reason.split(/[ ,.]+/).includes(view.reply) ? view.reply : undefined
       // Found the engine's own move: say what it does.
       const why = view.tried.uci === view.target.bestUci && whyBest(view.target.coach, view.target.bestSan).replace(', which ', '')
       return (
@@ -110,11 +112,11 @@ export function GuidedBody({ view }: { view: GuideView }) {
             {view.verdict !== 'solved' && (
               <>
                 {view.reason && <div className="text-stone-600 dark:text-stone-300">{view.reason}</div>}
-                {view.reply && <div className="text-stone-600 dark:text-stone-300">The reply: {view.reply}.{evals}</div>}
+                {reply && <div className="text-stone-600 dark:text-stone-300">The reply: {reply}.{evals}</div>}
               </>
             )}
             {view.verdict === 'solved' && why && <div className="text-stone-600 dark:text-stone-300">It {why}.</div>}
-            {!view.reply && evals && <div>{evals}</div>}
+            {!reply && evals && <div>{evals}</div>}
           </div>
         </div>
       )
