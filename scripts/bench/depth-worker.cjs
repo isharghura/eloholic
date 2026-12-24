@@ -1,5 +1,5 @@
 // For the depth benchmark (src/analysis/depth.benchmark.test.ts). Like engine-worker.cjs,
-// but keeps the hash between searches unless told to clear it, as the app's engines do.
+// but keeps the hash between searches unless told to clear it (the app's review engines do).
 // Receives { fen, depth, clear }, replies with the raw UCI lines and the search's time.
 const { parentPort } = require('node:worker_threads')
 let lines = []

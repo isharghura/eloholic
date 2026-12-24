@@ -73,7 +73,7 @@ export const useBatch = create<BatchState>((set, get) => {
       set({ done: 0, total: 0 })
       idleWaiters.forEach((r) => r())
       idleWaiters = []
-    }
+    } else run() // Games queued since the last batch was cancelled.
   }
 
   return {
@@ -90,8 +90,9 @@ export const useBatch = create<BatchState>((set, get) => {
       run()
     },
     cancel() {
+      // The pool drops the searches still waiting. The few running are left to finish: they are
+      // short, and stopping the pool would cut short a review the user has open, too.
       controller?.abort()
-      getPool().stop()
       set({ queue: [], done: 0, total: 0 })
     },
     onReviewed(fn) {

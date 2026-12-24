@@ -184,6 +184,9 @@ class ChessDb extends Dexie {
       await tx.table('digests').bulkDelete(repaired)
       await tx.table<PuzzleRecord, 'id'>('puzzles').toCollection().modify((p) => (fixPuzzleCastling(p) ? undefined : false))
     })
+    // v9: engine scores now come out the same every time. Drop the ones saved before, some of
+    // them from searches stopped partway, so reviews don't mix the two. Saved reviews keep theirs.
+    this.version(9).stores({}).upgrade((tx) => tx.table('evalCache').clear())
   }
 }
 

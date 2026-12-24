@@ -23,6 +23,10 @@ interface Job {
  * Several single-threaded engines searching different positions at once. For the
  * many short searches of a batch review this is much faster than one multi-threaded
  * engine, which spends a large share of a shallow search starting its threads.
+ *
+ * The engines are `repeatable`: which one gets a position, and after which others, depends on
+ * timing, and must not change the score. Without that, reviewing a game twice changed 17% of
+ * its labels (16 club games at depth 16, 2026-12-24). Clearing the hash isn't slower either.
  */
 export class EnginePool implements Searcher {
   readonly flavor: string
@@ -36,7 +40,7 @@ export class EnginePool implements Searcher {
   constructor(size: number, opts: { flavor?: string; factory?: () => PoolMember } = {}) {
     this.size = Math.max(1, size)
     this.flavor = opts.flavor ?? 'lite-single'
-    this.factory = opts.factory ?? (() => new Engine('lite-single', { hash: 16 }))
+    this.factory = opts.factory ?? (() => new Engine('lite-single', { hash: 16, repeatable: true }))
   }
 
   /** Queue a search; `urgent` searches go ahead of everything already waiting. */
@@ -121,7 +125,7 @@ export function getFullPool(): EnginePool {
   const memory = typeof navigator !== 'undefined' ? (navigator as { deviceMemory?: number }).deviceMemory : undefined
   const size = Math.min(memory !== undefined && memory >= 8 ? 4 : 2, Math.max(1, cores - 1))
   const flavor = resolveFlavor('full')
-  full ??= new EnginePool(size, { flavor, factory: () => new Engine('full', { threads: 1, hash: 16 }) })
+  full ??= new EnginePool(size, { flavor, factory: () => new Engine('full', { threads: 1, hash: 16, repeatable: true }) })
   return full
 }
 

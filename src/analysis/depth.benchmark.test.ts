@@ -2,12 +2,13 @@
 // Reviews GAMES games (default 8) from the accuracy set in .bench-cache/ (see
 // classify.benchmark.test.ts) at each of DEPTHS, the way the app does: the lite
 // engine, POOL single-threaded engines (default 6, the app's most) taking positions
-// in game order, each keeping its hash between positions. Prints the time per game
+// in game order, each with its hash cleared for every position. Prints the time per game
 // and how many labels differ from the deepest run. Whether a depth matches chess.com
 // better is a separate question: `BENCH_DEPTH=<d> npm run bench:classify`.
 //
-// Results, 2026-12-19 (M-series Mac, 8 games). Compared with depth 16, depth 17 took
-// 1.2-1.5x as long, 18 took 2.5-3x, 20 took 4-5x and 22 took 9x. Depth 16 labelled
+// Results, 2026-12-19 (M-series Mac, 8 games), when each engine still kept its hash from
+// one position to the next. Compared with depth 16, depth 17 took 1.2-1.5x as long, 18
+// took 2.5-3x, 20 took 4-5x and 22 took 9x. Depth 16 labelled
 // 23% of moves differently from 22, but the same depth-22 search run with another
 // hash state (positions in a different order) also differed on 19%: most of the gap
 // is moves on the edge between two labels, not depth. Against chess.com, depth 18 did
@@ -84,7 +85,7 @@ describe.skipIf(!process.env.BENCH)('review depth', () => {
         const started = Date.now()
         await Promise.all(
           engines.map(async (e) => {
-            for (let i = queue.shift(); i !== undefined; i = queue.shift()) evals[i] = await e.search(g.fens[i], depth)
+            for (let i = queue.shift(); i !== undefined; i = queue.shift()) evals[i] = await e.search(g.fens[i], depth, true)
           }),
         )
         run.secs.push((Date.now() - started) / 1000)
