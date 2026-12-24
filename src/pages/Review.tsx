@@ -7,6 +7,7 @@ import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
 import { freshNotes } from '../analysis/coach'
+import { redoDepth } from '../analysis/fixStaleReview'
 import { AUTOPLAY_MS, DRILL_CLASSES, RETRY_STOP_CLASSES, isStop, leftGame, retryVerdict, withoutAnswer } from '../analysis/guided'
 import { formatGameRating, gameRating } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
@@ -169,7 +170,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const reviews: MoveReview[] | undefined = savedAnalysis?.moves
   const positions: PositionEval[] = savedAnalysis?.positions ?? partial
   const reviewing = progress !== null && !savedAnalysis
-  // A background review (batch depth) opens at once, then gets redone at full strength.
+  // A background review (batch depth) or an outdated one opens at once, then gets redone.
   const refining = progress !== null && !!savedAnalysis
   /** A finished refinement, held until saving it won't relabel moves under the user. */
   const refined = useRef<AnalysisRecord | null>(null)
@@ -178,7 +179,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   useWakeLock(reviewing)
 
   // ---- Run the review ----
-  const startReview = useCallback(async (refine = false) => {
+  /** `redoAt`: the depth to redo the saved review at (see redoDepth); without it, a first review. */
+  const startReview = useCallback(async (redoAt?: number) => {
+    const refine = redoAt !== undefined
     abort.current?.abort()
     const ctrl = new AbortController()
     abort.current = ctrl
@@ -188,6 +191,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setProgress({ done: 0, total: parsed.fens.length })
     try {
       const s = useSettings.getState()
+      const depth = redoAt ?? s.analysisDepth
       // Reviews run on a pool: several single-threaded engines, each on its own position, which
       // is far faster than one threaded engine at review depth (and is what the label benchmarks
       // run). The lite pool is shared with background reviews, which this one goes ahead of. The
@@ -209,7 +213,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       }
       const result = await reviewGame(
         parsed,
-        { engine, depth: s.analysisDepth, useCloud: s.useCloud, concurrency: pool.size },
+        { engine, depth, useCloud: s.useCloud, concurrency: pool.size },
         (p, evals) => {
           pending = { p, evals: [...evals] }
           timer ??= setTimeout(flush, PROGRESS_MS)
@@ -217,8 +221,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         ctrl.signal,
       ).finally(() => clearTimeout(timer))
       if (ctrl.signal.aborted) return
-      const record: AnalysisRecord = { gameId: game.id, engine: engine.flavor, depth: s.analysisDepth, createdAt: Date.now(), ...result }
-      track('game_reviewed', { platform: game.platform, engine: engine.flavor, depth: s.analysisDepth, moves: parsed.fens.length - 1, refine })
+      const record: AnalysisRecord = { gameId: game.id, engine: engine.flavor, depth, createdAt: Date.now(), ...result }
+      track('game_reviewed', { platform: game.platform, engine: engine.flavor, depth, moves: parsed.fens.length - 1, refine })
       if (refine) {
         refined.current = record
       } else {
@@ -226,7 +230,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         playSound('notify')
       }
     } catch (e) {
-      // A failed refinement leaves the background review in place: nothing to report.
+      // A failed refinement leaves the saved review in place: nothing to report.
       if ((e as Error).name !== 'AbortError' && !refine) setError((e as Error).message)
     } finally {
       // Unless a new review has taken over the full pool, give its memory back.
@@ -250,16 +254,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   // Refine once this game's own review has loaded: going from one game to the next, the
   // view can mount while the previous game's review is still the one passed in.
-  // Once the refined review is saved it's no longer shallow, so this runs once per game.
-  const shallow =
-    !!savedAnalysis &&
-    savedAnalysis.gameId === game.id &&
-    // A shared review stays as its sender saw it.
-    savedAnalysis.engine !== 'shared' &&
-    savedAnalysis.depth < settings.analysisDepth
+  // Once the refined review is saved it needs no redoing, so this runs once per game.
+  const redoAt = savedAnalysis?.gameId === game.id ? redoDepth(savedAnalysis, settings.analysisDepth) : null
   useEffect(() => {
-    if (shallow) startReview(true)
-  }, [shallow, startReview])
+    if (redoAt !== null) startReview(redoAt)
+  }, [redoAt, startReview])
 
   // ---- Current position ----
   const varMove = variation && variation.idx > 0 ? variation.moves[variation.idx - 1] : null
@@ -1177,7 +1176,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           {refining && progress && !guidePanel && (
             <div
               className="space-y-1"
-              title={`This game was first reviewed quickly in the background (depth ${savedAnalysis?.depth}). It's being checked again at depth ${settings.analysisDepth}; the labels update when you're back on the summary.`}
+              title={`${
+                savedAnalysis && savedAnalysis.depth < settings.analysisDepth
+                  ? `This game was first reviewed quickly in the background (depth ${savedAnalysis.depth}).`
+                  : 'This review is from an older version, which scored endgames less reliably.'
+              } It's being checked again at depth ${redoAt ?? settings.analysisDepth}; the labels update when you're back on the summary.`}
             >
               <div className="flex justify-between text-xs text-muted">
                 <span>Refining review…</span>
