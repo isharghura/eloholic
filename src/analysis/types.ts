@@ -24,6 +24,20 @@ export const CLASS_ORDER: MoveClass[] = [
   'blunder',
 ]
 
+/**
+ * What a second, deeper search found around a move. The label never uses it: a note only
+ * claims what both searches show.
+ */
+export interface SecondLook {
+  /** The best line from the position before the move, and the opponent's best line after it (UCI). */
+  best: string[]
+  reply: string[]
+  /** The mover's expected points before the move, after it, and after the second-best move. */
+  epBefore?: number
+  epAfter?: number
+  epSecond?: number
+}
+
 export interface MoveReview {
   ply: number // 1-based
   san: string
@@ -41,6 +55,8 @@ export interface MoveReview {
   /** Principal variation from the position before the move (UCI). */
   bestPv?: string[]
   coach: string
+  /** Only for moves whose note depends on the engine's lines. */
+  look?: SecondLook
 }
 
 export interface ReviewSummary {

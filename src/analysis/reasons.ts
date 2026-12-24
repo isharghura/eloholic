@@ -9,12 +9,13 @@ import { captureGain, exchangeGain, exchangeOffer, withTurn } from './sacrifice'
  */
 
 /**
- * Material has to change hands within the first few plies, and still be gone at the end of
- * the line. Of 98 claims checked with a deeper search (club games, depth 20 against the
- * review's 16), 77% held with the first test alone and 87% of 78 with both.
+ * Material has to change hands within the first few plies, and stay gone at every checkpoint
+ * to the end of the line: a pawn that's back four plies later was never lost.
  */
+const AT_ONCE = 4
 const SOON = 6
 const END = 14
+const CHECKPOINTS = [8, 10, 12, END]
 
 interface Offer {
   value: number
@@ -129,10 +130,17 @@ export function materialReason(
   }
   const soon = at(SOON)
   if (!soon || (!soon.loses && !soon.misses)) return null
-  const end = at(END)
-  if (soon.loses && end?.loses) return { kind: 'loses', outcome: soon.played, best: end.misses && soon.misses ? soon.best : null }
-  if (soon.misses && end?.misses) return { kind: 'misses', outcome: soon.best!, best: soon.best }
+  const later = CHECKPOINTS.map(at)
+  const lasts = (kind: 'loses' | 'misses') => soon[kind] && later.every((l) => l?.[kind])
+  // "Best was Nd2, which wins a pawn" is only an aside: say it when it happens at once.
+  if (lasts('loses')) return { kind: 'loses', outcome: soon.played, best: lasts('misses') && at(AT_ONCE)?.misses ? soon.best : null }
+  if (lasts('misses')) return { kind: 'misses', outcome: soon.best!, best: soon.best }
   return null
+}
+
+/** Whether a side comes out of a line at least a pawn up, and stays so to the end of it. */
+export function winsInLine(fen: string, line: string[], side: Color): boolean {
+  return [SOON, ...CHECKPOINTS].every((plies) => (lineOutcome(fen, line, side, plies)?.net ?? 0) >= 1)
 }
 
 function list(pieces: PieceSymbol[]): string | null {
@@ -283,8 +291,7 @@ export function captureDoes(fenBefore: string, line: string[], takesBack: boolea
   const captured = PIECE_NAME[move.captured!]
   if (takesBack) return `takes back the ${captured}`
   const outcome = lineOutcome(fenBefore, line, move.color)
-  const end = lineOutcome(fenBefore, line, move.color, END)
-  if (outcome && end && outcome.net >= 1 && end.net >= 1 && captureGain(played.chess.fen(), move.to, move.captured!) >= 1)
+  if (outcome && winsInLine(fenBefore, line, move.color) && captureGain(played.chess.fen(), move.to, move.captured!) >= 1)
     return `wins ${describeSwap(outcome.won, outcome.lost)}`
   if (!takenBack(line)) return null
   if (move.piece === move.captured) return `trades ${captured}s`
@@ -452,7 +459,7 @@ export function sacrificePoint(fenBefore: string, line: string[], epAfter?: numb
   if (mateAfter && mateAfter > 0) return say(`forces mate in ${mateAfter}`)
   const soon = lineOutcome(fenBefore, line, side, SOON + 2)
   const end = lineOutcome(fenBefore, line, side, END)
-  if (soon && end && soon.net >= 1 && end.net >= 1) return say(`wins ${describeSwap(soon.won, soon.lost)}`)
+  if (soon && soon.net >= 1 && winsInLine(fenBefore, line, side)) return say(`wins ${describeSwap(soon.won, soon.lost)}`)
   const stands = epAfter === undefined ? 0 : standing(epAfter)
   const ahead = stands >= 3 ? `and ${side === 'w' ? 'White' : 'Black'} is ${STANDING[stands]}` : null
   if (soon && end && soon.net === 0 && end.net >= 0) {
@@ -464,15 +471,18 @@ export function sacrificePoint(fenBefore: string, line: string[], epAfter?: numb
   return ahead ? say(ahead) : null
 }
 
-/** How the game would stand after the second-best move, when that's worse than after the one played. */
+/** Expected points between two moves that make one of them clearly worse, about a pawn in a level game. */
+const CLEARLY_WORSE = 0.1
+
+/** How the game would stand after the second-best move, when that's clearly worse than after the one played. */
 export function otherwise(color: Color, epAfter: number, epSecond: number): string | null {
   const to = standing(epSecond)
-  return to < standing(epAfter) ? `Anything else leaves ${color === 'w' ? 'White' : 'Black'} ${STANDING[to]}${to === 3 ? ', but not winning' : ''}.` : null
+  return to < standing(epAfter) && epAfter - epSecond >= CLEARLY_WORSE ? `Anything else leaves ${color === 'w' ? 'White' : 'Black'} ${STANDING[to]}${to === 3 ? ', but not winning' : ''}.` : null
 }
 
-/** "White goes from winning to only better." Null when the move doesn't change how the game stands. */
+/** "White goes from winning to only better." Null when the move doesn't clearly change how the game stands. */
 export function standingShift(color: Color, epBefore: number, epAfter: number): string | null {
   const from = standing(epBefore)
   const to = standing(epAfter)
-  return to < from ? `${color === 'w' ? 'White' : 'Black'} goes from ${STANDING[from]} to ${to === 3 ? 'only ' : ''}${STANDING[to]}.` : null
+  return to < from && epBefore - epAfter >= CLEARLY_WORSE ? `${color === 'w' ? 'White' : 'Black'} goes from ${STANDING[from]} to ${to === 3 ? 'only ' : ''}${STANDING[to]}.` : null
 }

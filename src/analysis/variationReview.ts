@@ -5,8 +5,9 @@ import type { PositionEval } from '../engine/types'
 import { fenKey, parseUci } from '../lib/chess'
 import { loadBook } from '../openings/book'
 import { useSettings } from '../settings'
-import { buildReview, evaluatePosition, type ParsedGame } from './reviewGame'
-import type { MoveReview } from './types'
+import { lookFrom, noteFor, wantsLook } from './coach'
+import { LOOK_EXTRA_DEPTH, buildReview, evaluatePosition, type ParsedGame } from './reviewGame'
+import type { MoveReview, SecondLook } from './types'
 
 /**
  * Rate the moves of a side line the way the game's own moves are rated: the line is
@@ -103,11 +104,45 @@ export function useVariationReview(
     })
   }, [active, fens, basePly, evals])
 
-  return useMemo(() => {
+  const { rated, after } = useMemo(() => {
     const after = fens.map((f) => evals.get(fenKey(f)))
-    if (!saved || !bookReady || basePly === undefined || fens.length === 0) return { reviews: [], after }
-    const reviews: (MoveReview | undefined)[] = reviewVariation(game, saved, basePly, key.split(' '), after)
+    if (!saved || !bookReady || basePly === undefined || fens.length === 0) return { rated: [], after }
+    return { rated: reviewVariation(game, saved, basePly, key.split(' '), after), after }
+  }, [game, saved, bookReady, basePly, key, fens, evals])
+
+  // A second look behind the notes that need one, like the game's own moves get (secondLook in reviewGame.ts).
+  const [looks, setLooks] = useState(() => new Map<string, SecondLook>())
+  useEffect(() => {
+    if (!saved || basePly === undefined || !ctrl.current) return
+    const s = useSettings.getState()
+    const settings = {
+      engine: getPool().urgentView(),
+      depth: s.analysisDepth + LOOK_EXTRA_DEPTH,
+      useCloud: false,
+      signal: ctrl.current.signal,
+    }
+    rated.forEach((m, k) => {
+      const id = lookKey(m)
+      if (looks.has(id) || searching.current.has(id)) return
+      const [before, prev] = k ? [after[k - 1], rated[k - 1]] : [saved.positions[basePly], saved.moves[basePly - 1]]
+      if (!before || !after[k] || !wantsLook(m, before, after[k], prev)) return
+      searching.current.add(id)
+      Promise.all([evaluatePosition(m.fenBefore, settings), evaluatePosition(m.fenAfter, settings)])
+        .then(([b, a]) => setLooks((all) => new Map(all).set(id, lookFrom(m, b, a))))
+        .catch(() => {}) // The page was left.
+        .finally(() => searching.current.delete(id))
+    })
+  }, [saved, basePly, rated, after, looks])
+
+  return useMemo(() => {
+    const reviews: (MoveReview | undefined)[] = rated.map((m, k) => {
+      const look = looks.get(lookKey(m))
+      const [before, prev] = k ? [after[k - 1], rated[k - 1]] : [saved!.positions[basePly!], saved!.moves[basePly! - 1]]
+      return look && before && after[k] ? { ...m, look, coach: noteFor({ ...m, look }, before, after[k], prev) } : m
+    })
     while (reviews.length < fens.length) reviews.push(undefined)
     return { reviews, after }
-  }, [game, saved, bookReady, basePly, key, fens, evals])
+  }, [saved, basePly, rated, after, looks, fens])
 }
+
+const lookKey = (m: MoveReview) => `${fenKey(m.fenBefore)} ${m.uci}`

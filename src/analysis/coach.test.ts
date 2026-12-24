@@ -2,9 +2,9 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { PositionEval } from '../engine/types'
 import { errorTheme } from '../stats/errorTheme'
-import { NOTES_VERSION, coachText, freshNotes, type CoachInput } from './coach'
+import { NOTES_VERSION, coachText, freshNotes, lookFrom, noteFor, wantsLook, type CoachInput } from './coach'
 import { withoutAnswer } from './guided'
-import type { MoveClass, MoveReview } from './types'
+import type { MoveClass, MoveReview, SecondLook } from './types'
 
 /** Moves written in SAN, as the engine gives them. */
 function line(fen: string, sans: string): string[] {
@@ -107,9 +107,11 @@ describe('when no material changes hands', () => {
   const OPENING = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4'
 
   it('says how the game turned and what the better move does', () => {
-    expect(note(OPENING, 'mistake', 'a3 a6 h3 h6', 'O-O a6 h3 h6', { epBefore: 0.6, epAfter: 0.5 })).toBe(
+    expect(note(OPENING, 'mistake', 'a3 a6 h3 h6', 'O-O a6 h3 h6', { epBefore: 0.65, epAfter: 0.5 })).toBe(
       'White goes from better to about equal. Best was O-O, which gets the king safe.',
     )
+    // Just over the line between the two isn't a change worth telling.
+    expect(note(OPENING, 'mistake', 'a3 a6 h3 h6', 'O-O a6 h3 h6', { epBefore: 0.6, epAfter: 0.54 })).toMatch(/^a3 is a mistake\./)
     expect(note(OPENING, 'mistake', 'a3 a6 h3 h6', 'O-O a6 h3 h6', { epBefore: 0.8, epAfter: 0.65 })).toMatch(/^White goes from winning to only better\./)
     // With the e4 pawn guarded, Nc3 only develops.
     const guarded = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 4 5'
@@ -185,7 +187,8 @@ describe('what a good move does', () => {
   it('says how the rest compare with a great move', () => {
     expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.5 }, 'great')).toBe('Nf3! The only good move here. Anything else leaves White about equal.')
     expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.65 }, 'great')).toBe('Nf3! The only good move here. Anything else leaves White better, but not winning.')
-    expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.78 }, 'great')).toBe('Nf3! The only good move here.')
+    expect(good(START, 'Nf3 d5', { epAfter: 0.8, epSecond: 0.78 }, 'great')).toBe('Nf3! Clearly the best move here.')
+    expect(good(START, 'Nf3 d5', { epAfter: 0.6, epSecond: 0.55 }, 'great')).toBe('Nf3! Clearly the best move here.')
   })
 
   it('says what a brilliant move gives up, and why it can\'t be taken', () => {
@@ -233,6 +236,55 @@ describe('themes read from the notes', () => {
   })
 })
 
+describe('a piece the opponent just took', () => {
+  // Black's knight has taken on f3: the queen and the g-pawn can both take back.
+  const TAKEN = '6k1/5ppp/8/8/8/5n2/5PPP/3Q2K1 w - - 0 30'
+
+  it("isn't won by taking back", () => {
+    expect(note(TAKEN, 'mistake', 'Kh1 Nd4 h3 h6', 'Qxf3 h6 h3 g6', { bestTakesBack: 'knight' })).toBe('Kh1 misses a chance to take back the knight with Qxf3.')
+    expect(note(TAKEN, 'mistake', 'gxf3 h6 h3 g6', 'Qxf3 h6 h3 g6', { bestTakesBack: 'knight', takesBack: true })).toBe('gxf3 is a mistake. Best was Qxf3.')
+    // Taking with the rook loses it for the knight.
+    const wrong = '3r2k1/5ppp/8/8/8/3n4/4PPPP/3R1QK1 w - - 0 30'
+    expect(note(wrong, 'mistake', 'Rxd3 Rxd3 h3 h6', 'exd3 h6 h3 g6', { bestTakesBack: 'knight', takesBack: true })).toMatch(/ Best was exd3\.$/)
+  })
+})
+
+describe('a second look', () => {
+  const QUIET = '3r2k1/1b3ppp/p7/8/8/5N2/PP3PPP/4R1K1 w - - 0 25'
+  const look = (fen: string, played: string, best: string, extra: Partial<SecondLook> = {}): { look: SecondLook } => ({
+    look: { reply: line(fen, played).slice(1), best: line(fen, best), epBefore: 0.5, epAfter: 0.5, ...extra },
+  })
+
+  it('keeps a claim both searches show', () => {
+    expect(note(QUIET, 'blunder', 'Nd4 Rxd4 h3 h6', 'h3 h6', look(QUIET, 'Nd4 Rxd4 g3 h6', 'h3 h6'))).toBe('Nd4 hangs the knight on d4. Best was h3.')
+  })
+
+  it("drops one the second doesn't", () => {
+    expect(note(QUIET, 'blunder', 'Nd4 Rxd4 h3 h6', 'h3 h6', look(QUIET, 'Nd4 h6 Nf3 g6', 'h3 h6'))).toBe('Nd4 is a blunder. Best was h3.')
+    const turned = { epBefore: 0.8, epAfter: 0.5 }
+    const say = (second: object) => note(QUIET, 'mistake', 'g3 h6 h3 g6', 'h3 h6', { ...turned, ...look(QUIET, 'g3 h6 h3 g6', 'h3 h6', second) })
+    expect(say(turned)).toMatch(/^White goes from winning to about equal\./)
+    expect(say({ epBefore: 0.7, epAfter: 0.5 })).toMatch(/^g3 is a mistake\./)
+  })
+
+  it('names what is lost only when both lose the same', () => {
+    // The knight goes either way, but in one line a pawn comes with it.
+    const fen = '3r2k1/1b3ppp/p7/8/8/5N2/PP3PPP/4R1K1 w - - 0 25'
+    const both = note(fen, 'blunder', 'h3 Bxf3 gxf3 Rd2 b3 Rxa2', 'Ne5 h6', look(fen, 'h3 Bxf3 gxf3 Rd2 Re8#', 'Ne5 h6'))
+    expect(both).not.toMatch(/loses a |hangs/)
+  })
+
+  it('calls a move the only good one only when both do', () => {
+    const say = (epSecond: number) => {
+      const chess = new Chess(QUIET)
+      const m = chess.move('h3')
+      return coachText({ cls: 'great', san: m.san, color: m.color, fenBefore: QUIET, fenAfter: m.after, epAfter: 0.8, epSecond: 0.5, look: { best: [], reply: [], epAfter: 0.8, epSecond } })
+    }
+    expect(say(0.5)).toBe('h3! The only good move here. Anything else leaves White about equal.')
+    expect(say(0.78)).toBe('h3! Clearly the best move here.')
+  })
+})
+
 describe('notes in a saved review', () => {
   const fen = '3r2k1/1b3ppp/p7/8/8/5N2/PP3PPP/4R1K1 w - - 0 25'
   const evalOf = (pv: string[], cp: number): PositionEval => ({ depth: 16, source: 'engine', lines: [{ move: pv[0], pv, cp }] })
@@ -250,7 +302,13 @@ describe('notes in a saved review', () => {
 
   it('gets the current notes when it opens, and nothing else changes', () => {
     const fresh = freshNotes(saved)
-    expect(fresh.moves).toEqual([{ ...saved.moves[0], coach: 'Nd4 hangs the knight on d4. Best was h3.' }])
+    // What the engine's lines say waits for a second look.
+    expect(fresh.moves).toEqual([{ ...saved.moves[0], coach: 'Nd4 is a blunder. Best was h3.' }])
+    const [before, after] = saved.positions
+    expect(wantsLook(fresh.moves[0], before, after)).toBe(true)
+    const looked = { ...fresh.moves[0], look: lookFrom(fresh.moves[0], before, after) }
+    expect(noteFor(looked, before, after)).toBe('Nd4 hangs the knight on d4. Best was h3.')
+    expect(wantsLook(looked, before, after)).toBe(false)
     expect(saved.moves[0].coach).toBe('Nd4 loses material. Best was h3.')
     expect(fresh.notes).toBe(NOTES_VERSION)
     expect(freshNotes(fresh)).toBe(fresh)
