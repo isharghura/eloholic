@@ -90,19 +90,18 @@ export function useVariationReview(
     const settings = {
       engine: getPool().urgentView(),
       depth: s.analysisDepth,
-      useCloud: s.useCloud,
       signal: ctrl.current.signal,
     }
-    fens.forEach((fen, k) => {
+    fens.forEach((fen) => {
       const id = fenKey(fen)
       if (evals.has(id) || searching.current.has(id)) return
       searching.current.add(id)
-      evaluatePosition(fen, settings, basePly! + k + 1)
+      evaluatePosition(fen, settings)
         .then((pe) => setEvals((m) => new Map(m).set(id, pe)))
         .catch(() => {}) // The page was left.
         .finally(() => searching.current.delete(id))
     })
-  }, [active, fens, basePly, evals])
+  }, [active, fens, evals])
 
   const { rated, after } = useMemo(() => {
     const after = fens.map((f) => evals.get(fenKey(f)))
@@ -118,7 +117,6 @@ export function useVariationReview(
     const settings = {
       engine: getPool().urgentView(),
       depth: s.analysisDepth + LOOK_EXTRA_DEPTH,
-      useCloud: false,
       signal: ctrl.current.signal,
     }
     rated.forEach((m, k) => {

@@ -66,7 +66,7 @@ export const useOpeningCheck = create<OpeningCheckState>((set, get) => ({
         const depth = Math.max(batchDepth, minDepth)
         const fen = fenAfter(line)
         if (fen) {
-          const pe = await evaluatePosition(fen, { engine, depth, useCloud: false, signal })
+          const pe = await evaluatePosition(fen, { engine, depth, signal })
           unsaved.push({ line, win: whiteWin(pe), best: pe.lines[0]?.move || undefined, depth })
           if (unsaved.length >= SAVE_EVERY) await save()
         }

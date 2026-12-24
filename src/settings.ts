@@ -25,7 +25,6 @@ export interface Settings {
   liveLines: number
   threads: number
   hash: number
-  useCloud: boolean
   boardTheme: string
   pieceSet: string
   coordinates: boolean
@@ -72,7 +71,6 @@ export const DEFAULT_SETTINGS: Settings = {
   liveLines: 3,
   threads: Math.max(1, Math.min(8, cores - 1)),
   hash: 64,
-  useCloud: true,
   boardTheme: 'brown',
   pieceSet: 'cburnett',
   coordinates: true,
@@ -120,12 +118,12 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: 'chess-analysis-settings',
-      version: 10,
+      version: 11,
       // v2 added `friends`. v6 removed sound: drop the old sound settings.
       // v7 removed achievements: drop the pop-up setting.
       // v8 brought sound back (Eloholic's own set), on by default.
       // v9 merged review and live depth into one analysis strength, kept from the review depth.
-      // v10 removed endgame tablebase lookups: drop their setting.
+      // v10 removed endgame tablebase lookups, and v11 lichess's opening scores: drop their settings.
       migrate: (state) => {
         const s = { ...(state as Record<string, unknown>) }
         s.analysisDepth ??= s.reviewDepth ?? DEFAULT_SETTINGS.analysisDepth
@@ -137,6 +135,7 @@ export const useSettings = create<SettingsStore>()(
         s.volume ??= DEFAULT_SETTINGS.volume
         delete s.achievementPopups
         delete s.useTablebase
+        delete s.useCloud
         localStorage.removeItem('achievements-seen')
         return s as unknown as SettingsStore
       },

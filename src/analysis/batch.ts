@@ -38,7 +38,7 @@ export const useBatch = create<BatchState>((set, get) => {
     const depth = s.batchDepth
     const result = await reviewGame(
       parseGame(game.pgn),
-      { engine, depth, useCloud: s.useCloud, concurrency: engine.size },
+      { engine, depth, concurrency: engine.size },
       undefined,
       signal,
     )
@@ -46,8 +46,8 @@ export const useBatch = create<BatchState>((set, get) => {
     reviewedListeners.forEach((fn) => fn(id))
   }
 
-  /** Takes games off the queue until it's empty. A few run side by side so one game's
-   *  network lookups (cloud evals) overlap another's engine work. */
+  /** Takes games off the queue until it's empty. A few run side by side, so the engines
+   *  stay busy while one game waits for its last positions. */
   async function worker(signal: AbortSignal) {
     while (get().queue.length && !signal.aborted) {
       const [id, ...rest] = get().queue
