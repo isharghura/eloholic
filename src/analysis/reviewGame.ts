@@ -5,7 +5,7 @@ import { cloudEval, fixEvalCastling } from '../engine/remote'
 import type { PositionEval } from '../engine/types'
 import { fenKey, moveToUci, uciLineToSan } from '../lib/chess'
 import { identifyOpening, isBookPosition, isNamedLine, loadBook } from '../openings/book'
-import { gameAccuracy, moveAccuracy } from './accuracy'
+import { gameAccuracies, moveAccuracy } from './accuracy'
 import { classifyMove } from './classify'
 import { NOTES_VERSION, lookFrom, noteFor, wantsLook } from './coach'
 import { captureGain, offeredMaterial, plainRetreat } from './sacrifice'
@@ -204,7 +204,6 @@ export function buildReview(
     prevLoss = Math.max(0, ratedBefore - ratedAfter)
   })
 
-  const accuracy = gameAccuracy(evals, reviews)
   const counts: ReviewSummary['counts'] = { white: {}, black: {} }
   for (const r of reviews) {
     const side = r.color === 'w' ? counts.white : counts.black
@@ -222,7 +221,7 @@ export function buildReview(
     moves: reviews,
     notes: NOTES_VERSION,
     summary: {
-      accuracy,
+      ...gameAccuracies(evals, reviews),
       counts,
       opening: identifyOpening(game.fens) ?? undefined,
       keyMoments,

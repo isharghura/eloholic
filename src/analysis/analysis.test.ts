@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { OPERA, QF5_GAME } from './fixtures'
-import { formatGameRating, gameAccuracy, gameRating, moveAccuracy, phaseAccuracy, phaseGrade } from './accuracy'
+import { formatGameRating, gameAccuracies, gameAccuracy, gameRating, moveAccuracy, phaseAccuracy, phaseGrade, playedLike } from './accuracy'
 import type { PositionEval } from '../engine/types'
 import { phaseOf, START_FEN } from '../lib/chess'
 import { classifyMove, lossBand } from './classify'
@@ -36,12 +36,10 @@ describe('accuracy', () => {
   type TestScore = number | { mate: number }
   const line = (score: TestScore, move = '') => ({ move, pv: [], ...(typeof score === 'number' ? { cp: score } : score) })
   const evalAt = (...lines: PositionEval['lines']): PositionEval => ({ depth: 16, source: 'engine', lines })
-  /** Accuracy of a game in which e2e4 is always the move played; `cls` labels moves by index. */
-  const accuracyFrom = (positions: PositionEval[], cls: Record<number, MoveClass> = {}) =>
-    gameAccuracy(
-      positions,
-      positions.slice(1).map((_, i) => ({ color: i % 2 === 0 ? ('w' as const) : ('b' as const), cls: cls[i] ?? 'good', uci: 'e2e4' })),
-    )
+  /** A game in which e2e4 is always the move played; `cls` labels moves by index. */
+  const movesOf = (positions: PositionEval[], cls: Record<number, MoveClass> = {}) =>
+    positions.slice(1).map((_, i) => ({ color: i % 2 === 0 ? ('w' as const) : ('b' as const), cls: cls[i] ?? 'good', uci: 'e2e4' }))
+  const accuracyFrom = (positions: PositionEval[], cls: Record<number, MoveClass> = {}) => gameAccuracy(positions, movesOf(positions, cls))
   /** The same when these are the scores (White's view) of the best other move in each position. */
   const accuracyOf = (scores: TestScore[], cls: Record<number, MoveClass> = {}) => accuracyFrom(scores.map((s) => evalAt(line(s))), cls)
   it('averages a score for every move', () => {
@@ -97,18 +95,35 @@ describe('accuracy', () => {
     expect(accuracyOf([0])).toEqual({ white: null, black: null })
   })
   it('starts a game rating from the listed rating and moves it by the accuracy', () => {
-    const typical = gameRating(73.5, 1500)
-    expect(typical).toEqual({ rating: 1500 })
-    const good = gameRating(90, 1500)
-    const bad = gameRating(55, 1500)
-    expect(good).toEqual({ rating: 2100 })
-    expect(bad).toEqual({ rating: 850 })
+    expect(gameRating(73.5, 1500)).toEqual({ rating: 1500 })
+    // The first points above or below par count most.
+    expect(gameRating(83.5, 1500)).toEqual({ rating: 1950 })
+    expect(gameRating(93.5, 1500)).toEqual({ rating: 2150 })
+    expect(gameRating(55, 1500)).toEqual({ rating: 900 })
     // The same accuracy means a stronger game from a weaker player.
-    expect(gameRating(80, 800)).toEqual({ rating: 1200 })
+    expect(gameRating(80, 800)).toEqual({ rating: 1350 })
     expect(gameRating(80, 2400)).toEqual({ rating: 2400 })
     // Never outside the ratings chess.com hands out.
     expect(gameRating(5, 500)).toEqual({ rating: 100 })
     expect(gameRating(100, 3300)).toEqual({ rating: 3500 })
+  })
+  it('counts moves made in a lost game for less in a game rating', () => {
+    // White throws the game away on the third move. With little left to lose, the two after it score full marks.
+    const thrown = [0, 0, 0, 0, 0, -600, -600, -600, -600, -600].map((s) => evalAt(line(s)))
+    const { accuracy, ratingAccuracy } = gameAccuracies(thrown, movesOf(thrown))
+    const blunder = -70 - 0.52 * 16
+    expect(accuracy.white).toBeCloseTo((400 + blunder) / 5, 5)
+    expect(ratingAccuracy.white).toBeCloseTo(accuracy.white! + 0.37 * ((200 + blunder) / 3 - accuracy.white!), 5)
+    // Black was never lost, so it's the same figure.
+    expect(ratingAccuracy.black).toBe(accuracy.black)
+  })
+  it('works out what a side played like from the accuracy made for it', () => {
+    const summary = { accuracy: { white: 60, black: null }, ratingAccuracy: { white: 73.5, black: null } }
+    expect(playedLike(summary, 'white', 1500)).toEqual({ rating: 1500 })
+    expect(playedLike(summary, 'black', 1500)).toBeNull()
+    // Without a listed rating, or in an old review, the accuracy is all there is.
+    expect(playedLike(summary, 'white')).toEqual(gameRating(60))
+    expect(playedLike({ accuracy: summary.accuracy }, 'white', 1500)).toEqual(gameRating(60, 1500))
   })
   it('gives a range when the game lists no rating', () => {
     const r = gameRating(80)

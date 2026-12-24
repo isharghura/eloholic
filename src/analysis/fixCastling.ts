@@ -1,7 +1,7 @@
 import type { AnalysisRecord, PuzzleRecord } from '../db/db'
 import { fixEvalCastling } from '../engine/remote'
 import { standardCastling, uciLineToSan } from '../lib/chess'
-import { gameAccuracy } from './accuracy'
+import { gameAccuracies } from './accuracy'
 import { noteFor } from './coach'
 import type { MoveClass } from './types'
 
@@ -46,7 +46,7 @@ export function fixReviewCastling(a: Pick<AnalysisRecord, 'positions' | 'moves' 
     m.coach = noteFor(m, before, after, a.moves[i - 1])
   })
   // The engine's own move scores full marks, so accuracy can go up.
-  if (changed && a.positions.length) a.summary.accuracy = gameAccuracy(a.positions, a.moves)
+  if (changed && a.positions.length) Object.assign(a.summary, gameAccuracies(a.positions, a.moves))
   return changed
 }
 

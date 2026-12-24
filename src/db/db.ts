@@ -214,6 +214,8 @@ class ChessDb extends Dexie {
           d.accuracy = fresh.get(d.gameId) ?? d.accuracy
         })
     })
+    // v12: reviews also keep the accuracy that game ratings go by.
+    this.version(12).stores({}).upgrade((tx) => tx.table<AnalysisRecord, 'gameId'>('analyses').toCollection().modify(refreshAccuracy))
   }
 }
 
@@ -249,7 +251,7 @@ export async function importData(file: File) {
     const analyses: AnalysisRecord[] = data.analyses ?? []
     for (const a of analyses) {
       demoteStaleBrilliants(a) // backups made before v2
-      refreshAccuracy(a) // and before v11
+      refreshAccuracy(a) // and before v12
       fixReviewCastling(a) // and before v8
     }
     await saveReviews(analyses)
