@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EvalCacheRecord } from '../db/db'
 import type { EngineLine } from '../engine/types'
@@ -11,7 +12,7 @@ vi.mock('../db/db', () => ({
     },
   },
 }))
-const { evaluatePosition } = await import('./reviewGame')
+const { evaluatePosition, parseGame, reviewGame } = await import('./reviewGame')
 
 const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3'
 const line = (multipv: number, depth: number, cp: number): EngineLine => ({ multipv, depth, score: { cp }, pv: ['g8f6'] })
@@ -41,5 +42,47 @@ describe('evaluatePosition', () => {
     expect((await evaluatePosition(later, s)).lines[0].cp).toBe(10)
     // Only the move number differs: the saved score still holds.
     expect((await evaluatePosition(FEN.replace(' 3 3', ' 3 9'), s)).lines[0].cp).toBe(80)
+  })
+})
+
+describe('a game that repeats positions', () => {
+  beforeEach(() => saved.clear())
+
+  // Two kings and a blocked pawn pair: 1.Kd2 Kd7 2.Ke2 Ke7 comes back to the start twice.
+  const game = (result: string) =>
+    parseGame(
+      `[SetUp "1"]\n[FEN "8/4k3/3p4/3P4/8/8/4K3/8 w - - 0 40"]\n[Result "${result}"]\n\n` +
+        `40. Kd2 Kd7 41. Ke2 Ke7 42. Kd2 Kd7 43. Ke2 Ke7 ${result}`,
+    )
+  /** An engine whose score drifts with the 50-move counter, as Stockfish's does, and changes with depth. */
+  const drifting = () => {
+    const search = vi.fn(async ({ fen, depth }: { fen: string; depth: number }): Promise<EngineLine[]> => {
+      const [a, b] = new Chess(fen).moves({ verbose: true }).map((m) => m.lan)
+      const cp = 5 * Number(fen.split(' ')[4]) + depth
+      return [
+        { multipv: 1, depth, score: { cp }, pv: [a] },
+        { multipv: 2, depth, score: { cp: cp - 1 }, pv: [b] },
+      ]
+    })
+    return { engine: { flavor: 'lite-single', search }, depth: 16, useCloud: false, useTablebase: false }
+  }
+  const scores = (r: Awaited<ReturnType<typeof reviewGame>>) => r.positions.map((p) => [p.depth, p.lines[0].cp])
+
+  for (const concurrency of [1, 4])
+    it(`scores a position the same each time it comes up, ${concurrency} at once`, async () => {
+      const got = scores(await reviewGame(game('*'), { ...drifting(), concurrency }))
+      expect(got).toHaveLength(9)
+      expect(got.slice(4, 8)).toEqual(got.slice(0, 4))
+      expect(got[8]).toEqual(got[0])
+    })
+
+  it('scores the end of a game drawn by repetition as level', async () => {
+    const got = scores(await reviewGame(game('1/2-1/2'), drifting()))
+    expect(got[8]).toEqual([0, 0])
+    expect(got[4]).toEqual(got[0])
+    expect(got[0][1]).not.toBe(0)
+    // Someone resigned or ran out of time there instead: no draw.
+    saved.clear()
+    expect(scores(await reviewGame(game('1-0'), drifting()))[8]).toEqual(got[0])
   })
 })
