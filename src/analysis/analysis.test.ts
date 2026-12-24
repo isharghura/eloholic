@@ -196,6 +196,24 @@ describe('classification', () => {
     expect(classifyMove({ ...won, mateBefore: 6, epAfter: 0.6, afterCp: 110 })).toBe('miss')
     expect(classifyMove({ ...won, mateBefore: 2, epAfter: 0.1, afterCp: -500 })).toBe('miss')
   })
+  it('is kinder about small slips in a game that is as good as lost', () => {
+    const slip = { ...base, epBefore: 0.13, epAfter: 0.09 }
+    expect(classifyMove(slip)).toBe('excellent')
+    expect(classifyMove({ ...slip, rating: 1000 })).toBe('excellent')
+    expect(classifyMove({ ...slip, rating: 900 })).toBe('good')
+    // With a little more left, the same slip is only good...
+    expect(classifyMove({ ...slip, epBefore: 0.15, epAfter: 0.11 })).toBe('good')
+    // ...and a slightly bigger one is an inaccuracy, unless a strong player made it.
+    const bigger = { ...base, epBefore: 0.25, epAfter: 0.19 }
+    expect(classifyMove(bigger)).toBe('inaccuracy')
+    expect(classifyMove({ ...bigger, rating: 1600 })).toBe('inaccuracy')
+    expect(classifyMove({ ...bigger, rating: 2300 })).toBe('good')
+    // Not when there was more to lose, or it lost more.
+    expect(classifyMove({ ...bigger, rating: 2300, epBefore: 0.27, epAfter: 0.21 })).toBe('inaccuracy')
+    expect(classifyMove({ ...bigger, rating: 2300, epBefore: 0.27 })).toBe('inaccuracy')
+    // Allowing a quick mate is still a mistake.
+    expect(classifyMove({ ...base, epBefore: 0.04, epAfter: 0, mateAfter: -2 })).toBe('mistake')
+  })
   it('calls letting the opponent mate quickly a mistake, however lost the position was', () => {
     const lost = { ...base, epBefore: 0.03, epAfter: 0 }
     expect(classifyMove({ ...lost, mateAfter: -3 })).toBe('mistake')

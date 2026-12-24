@@ -136,5 +136,10 @@ export function classifyMove(m: ClassifyInput): MoveClass {
     return 'miss'
 
   const band = lossBand(loss, m.plainLoss)
-  return allowsQuickMate(m) && band !== 'blunder' ? 'mistake' : band
+  if (allowsQuickMate(m)) return band === 'blunder' ? band : 'mistake'
+  // chess.com is kinder about small slips once the game is as good as lost.
+  if (band === 'good' && m.epAfter < T.lostExcellentWin && (m.rating ?? Infinity) >= T.lostExcellentRating) return 'excellent'
+  const strong = (m.rating ?? 0) >= T.losingGoodRating
+  if (band === 'inaccuracy' && strong && m.epAfter < T.losingGoodWin && loss < T.losingGoodLoss) return 'good'
+  return band
 }
