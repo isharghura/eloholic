@@ -26,7 +26,7 @@ import { PhoneTopBar } from '../components/PhoneBars'
 import { ReviewMenu } from '../components/ReviewMenu'
 import { ReviewSummary } from '../components/ReviewSummary'
 import { CoachCard } from '../components/CoachCard'
-import { SHOW_BETTER, VERDICT } from '../components/verdicts'
+import { SHOW_BETTER, noteUnderHeadline } from '../components/verdicts'
 import { NavButton } from '../components/NavButton'
 import { PlayerAvatar } from '../components/PlayerAvatar'
 import { profilePlatform, usePlayerProfile } from '../import/useProfile'
@@ -775,8 +775,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         target: retryTarget,
         tried: triedReview,
         verdict: triedVerdict,
-        // The plain "d3 is an inaccuracy." only repeats the headline.
-        reason: ((r) => (r === `${triedReview.san} is ${VERDICT[triedReview.cls]}.` ? '' : r))(withoutAnswer(triedReview.coach, triedReview.bestSan)),
+        reason: noteUnderHeadline({ ...triedReview, coach: withoutAnswer(triedReview.coach, triedReview.bestSan) }),
         reply: replyUci ? uciLineToSan(triedReview.fenAfter, [replyUci])[0] : undefined,
         evals: before && after ? [formatEval(before), formatEval(after)] : undefined,
       }
