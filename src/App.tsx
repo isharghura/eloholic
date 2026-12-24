@@ -1,5 +1,5 @@
 import { ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { useBatch } from './analysis/batch'
 import { useImport } from './import/importStore'
@@ -9,7 +9,9 @@ import { useSettings } from './settings'
 import { applyBoardStyle } from './theme/boards'
 import { unlockAudio } from './theme/sound'
 import { CoachAppLink } from './coach/AppLink'
+import { PageError } from './components/PageError'
 import { notePage } from './lib/backTo'
+import { loadPage } from './lib/loadPage'
 import { useOwnScreen } from './lib/ownScreen'
 import { useOpeningsView, useSection } from './lib/section'
 import { scroller } from './lib/scroll'
@@ -25,16 +27,25 @@ const PAGES = {
   analysis: () => import('./pages/Analysis'),
   settings: () => import('./pages/Settings'),
 }
-const Review = lazy(PAGES.review)
-const Games = lazy(PAGES.games)
-const Stats = lazy(PAGES.stats)
-const Puzzles = lazy(PAGES.puzzles)
-const Settings = lazy(PAGES.settings)
-const Play = lazy(PAGES.play)
-const Shared = lazy(() => import('./pages/Shared'))
-const Compare = lazy(() => import('./pages/Compare'))
-const Open = lazy(() => import('./pages/Open'))
-const Analysis = lazy(PAGES.analysis)
+/** A page whose code is fetched when it's opened. */
+const page = (load: () => Promise<{ default: ComponentType }>) => {
+  const Page = lazy(() => loadPage(load))
+  return () => (
+    <PageError>
+      <Page />
+    </PageError>
+  )
+}
+const Review = page(PAGES.review)
+const Games = page(PAGES.games)
+const Stats = page(PAGES.stats)
+const Puzzles = page(PAGES.puzzles)
+const Settings = page(PAGES.settings)
+const Play = page(PAGES.play)
+const Shared = page(() => import('./pages/Shared'))
+const Compare = page(() => import('./pages/Compare'))
+const Open = page(() => import('./pages/Open'))
+const Analysis = page(PAGES.analysis)
 
 /** Shortly after the app is up: read your games into memory, then fetch the other pages one by one. */
 function useWarmUp() {
@@ -47,7 +58,7 @@ function useWarmUp() {
       for (const load of Object.values(PAGES)) {
         await new Promise((r) => setTimeout(r, 150))
         if (stopped) return
-        // Offline, or a new version is out: the page is fetched when it's opened instead.
+        // Offline, or a new version is out: loadPage deals with that when the page is opened.
         if (!(await load().then(() => true, () => false))) return
       }
     }, 400)
