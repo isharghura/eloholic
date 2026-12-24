@@ -159,11 +159,20 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
     </button>
   )
   const next = props.continueLabel ?? 'Continue'
+  const onward = (
+    <button className="btn-primary flex-1" onClick={props.onContinue} title={`${next} (Enter)`}>
+      {next}
+    </button>
+  )
   switch (view.kind) {
     case 'playing':
     case 'paused':
       return (
-        <button className="btn-ghost flex w-full items-center justify-center gap-1.5" onClick={view.kind === 'playing' ? props.onPause : props.onPlay}>
+        <button
+          className="btn-ghost flex w-full items-center justify-center gap-1.5"
+          onClick={view.kind === 'playing' ? props.onPause : props.onPlay}
+          title={view.kind === 'paused' ? 'Play to the next moment (Enter)' : undefined}
+        >
           {view.kind === 'playing' ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
           {view.kind === 'playing' ? 'Pause' : 'Play to the next moment'}
         </button>
@@ -189,9 +198,7 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
               Show why
             </button>
           )}
-          <button className="btn-primary flex-1" onClick={props.onContinue}>
-            {next}
-          </button>
+          {onward}
         </Buttons>
       )
     case 'ask':
@@ -207,9 +214,7 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
               </button>
             </>
           )}
-          <button className="btn-primary flex-1" onClick={props.onContinue}>
-            {next}
-          </button>
+          {onward}
         </Buttons>
       )
     case 'grading':
@@ -227,9 +232,7 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
           ) : (
             <LineButton line={props.line} onClick={props.onPlayLine} />
           )}
-          <button className="btn-primary flex-1" onClick={props.onContinue}>
-            {next}
-          </button>
+          {onward}
         </Buttons>
       )
     case 'shown':
@@ -237,9 +240,7 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
         <Buttons>
           {tryAgain}
           <LineButton line={props.line} onClick={props.onPlayLine} />
-          <button className="btn-primary flex-1" onClick={props.onContinue}>
-            {next}
-          </button>
+          {onward}
         </Buttons>
       )
     case 'lineMove':
@@ -251,9 +252,7 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
               Retry
             </button>
           )}
-          <button className="btn-primary flex-1" onClick={props.onContinue}>
-            {next}
-          </button>
+          {onward}
         </Buttons>
       )
     case 'done':
