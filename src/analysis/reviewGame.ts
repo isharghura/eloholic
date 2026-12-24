@@ -237,6 +237,16 @@ export function movesToRecheck(evals: PositionEval[], moves: MoveReview[]): numb
 export interface ReviewProgress {
   done: number
   total: number
+  /** Once every position has a score: how much of the deeper looks at some of them is done. */
+  deeper?: { done: number; total: number }
+}
+
+/**
+ * How far along a review is, 0 to 1. The deeper looks can take as long as everything before
+ * them, so they're half of it; a review that needs none finishes from halfway.
+ */
+export function reviewFraction({ done, total, deeper }: ReviewProgress): number {
+  return done / total / 2 + (deeper?.total ? deeper.done / deeper.total / 2 : 0)
 }
 
 /**
@@ -299,25 +309,47 @@ export async function reviewGame(
   // sacrifice isn't called "good" because the first search was too shallow for it.
   const shallow = buildReview(game, positions)
   const recheck = movesToRecheck(positions, shallow.moves)
-  if (recheck.length === 0) return { positions, ...shallow, moves: await secondLook(game.fens, positions, shallow.moves, s) }
+  const looks: LookSearches = new Map()
+  const extra = { done: 0, total: 0 }
+  /** Count a search in the progress; `weight` is roughly how long it takes next to the others. */
+  const count = (search: Promise<unknown>, weight: number) => {
+    extra.total += weight
+    search.then(
+      () => {
+        extra.done += weight
+        onProgress?.({ done, total, deeper: { ...extra } }, positions)
+      },
+      () => {}, // Whoever waits for the search handles it.
+    )
+  }
+  if (recheck.length === 0) {
+    const looked = secondLook(game.fens, positions, shallow.moves, s, looks)
+    looks.forEach((l) => count(l, 1))
+    return { positions, ...shallow, moves: await looked }
+  }
   const deeper = { ...s, depth: s.depth + RECHECK_EXTRA_DEPTH }
   const plies = [...new Set(recheck.flatMap((m) => [m, m + 1]))]
   const deepSearches: Promise<PositionEval>[] = []
   // Only these plies get the deeper score, not every repeat of them: the moves around a
   // repeat would then compare a deep score with a shallow one.
-  await Promise.all(
-    plies.map(async (p) => {
-      check()
-      positions[p] = await score(p, deeper, deepSearches)
-    }),
-  )
+  const rechecked = plies.map((p) => score(p, deeper, deepSearches))
+  rechecked.forEach((r) => count(r, 4))
+  // These few long searches leave most engines idle: search for the notes meanwhile. Few labels
+  // change, so nearly all of it is what the final notes ask for, and those are written below.
+  secondLook(game.fens, [...positions], shallow.moves, s, looks).catch(() => {})
+  looks.forEach((l) => count(l, 1))
+  const scores = await Promise.all(rechecked)
   check()
+  plies.forEach((p, k) => (positions[p] = scores[k]))
   const review = buildReview(game, positions)
-  return { positions, ...review, moves: await secondLook(game.fens, positions, review.moves, s) }
+  return { positions, ...review, moves: await secondLook(game.fens, positions, review.moves, s, looks) }
 }
 
 /** How much deeper the search that confirms a note goes. */
 export const LOOK_EXTRA_DEPTH = 2
+
+/** Second-look searches, by position, so two passes over a game share them. */
+type LookSearches = Map<string, Promise<PositionEval>>
 
 /**
  * Search again around the moves whose notes lean on the engine's lines, and rewrite those notes
@@ -325,9 +357,14 @@ export const LOOK_EXTRA_DEPTH = 2
  * Against depth 20, 95% of the claims held on 276 unseen notes, and 90% without this (2026-12-24).
  * It adds about 10-30% to a review.
  */
-export async function secondLook(fens: string[], positions: PositionEval[], moves: MoveReview[], s: EvalSettings): Promise<MoveReview[]> {
+export async function secondLook(
+  fens: string[],
+  positions: PositionEval[],
+  moves: MoveReview[],
+  s: EvalSettings,
+  searches: LookSearches = new Map(),
+): Promise<MoveReview[]> {
   const deeper = { ...s, depth: s.depth + LOOK_EXTRA_DEPTH }
-  const searches = new Map<string, Promise<PositionEval>>()
   const search = (fen: string) => {
     const key = fenKey(fen)
     if (!searches.has(key)) searches.set(key, evaluatePosition(fen, deeper))

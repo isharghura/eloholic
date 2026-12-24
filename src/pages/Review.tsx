@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { parseGame, reviewGame, secondLook, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
+import { parseGame, reviewFraction, reviewGame, secondLook, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview, ReviewSummary as Summary } from '../analysis/types'
@@ -36,6 +36,7 @@ import { gamePrompt } from '../coach/prompt'
 import { ArrowLeft, ArrowUpDown, Bot, ChevronLeft, ChevronRight, List, MessageCircle, Play, Redo2, StepForward, Undo2, X } from 'lucide-react'
 import { db, saveReviews, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
+import { isLite } from '../engine/engine'
 import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
 import type { PositionEval } from '../engine/types'
 import { parseClocks } from '../import/pgn'
@@ -117,6 +118,11 @@ function opponentLabel(g: GameRecord) {
   return `${g.white.name} vs ${g.black.name}`
 }
 
+/** The plies "Retry mistakes" goes through: your bigger errors, or both sides' when we don't know which was you. */
+function mistakesIn(moves: MoveReview[], color: 'w' | 'b' | null): number[] {
+  return moves.filter((r) => DRILL_CLASSES.has(r.cls) && (color ? r.color === color : true) && r.bestUci).map((r) => r.ply)
+}
+
 function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: AnalysisRecord | null }) {
   const settings = useSettings()
   const navigate = useNavigate()
@@ -133,7 +139,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   useEffect(() => useSeen.getState().mark(game.id), [game.id])
   // Once this game's review is saved, review the next one in the background so it opens at once.
   useEffect(() => {
-    if (hasReview && nextId) useBatch.getState().enqueue([nextId])
+    if (hasReview && nextId) useBatch.getState().enqueue([nextId], { full: true })
   }, [hasReview, nextId])
   const goNext = () => {
     if (!nextId) return
@@ -172,11 +178,14 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const reviewing = progress !== null && !savedAnalysis
   // A background review (batch depth) or an outdated one opens at once, then gets redone.
   const refining = progress !== null && !!savedAnalysis
+  // Going through the moves waits for it: the quick review can call a move a miss that the full
+  // one calls an inaccuracy. If it fails, the review on screen will do.
+  const finishing = refining ? `Finishing ${Math.min(99, Math.floor(100 * reviewFraction(progress)))}%` : null
   /** A finished refinement, held until saving it won't relabel moves under the user. */
   const refined = useRef<AnalysisRecord | null>(null)
   const myColor = game.userColor ? (game.userColor === 'white' ? 'w' : 'b') : null
   // A review runs for a minute or more; don't let the phone dim and sleep through it.
-  useWakeLock(reviewing)
+  useWakeLock(reviewing || refining)
 
   // ---- Run the review ----
   /** `redoAt`: the depth to redo the saved review at (see redoDepth); without it, a first review. */
@@ -196,7 +205,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       // is far faster than one threaded engine at review depth (and is what the label benchmarks
       // run). The lite pool is shared with background reviews, which this one goes ahead of. The
       // full engine gets a smaller pool of its own, freed when the review ends.
-      const lite = s.engine === 'lite' || s.engine === 'lite-single'
+      const lite = isLite(s.engine)
       const pool = lite ? getPool() : getFullPool()
       const engine = lite ? pool.urgentView() : pool
       // Positions finish several times a second, and each update redraws the page (eval graph,
@@ -510,13 +519,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const where = variation ? 'in this side line' : ply === 0 ? 'at the start' : `after ${Math.ceil(ply / 2)}${ply % 2 ? '.' : '...'} ${parsed.moves[ply - 1].san}`
 
   // ---- Guided review and retries ----
-  const retryQueue = useMemo(
-    () =>
-      (reviews ?? [])
-        .filter((r) => DRILL_CLASSES.has(r.cls) && (myColor ? r.color === myColor : true) && r.bestUci)
-        .map((r) => r.ply),
-    [reviews, myColor],
-  )
+  const retryQueue = useMemo(() => mistakesIn(reviews ?? [], myColor), [reviews, myColor])
 
   // Play the game a move at a time, pausing on each of your notable moves.
   useEffect(() => {
@@ -532,7 +535,16 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     return () => clearTimeout(t)
   }, [walk, ply, n, reviews, parsed.moves, myColor])
 
+  /** Put a finished full review in place of the quick one, before going through its moves. Returns the moves to go through. */
+  const takeRefined = () => {
+    const record = refined.current
+    if (!record) return reviews
+    refined.current = null
+    saveReviews([record])
+    return record.moves
+  }
   const startWalk = () => {
+    takeRefined()
     track('guided_review_started')
     setTab('review')
     setDrill(null)
@@ -545,6 +557,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   }
   /** Browsing on your own, play the review on from the move you're on (a phone's Review button, or Enter). */
   const reviewFromHere = () => {
+    takeRefined()
     track('guided_review_started', { from: 'here' })
     setTab('review')
     setDrill(null)
@@ -600,13 +613,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     return () => clearTimeout(t)
   }, [mistakeIn, ply, variation, retry, parsed.moves])
   const startDrill = () => {
-    if (retryQueue.length === 0) return
+    const moves = takeRefined() ?? []
+    const queue = mistakesIn(moves, myColor)
+    if (queue.length === 0) return
     track('retry_mistakes_started')
     setTab('review')
     setWalk(null)
-    setDrill({ queue: retryQueue, idx: 0 })
-    setOrientation(colorName(reviews![retryQueue[0] - 1].color))
-    mistakeAt(retryQueue[0])
+    setDrill({ queue, idx: 0 })
+    setOrientation(colorName(moves[queue[0] - 1].color))
+    mistakeAt(queue[0])
   }
   /** Put a line on the board from the position before move `p`, showing its first move. */
   const showLineFrom = (basePly: number, ucis: string[]) => {
@@ -868,7 +883,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   let nextMoment: (() => void) | null = null
   if (tab !== 'coach' && reviews) {
     if (guideView) nextMoment = guideView.kind === 'done' ? null : continueGuide
-    else if (!variation && ply < n) nextMoment = ply === 0 ? startWalk : reviewFromHere
+    else if (!variation && ply < n) nextMoment = refining ? null : ply === 0 ? startWalk : reviewFromHere
   }
   // On its way there already, or still grading a try: nothing to skip.
   const busy = guideView?.kind === 'playing' || guideView?.kind === 'grading'
@@ -934,6 +949,13 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     { label: 'Ask the coach', icon: MessageCircle, onClick: () => openTab('coach'), phoneOnly: true },
   ]
   const reviewMenu = <ReviewMenu items={menu} game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
+  const finishingTitle = refining
+    ? `${
+        savedAnalysis.depth < settings.analysisDepth
+          ? `This game was first reviewed quickly in the background (depth ${savedAnalysis.depth}).`
+          : 'This review is from an older version, which scored endgames less reliably.'
+      } It's being checked again at depth ${redoAt ?? settings.analysisDepth}, which can change some labels.`
+    : undefined
   /** While you're on a line of your own: take moves back, put them back, or return to the game. */
   const lineControls = (
     <>
@@ -1006,11 +1028,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   } else if (ply === 0) {
     footer = (
       <>
-        <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk}>
-          Start review
+        <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk} disabled={refining}>
+          {finishing ?? 'Start review'}
         </button>
         {retryQueue.length > 0 && (
-          <button className="btn-ghost flex-1 whitespace-nowrap py-3" onClick={startDrill}>
+          <button className="btn-ghost flex-1 whitespace-nowrap py-3" onClick={startDrill} disabled={refining}>
             Retry mistakes ({retryQueue.length})
           </button>
         )}
@@ -1028,9 +1050,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             Next game
           </button>
         ) : (
-          <button className="btn-primary flex-1 py-2.5" onClick={reviewFromHere} title="Play the review on from this move">
-            <Play className="h-4 w-4" aria-hidden />
-            Review
+          <button className="btn-primary flex-1 py-2.5" onClick={reviewFromHere} disabled={refining} title="Play the review on from this move">
+            {!finishing && <Play className="h-4 w-4" aria-hidden />}
+            {finishing ?? 'Review'}
           </button>
         )}
       </>
@@ -1230,26 +1252,14 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </div>
             </div>
           )}
-          {/* Not during the guided review: the bar leaving mid-autoplay would shift the panel and its Pause button. */}
-          {refining && progress && !guidePanel && (
-            <div
-              className="space-y-1"
-              title={`${
-                savedAnalysis && savedAnalysis.depth < settings.analysisDepth
-                  ? `This game was first reviewed quickly in the background (depth ${savedAnalysis.depth}).`
-                  : 'This review is from an older version, which scored endgames less reliably.'
-              } It's being checked again at depth ${redoAt ?? settings.analysisDepth}; the labels update when you're back on the summary.`}
-            >
-              <div className="flex justify-between text-xs text-muted">
-                <span>Refining review…</span>
-                <span className="tabular-nums">
-                  {progress.done}/{progress.total}
-                </span>
-              </div>
+          {/* On the summary the Start review button shows this; browsing the moves, a phone's Review button does. */}
+          {refining && progress && !guidePanel && !atSummary && (
+            <div className="space-y-1 max-lg:hidden" title={finishingTitle}>
+              <div className="text-xs text-muted tabular-nums">{finishing}</div>
               <div className="h-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
                 <div
                   className="h-full origin-left bg-accent/70 transition-transform"
-                  style={{ transform: `scaleX(${progress.done / progress.total})` }}
+                  style={{ transform: `scaleX(${reviewFraction(progress)})` }}
                 />
               </div>
             </div>
@@ -1315,8 +1325,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         {tab === 'review' && summary && !guidePanel && (
           <div className="hidden gap-2 border-t border-black/5 p-3 lg:flex dark:border-white/5">
             {ply === 0 && !variation ? (
-              <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk}>
-                Start review
+              <button className="btn-primary flex-1 py-3 text-base font-bold shadow-[0_4px_0_var(--accent-ledge)]" onClick={startWalk} disabled={refining} title={finishingTitle}>
+                {finishing ?? 'Start review'}
               </button>
             ) : (
               <button className="btn-ghost flex-1" onClick={() => goto(0)}>
@@ -1324,7 +1334,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </button>
             )}
             {retryQueue.length > 0 && (
-              <button className="btn-ghost flex-1" onClick={startDrill}>
+              <button className="btn-ghost flex-1" onClick={startDrill} disabled={refining} title={finishingTitle}>
                 Retry mistakes ({retryQueue.length})
               </button>
             )}
