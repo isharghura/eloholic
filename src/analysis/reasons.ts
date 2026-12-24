@@ -381,6 +381,84 @@ export function sacrificed(fenAfter: string): string | null {
   return square ? `the ${PIECE_NAME[new Chess(fenAfter).get(square)!.type]} on ${square}` : null
 }
 
+/** Checks to look through before giving up on a mate: most sacrifices need a handful. */
+const MATE_TRIES = 400
+
+/** The first move of a mate in at most `moves`, giving check all the way. Exact, but blind to quiet moves. */
+function mateByChecks(chess: Chess, moves: number, tries = { left: MATE_TRIES }): string | null {
+  const checks = chess.moves().filter((san) => /[+#]$/.test(san))
+  const mate = checks.find((san) => san.endsWith('#'))
+  if (mate || moves <= 1) return mate ?? null
+  for (const san of checks) {
+    if (--tries.left < 0) return null
+    chess.move(san)
+    const mates = chess.moves().every((answer) => {
+      chess.move(answer)
+      const next = mateByChecks(chess, moves - 1, tries)
+      chess.undo()
+      return next
+    })
+    chess.undo()
+    if (mates) return san
+  }
+  return null
+}
+
+/**
+ * Why the piece a move gives up can't simply be taken: "If Kxh2, Rh8+ forces mate in 4."
+ * `line` starts with the move. When the engine's reply takes the piece, the line says what
+ * follows; when it doesn't, only a mate that can be proved on the board counts. Null when
+ * there's nothing definite to say.
+ */
+export function sacrificePoint(fenBefore: string, line: string[], epAfter?: number, mateAfter?: number): string | null {
+  const played = playUci(fenBefore, line[0])
+  const square = played && exchangeOffer(played.chess.fen()).square
+  if (!played || !square) return null
+  const fen = played.chess.fen()
+  const side = played.move.color
+
+  if (!line[1] || parseUci(line[1]).to !== square) {
+    // Every way of taking has to go wrong, or the reader finds the one that doesn't.
+    const won = played.move.captured ? PIECE_VALUE[played.move.captured] : 0
+    const given = PIECE_VALUE[played.chess.get(square)!.type]
+    let mated: string | null = null
+    let costly: string | null = null
+    let [allMated, allCostly] = [true, true]
+    for (const take of new Chess(fen).moves({ verbose: true })) {
+      if (take.to !== square) continue
+      const after = new Chess(take.after)
+      const mate = mateByChecks(after, 3)
+      if (mate) mated ??= `If ${take.san}, ${mate} ${mate.endsWith('#') ? 'is' : 'forces'} mate.`
+      else allMated = false
+      const back = bestCapture(after)
+      if (mate || !back.square || won - given + back.value < 1) {
+        allCostly &&= !!mate
+        continue
+      }
+      const target = PIECE_NAME[after.get(back.square)!.type]
+      const cheapest = after.moves({ verbose: true }).filter((m) => m.to === back.square).sort((x, y) => (PIECE_VALUE[x.piece] || 100) - (PIECE_VALUE[y.piece] || 100))[0]
+      costly ??= `If ${take.san}, ${cheapest.san} wins the ${target}.`
+    }
+    if (mated && allMated) return mated
+    if (costly && allCostly) return costly
+    return line[1] ? `${side === 'w' ? 'Black' : 'White'} does best to leave it alone.` : null
+  }
+
+  const taken = playUci(fen, line[1])
+  const next = taken && line[2] ? playUci(taken.chess.fen(), line[2]) : null
+  if (!taken || !next) return null
+  const say = (what: string) => `If ${taken.move.san}, ${next.move.san} ${what}.`
+  if (next.chess.isCheckmate()) return say('is mate')
+  if (mateAfter && mateAfter > 0) return say(`forces mate in ${mateAfter}`)
+  const soon = lineOutcome(fenBefore, line, side, SOON + 2)
+  const end = lineOutcome(fenBefore, line, side, END)
+  if (soon && end && soon.net >= 1 && end.net >= 1) return say(`wins ${describeSwap(soon.won, soon.lost)}`)
+  if (soon && end && soon.net === 0 && end.net >= 0) return say('wins the material back')
+  if (threatensMate(taken.chess, next.chess)) return say('threatens mate')
+  const stands = epAfter === undefined ? 0 : standing(epAfter)
+  return stands >= 3 ? say(`and ${side === 'w' ? 'White' : 'Black'} is ${STANDING[stands]}`) : null
+}
+
 /** How the game would stand after the second-best move, when that's worse than after the one played. */
 export function otherwise(color: Color, epAfter: number, epSecond: number): string | null {
   const to = standing(epSecond)

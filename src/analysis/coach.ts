@@ -12,6 +12,7 @@ import {
   newThreat,
   otherwise,
   sacrificed,
+  sacrificePoint,
   standingShift,
   wasHanging,
 } from './reasons'
@@ -19,7 +20,7 @@ import type { MoveClass, MoveReview } from './types'
 import { moverMate, moverWin } from './winChance'
 
 /** Raise this when the notes below change, and saved reviews get the new ones when they're opened. */
-export const NOTES_VERSION = 2
+export const NOTES_VERSION = 3
 
 export interface CoachInput {
   cls: MoveClass
@@ -89,7 +90,11 @@ export function coachText(c: CoachInput): string {
       return `${c.san} was the only legal move.`
     case 'brilliant': {
       const piece = sacrificed(c.fenAfter)
-      return `${c.san}!! A brilliant sacrifice${piece ? ` of ${piece}` : ''}${c.mateAfter && c.mateAfter > 0 ? ' that forces mate' : ''}.`
+      const mates = c.mateAfter && c.mateAfter > 0
+      const played = piece && c.replyPv ? moveOf(c) : null
+      const point = played ? sacrificePoint(c.fenBefore, [played, ...c.replyPv!], c.epAfter, c.mateAfter) : null
+      if (!piece) return `${c.san} is a brilliant sacrifice${mates ? ' that forces mate' : ''}.`
+      return `${c.san} gives up ${piece}${mates && !point ? ` and forces mate in ${c.mateAfter}` : ''}.${point ? ` ${point}` : ''}`
     }
     case 'great': {
       const rest = c.epAfter !== undefined && c.epSecond !== undefined ? otherwise(c.color, c.epAfter, c.epSecond) : null
