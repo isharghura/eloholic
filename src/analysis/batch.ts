@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import { db, saveReviews } from '../db/db'
+import { isLite } from '../engine/engine'
 import { getPool } from '../engine/pool'
 import { useSettings } from '../settings'
+import { redoDepth } from './fixStaleReview'
 import { parseGame, reviewGame } from './reviewGame'
 
 interface BatchState {
@@ -11,8 +13,11 @@ interface BatchState {
   done: number
   total: number
   error: string | null
-  /** Queue games for background review (skips games already reviewed). */
-  enqueue: (ids: string[]) => Promise<void>
+  /**
+   * Queue games for background review (skips games already reviewed). `full` reviews them as
+   * deep as opening them would, redoing a quick review, so there's nothing left to wait for.
+   */
+  enqueue: (ids: string[], opts?: { full?: boolean }) => Promise<void>
   cancel: () => void
   /** Resolves when the queue is empty. */
   waitIdle: () => Promise<void>
@@ -27,15 +32,19 @@ let running = false
 let idleWaiters: (() => void)[] = []
 const reviewedListeners = new Set<(gameId: string) => void>()
 
-/** Background review of many games at a lower depth, for stats and puzzles. */
+/** Queued games to review in full. */
+const inFull = new Set<string>()
+
+/** Background review of many games, at a lower depth unless asked for in full: for stats, puzzles and the next game. */
 export const useBatch = create<BatchState>((set, get) => {
   async function review(id: string, signal: AbortSignal) {
     const game = await db.games.get(id)
-    if (!game || (await db.analyses.get(id))) return
+    const saved = await db.analyses.get(id)
     const s = useSettings.getState()
+    const depth = inFull.delete(id) ? (saved ? redoDepth(saved, s.analysisDepth) : s.analysisDepth) : saved ? null : s.batchDepth
+    if (!game || depth === null) return
     // Single-threaded engines in parallel: far faster than one threaded engine at batch depths.
     const engine = getPool()
-    const depth = s.batchDepth
     const result = await reviewGame(
       parseGame(game.pgn),
       { engine, depth, concurrency: engine.size },
@@ -82,8 +91,17 @@ export const useBatch = create<BatchState>((set, get) => {
     done: 0,
     total: 0,
     error: null,
-    async enqueue(ids) {
-      const existing = new Set(await db.analyses.where('gameId').anyOf(ids).primaryKeys())
+    async enqueue(ids, opts) {
+      const s = useSettings.getState()
+      // The background engines are the lite ones: a full review by them would stand in for the
+      // full engine's, so with that engine the next game still gets its quick review first.
+      const full = !!opts?.full && isLite(s.engine)
+      const existing = new Set(
+        full
+          ? (await db.analyses.bulkGet(ids)).flatMap((a) => (a && redoDepth(a, s.analysisDepth) === null ? [a.gameId] : []))
+          : await db.analyses.where('gameId').anyOf(ids).primaryKeys(),
+      )
+      if (full) ids.filter((id) => !existing.has(id) && !get().active.includes(id)).forEach((id) => inFull.add(id))
       const fresh = ids.filter((id) => !existing.has(id) && !get().queue.includes(id) && !get().active.includes(id))
       if (fresh.length === 0) return
       set({ queue: [...get().queue, ...fresh], total: get().total + fresh.length, error: null })
@@ -93,6 +111,7 @@ export const useBatch = create<BatchState>((set, get) => {
       // The pool drops the searches still waiting. The few running are left to finish: they are
       // short, and stopping the pool would cut short a review the user has open, too.
       controller?.abort()
+      inFull.clear()
       set({ queue: [], done: 0, total: 0 })
     },
     onReviewed(fn) {

@@ -18,6 +18,9 @@ export function resolveFlavor(flavor: EngineFlavor): EngineFlavor {
   return flavor
 }
 
+/** The small engines, which background reviews run on whatever the setting. */
+export const isLite = (flavor: EngineFlavor) => flavor === 'lite' || flavor === 'lite-single'
+
 function workerUrl(flavor: EngineFlavor) {
   switch (flavor) {
     case 'lite':
