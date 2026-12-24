@@ -16,7 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
 
-![A guided review of Morphy's Opera Game: it stops on the mistake b5, the better move Na6 is found on a second try, and the game goes on to the brilliant Nxb5](docs/screenshots/guided-review.gif)
+![A guided review of Morphy's Opera Game: it stops on the inaccuracy b5, the better move Na6 is found on a second try, and the game goes on to the brilliant Nxb5](docs/screenshots/guided-review.gif)
 
 ## Why
 
@@ -41,8 +41,8 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 See [everything it does](docs/features.md).
 
 <p align="center">
-  <img src="docs/screenshots/summary.png" width="64%" alt="Game summary: accuracy 93.4 against 74.9, how many moves of each class each side played, and three key moments">
-  <img src="docs/screenshots/phone.png" width="27%" alt="The review on a phone, stopped on a mistake, with Retry, Best move and Continue">
+  <img src="docs/screenshots/summary.png" width="64%" alt="Game summary: accuracy 96.5 against 70.6, how many moves of each class each side played, and three key moments">
+  <img src="docs/screenshots/phone.png" width="27%" alt="The review on a phone, stopped on an inaccuracy, with Retry, Best move and Continue">
 </p>
 
 <p align="center">
