@@ -453,10 +453,15 @@ export function sacrificePoint(fenBefore: string, line: string[], epAfter?: numb
   const soon = lineOutcome(fenBefore, line, side, SOON + 2)
   const end = lineOutcome(fenBefore, line, side, END)
   if (soon && end && soon.net >= 1 && end.net >= 1) return say(`wins ${describeSwap(soon.won, soon.lost)}`)
-  if (soon && end && soon.net === 0 && end.net >= 0) return say('wins the material back')
-  if (threatensMate(taken.chess, next.chess)) return say('threatens mate')
   const stands = epAfter === undefined ? 0 : standing(epAfter)
-  return stands >= 3 ? say(`and ${side === 'w' ? 'White' : 'Black'} is ${STANDING[stands]}`) : null
+  const ahead = stands >= 3 ? `and ${side === 'w' ? 'White' : 'Black'} is ${STANDING[stands]}` : null
+  if (soon && end && soon.net === 0 && end.net >= 0) {
+    // Two rooks for a queen count as even, but the queen is the point.
+    const queen = [soon, end].every((o) => o.won.includes('q') && !o.lost.includes('q'))
+    return say(ahead ? (queen ? `wins the queen, ${ahead}` : ahead) : 'wins the material back')
+  }
+  if (threatensMate(taken.chess, next.chess)) return say('threatens mate')
+  return ahead ? say(ahead) : null
 }
 
 /** How the game would stand after the second-best move, when that's worse than after the one played. */

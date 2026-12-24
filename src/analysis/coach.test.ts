@@ -195,6 +195,9 @@ describe('what a good move does', () => {
     expect(say(give, 'Bxe6 fxe6 h3 h6')).toBe('Bxe6 gives up the bishop on e6.')
     expect(say(give, 'Bxe6 fxe6 h3 h6', { epAfter: 0.9 })).toBe('Bxe6 gives up the bishop on e6. If fxe6, h3 and White is winning.')
     expect(say(give, 'Bxe6 fxe6 h3 h6', { mateAfter: 4 })).toBe('Bxe6 gives up the bishop on e6. If fxe6, h3 forces mate in 4.')
+    // A queen for two rooks counts as even: say who is winning, too.
+    const rooks = '2r4r/3n1pk1/p3p1p1/1p1p2q1/1P1P4/2NQ4/P1P4P/4R1RK b - - 2 22'
+    expect(say(rooks, 'Rxh2+ Kxh2 Rh8+ Qh3 Rxh3+ Kxh3 Qf5+ Kh2 Qf2+ Kh3', { epAfter: 0.93 })).toBe('Rxh2+ gives up the rook on h2. If Kxh2, Rh8+ wins the queen, and Black is winning.')
     // It doesn't: show what taking would lose, when that's certain.
     expect(say('2r3k1/5ppp/8/8/3Q4/8/5PPP/3R2K1 w - - 0 30', 'Qc5 Rb8 h3 h6')).toBe('Qc5 gives up the queen on c5. If Rxc5, Rd8# is mate.')
     expect(say(give, 'Bxe6 Kf8 h3 h6')).toBe('Bxe6 gives up the bishop on e6. Black does best to leave it alone.')
