@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { demoteStaleBrilliants, refreshAccuracy } from './fixStaleReview'
+import type { PositionEval } from '../engine/types'
+import { demoteStaleBrilliants, redoDepth, refreshAccuracy } from './fixStaleReview'
 import type { MoveReview, ReviewSummary } from './types'
 
 function move(fenBefore: string, san: string, extra: Partial<MoveReview> = {}): MoveReview {
@@ -79,5 +80,32 @@ describe('refreshAccuracy', () => {
     expect(black).toBe(100)
     expect(white!).toBeGreaterThan(50)
     expect(white!).toBeLessThan(100)
+  })
+})
+
+describe('redoDepth', () => {
+  const review = (depth: number, sources: PositionEval['source'][], engine = 'lite-single') => ({
+    engine,
+    depth,
+    positions: sources.map((source): PositionEval => ({ source, depth, lines: [] })),
+  })
+
+  it('redoes a background review at full strength', () => {
+    expect(redoDepth(review(12, ['cloud', 'engine']), 16)).toBe(16)
+  })
+
+  it('leaves a full-strength review alone', () => {
+    expect(redoDepth(review(16, ['cloud', 'engine', 'terminal']), 16)).toBeNull()
+    expect(redoDepth(review(20, ['engine']), 16)).toBeNull()
+  })
+
+  it('redoes a review holding tablebase scores, never shallower than it was', () => {
+    expect(redoDepth(review(16, ['engine', 'tablebase']), 16)).toBe(16)
+    expect(redoDepth(review(20, ['engine', 'tablebase']), 16)).toBe(20)
+    expect(redoDepth(review(12, ['engine', 'tablebase']), 16)).toBe(16)
+  })
+
+  it('leaves a shared review as its sender saw it', () => {
+    expect(redoDepth(review(12, ['engine', 'tablebase'], 'shared'), 16)).toBeNull()
   })
 })

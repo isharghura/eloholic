@@ -40,3 +40,15 @@ export function refreshAccuracy(review: { positions: PositionEval[]; moves: Move
   if (!review.positions?.length || !review.moves.length) return
   review.summary.accuracy = gameAccuracy(review.positions, review.moves)
 }
+
+/**
+ * The depth to redo a saved review at when its game is opened, or null if it's fine as it is.
+ * Redone are the quick background reviews, and those holding scores from lichess's endgame
+ * tablebase: it turned some lookups down, so their labels and accuracy came out differently
+ * each time. A shared review stays as its sender saw it.
+ */
+export function redoDepth(review: { engine: string; depth: number; positions: PositionEval[] }, analysisDepth: number): number | null {
+  if (review.engine === 'shared') return null
+  const mixed = review.positions?.some((p) => p.source === 'tablebase')
+  return mixed || review.depth < analysisDepth ? Math.max(review.depth, analysisDepth) : null
+}
