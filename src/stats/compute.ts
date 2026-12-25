@@ -1,6 +1,7 @@
 import type { GameRecord, TimeClass } from '../db/db'
 import { parseClocks, sanTokens } from '../import/pgn'
 import type { Phase } from '../lib/chess'
+import { siteName, type Account } from '../settings'
 import { movesOf, type ReviewDigest } from './digest'
 
 export interface Wdl {
@@ -179,12 +180,61 @@ export function overview(games: GameRecord[]): Overview {
   return o
 }
 
-/** Rating after each game for one time class. */
-export function ratingHistory(games: GameRecord[], timeClass: TimeClass) {
-  return games
-    .filter((g) => g.timeClass === timeClass && g.rated !== false && userRating(g))
-    .sort((a, b) => a.date - b.date)
-    .map((g) => ({ date: g.date, rating: userRating(g)! }))
+export interface RatingPoint {
+  date: number
+  rating: number
+}
+
+/** One rating: an account's, in one time control. Sites rate on different scales, so two accounts never share a line. */
+export interface RatingLine {
+  owner: string
+  timeClass: TimeClass
+  /** Oldest first. */
+  history: RatingPoint[]
+}
+
+/** Every rating in these games, each with its own history. */
+export function ratingLines(games: GameRecord[]): RatingLine[] {
+  const lines = new Map<string, RatingLine>()
+  for (const g of games) {
+    const rating = userRating(g)
+    if (g.rated === false || !rating) continue
+    const key = `${g.owner}|${g.timeClass}`
+    let line = lines.get(key)
+    if (!line) lines.set(key, (line = { owner: g.owner, timeClass: g.timeClass, history: [] }))
+    line.history.push({ date: g.date, rating })
+  }
+  for (const l of lines.values()) l.history.sort((a, b) => a.date - b.date)
+  return [...lines.values()]
+}
+
+/** Games back that "lately" means for a rating. */
+export const LATELY = 30
+
+/** The rating to show first: the one played most in the last 30 rated games, or the latest of those that tie. */
+export function mainRating(lines: RatingLine[]): RatingLine | undefined {
+  const latest = lines
+    .flatMap((line) => line.history.slice(-LATELY).map((p) => ({ line, date: p.date })))
+    .sort((a, b) => b.date - a.date)
+    .slice(0, LATELY)
+  // Counted newest first, so on a tie the rating played last is kept.
+  const counts = new Map<RatingLine, number>()
+  for (const { line } of latest) counts.set(line, (counts.get(line) ?? 0) + 1)
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0]
+}
+
+/** How much a rating moved over its last 30 games, or over all of them when there are fewer. */
+export function ratingChange(history: RatingPoint[]): { by: number; games: number } | null {
+  const games = Math.min(LATELY, history.length - 1)
+  return games > 0 ? { by: history[history.length - 1].rating - history[history.length - 1 - games].rating, games } : null
+}
+
+/** What to call an account among `owners`: its site, or its username when another account is on the same site. */
+export function accountName(owner: string, owners: string[]): string {
+  const [platform, username] = owner.split(':')
+  if (platform !== 'chesscom' && platform !== 'lichess') return ''
+  const sameSite = new Set(owners.filter((o) => o.startsWith(`${platform}:`)))
+  return sameSite.size > 1 ? username : siteName(platform as Account['platform'])
 }
 
 export interface MistakeProfile {

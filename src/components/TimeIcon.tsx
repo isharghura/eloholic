@@ -27,3 +27,18 @@ export function TimeIcon({ timeClass, bot, className }: { timeClass: TimeClass; 
   const Icon = bot ? Bot : timeClass === 'unknown' ? null : ICONS[timeClass]
   return Icon && <Icon className={className} aria-hidden />
 }
+
+/** A dropdown of time controls, with the chosen one's icon in it. `className` places the whole thing. */
+export function TimeSelect({ timeClass, className = '', ...select }: { timeClass: TimeClass | 'all' } & React.ComponentProps<'select'>) {
+  const icon = timeClass !== 'all' && timeClass !== 'unknown'
+  return (
+    <span className={`relative inline-flex min-w-0 ${className}`}>
+      {icon && (
+        <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center">
+          <TimeIcon timeClass={timeClass} className="h-4 w-4" />
+        </span>
+      )}
+      <select {...select} className={`input w-full min-w-0 ${icon ? 'pl-8' : ''}`} />
+    </span>
+  )
+}

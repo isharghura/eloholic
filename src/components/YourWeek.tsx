@@ -11,6 +11,7 @@ import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
 import { ShareWeekButton } from './ShareWeek'
 import { MiniBoard } from './statsVisuals'
+import { TimeIcon } from './TimeIcon'
 
 const mineOf = remember(myGames)
 
@@ -56,7 +57,7 @@ export function YourWeek({ alone }: { alone?: boolean }) {
         <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
           <Stat label={`${r.games === 1 ? 'game' : 'games'}, ${r.wdl.win} won`} value={String(r.games)} />
           {r.accuracy !== null && <Stat label="accuracy" value={`${r.accuracy.toFixed(0)}%`} change={r.prev.accuracy === null ? null : r.accuracy - r.prev.accuracy} />}
-          {r.rating && <Stat label={`${r.rating.timeClass} rating`} value={String(r.rating.to)} change={r.rating.to - r.rating.from} />}
+          {r.rating && <Stat icon={<TimeIcon timeClass={r.rating.timeClass} className="h-4 w-4 shrink-0" />} label={`${r.rating.timeClass} rating`} value={String(r.rating.to)} change={r.rating.to - r.rating.from} />}
           {r.puzzlesSolved > 0 && <Stat label={r.puzzlesSolved === 1 ? 'puzzle solved' : 'puzzles solved'} value={String(r.puzzlesSolved)} />}
           {r.bestMove && (
             <Link to={`/review/${encodeURIComponent(r.bestMove.gameId)}?ply=${r.bestMove.ply}`} className="flex items-center gap-3 rounded-lg hover:opacity-80">
@@ -80,7 +81,7 @@ export function YourWeek({ alone }: { alone?: boolean }) {
 }
 
 /** `change`: against last week, shown once it rounds to something. */
-function Stat(props: { label: string; value: string; change?: number | null }) {
+function Stat(props: { icon?: React.ReactNode; label: string; value: string; change?: number | null }) {
   const d = Math.round(props.change ?? 0)
   return (
     <div>
@@ -93,7 +94,10 @@ function Stat(props: { label: string; value: string; change?: number | null }) {
           </span>
         )}
       </div>
-      <div className="text-sm text-muted first-letter:uppercase">{props.label}</div>
+      <div className="flex items-center gap-1.5 text-sm text-muted">
+        {props.icon}
+        <span className="inline-block first-letter:uppercase">{props.label}</span>
+      </div>
     </div>
   )
 }

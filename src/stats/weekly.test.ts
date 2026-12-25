@@ -64,4 +64,11 @@ describe('weeklyReport', () => {
     expect(r.bestMove).toMatchObject({ san: 'Qxh7+', cls: 'brilliant', gameId: g2.id, uci: 'e2e4', fenBefore: START })
     expect(r.mistakesByPhase).toEqual({ phase: 'endgame', count: 1 })
   })
+
+  it('compares one account with itself when the week switches site', () => {
+    const now = new Date(2026, 11, 16, 12).getTime()
+    const on = (day: number, owner: string, rating: number) => game({ owner, date: new Date(2026, 11, day, 10).getTime(), white: { name: 'me', rating } })
+    const games = [on(8, 'chesscom:me', 1100), on(11, 'lichess:me', 1720), on(14, 'chesscom:me', 1110), on(15, 'chesscom:me', 1123), on(16, 'lichess:me', 1700)]
+    expect(weeklyReport({ now, games, analyses: new Map() }).rating).toEqual({ timeClass: 'blitz', from: 1100, to: 1123 })
+  })
 })
