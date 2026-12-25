@@ -396,6 +396,13 @@ function AccountsSettings() {
           Add account
         </button>
       )}
+      {/* Phones' browsers don't take it. */}
+      <p className="text-sm text-muted max-lg:hidden">
+        <a className="underline" href="https://github.com/isharghura/eloholic/blob/main/docs/extension.md" target="_blank" rel="noreferrer" onClick={() => track('extension_link_opened')}>
+          The browser extension
+        </a>{' '}
+        adds a Review button to your games on chess.com and lichess.
+      </p>
     </Section>
   )
 }

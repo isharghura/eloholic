@@ -55,6 +55,16 @@ export default function Home() {
 /** First visit: the username box, beside a real reviewed game to play through. */
 function Welcome() {
   const [pgnOpen, setPgnOpen] = useState(false)
+  const navigate = useNavigate()
+  // What they came for: their newest game, reviewed. Going back from it leads to all of them.
+  const openNewest = async (a: Account) => {
+    const games = await db.games.where('owner').equals(ownerKey(a.platform, a.username)).sortBy('date')
+    const newest = games.at(-1)
+    // Not if they've gone to look at something else while it imported.
+    if (!newest || window.location.pathname !== '/') return
+    track('first_game_opened')
+    navigate(`/review/${encodeURIComponent(newest.id)}`)
+  }
   return (
     <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-10 p-4 pt-8 pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,min(30rem,calc(100dvh-15rem)))] lg:items-center lg:pt-10">
       <div className="space-y-6">
@@ -62,7 +72,7 @@ function Welcome() {
           <h1 className="text-4xl leading-[1.08] font-semibold sm:text-5xl">Review every game you play, free.</h1>
           <p className="max-w-lg text-lg text-muted">See each mistake, find the better move, then practise it. No account and no daily limit.</p>
         </div>
-        <AccountForm />
+        <AccountForm onDone={openNewest} />
         {pgnOpen ? (
           <PgnForm />
         ) : (

@@ -33,6 +33,8 @@ export interface GuideActions {
   onTryAgain: () => void
   onContinue: () => void
   onSummary: () => void
+  /** Goes over the moves you got wrong, when there are any. */
+  onRetryMistakes?: () => void
   onExit: () => void
   /** Plays the line on the board (found, best or why) a move at a time, or pauses it. */
   onPlayLine: () => void
@@ -258,12 +260,17 @@ export function GuidedActions(props: GuideProps & { compact?: boolean }) {
     case 'done':
       return (
         <Buttons>
-          <button className={`${props.onNextGame ? 'btn-ghost' : 'btn-primary'} flex-1`} onClick={props.onSummary}>
-            Back to summary
+          <button className={`${props.onNextGame || props.onRetryMistakes ? 'btn-ghost' : 'btn-primary'} flex-1`} onClick={props.onSummary}>
+            Summary
           </button>
           {props.onNextGame && (
-            <button className="btn-primary flex-1" onClick={props.onNextGame}>
+            <button className={`${props.onRetryMistakes ? 'btn-ghost' : 'btn-primary'} flex-1`} onClick={props.onNextGame}>
               Next game
+            </button>
+          )}
+          {props.onRetryMistakes && (
+            <button className="btn-primary flex-1" onClick={props.onRetryMistakes}>
+              Retry mistakes
             </button>
           )}
         </Buttons>
