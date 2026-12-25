@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { findLateGames, monthSettled, type ChesscomGame } from './chesscom'
+import { convertChesscomGame, findLateGames, monthSettled, type ChesscomGame } from './chesscom'
 
 const API = 'https://api.chess.com/pub/player'
 const at = (s: string) => Date.parse(`${s}Z`)
@@ -107,4 +107,177 @@ it('counts a month as settled two days after it ends', () => {
   expect(monthSettled(dec, at('2026-12-31T23:00:00'))).toBe(false)
   expect(monthSettled(dec, at('2027-01-02T12:00:00'))).toBe(false)
   expect(monthSettled(dec, at('2027-01-03T00:00:01'))).toBe(true)
+})
+
+describe('convertChesscomGame', () => {
+  const SAMPLE_PGN = '[Event "Live Chess"]\n[White "Alice"]\n[Black "Bob"]\n[ECO "C20"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n'
+  const END_TIME = 1_798_000_000
+
+  function makeGame(overrides: Partial<ChesscomGame> = {}): ChesscomGame {
+    return {
+      url: 'https://www.chess.com/game/live/100001',
+      pgn: SAMPLE_PGN,
+      time_control: '600',
+      time_class: 'rapid',
+      end_time: END_TIME,
+      rated: true,
+      rules: 'chess',
+      accuracies: { white: 88.5, black: 74.2 },
+      white: { username: 'Alice', rating: 1500, result: 'win' },
+      black: { username: 'Bob', rating: 1480, result: 'resigned' },
+      ...overrides,
+    }
+  }
+
+  it.each([
+    {
+      label: 'white win',
+      user: 'alice',
+      whiteResult: 'win',
+      blackResult: 'resigned',
+      expected: { result: '1-0', userColor: 'white', userResult: 'win' },
+    },
+    {
+      label: 'white loss',
+      user: 'alice',
+      whiteResult: 'checkmated',
+      blackResult: 'win',
+      expected: { result: '0-1', userColor: 'white', userResult: 'loss' },
+    },
+    {
+      label: 'white draw',
+      user: 'alice',
+      whiteResult: 'agreed',
+      blackResult: 'agreed',
+      expected: { result: '1/2-1/2', userColor: 'white', userResult: 'draw' },
+    },
+    {
+      label: 'black win',
+      user: 'bob',
+      whiteResult: 'timeout',
+      blackResult: 'win',
+      expected: { result: '0-1', userColor: 'black', userResult: 'win' },
+    },
+    {
+      label: 'black loss',
+      user: 'bob',
+      whiteResult: 'win',
+      blackResult: 'abandoned',
+      expected: { result: '1-0', userColor: 'black', userResult: 'loss' },
+    },
+    {
+      label: 'black draw',
+      user: 'bob',
+      whiteResult: 'stalemate',
+      blackResult: 'stalemate',
+      expected: { result: '1/2-1/2', userColor: 'black', userResult: 'draw' },
+    },
+  ])('records $label with the right result and perspective', ({ user, whiteResult, blackResult, expected }) => {
+    const g = makeGame({
+      white: { username: 'Alice', rating: 1500, result: whiteResult },
+      black: { username: 'Bob', rating: 1480, result: blackResult },
+    })
+    expect(convertChesscomGame(g, user)).toMatchObject(expected)
+  })
+
+  it.each([
+    ['checkmated', 'checkmate'],
+    ['resigned', 'resignation'],
+    ['timeout', 'time'],
+    ['abandoned', 'abandoned'],
+  ])('maps decisive ending %s to %s regardless of winner', (loserResult, expected) => {
+    const whiteWins = makeGame({
+      white: { username: 'Alice', rating: 1500, result: 'win' },
+      black: { username: 'Bob', rating: 1480, result: loserResult },
+    })
+    const blackWins = makeGame({
+      white: { username: 'Alice', rating: 1500, result: loserResult },
+      black: { username: 'Bob', rating: 1480, result: 'win' },
+    })
+    expect(convertChesscomGame(whiteWins, 'alice')?.termination).toBe(expected)
+    expect(convertChesscomGame(blackWins, 'alice')?.termination).toBe(expected)
+  })
+
+  it.each([
+    ['agreed', 'agreement'],
+    ['repetition', 'repetition'],
+    ['stalemate', 'stalemate'],
+    ['insufficient', 'insufficient material'],
+    ['50move', '50-move rule'],
+    ['timevsinsufficient', 'time vs insufficient material'],
+  ])('maps draw ending %s to %s', (drawResult, expected) => {
+    const g = makeGame({
+      white: { username: 'Alice', rating: 1500, result: drawResult },
+      black: { username: 'Bob', rating: 1480, result: drawResult },
+    })
+    const record = convertChesscomGame(g, 'alice')
+    expect(record?.result).toBe('1/2-1/2')
+    expect(record?.userResult).toBe('draw')
+    expect(record?.termination).toBe(expected)
+  })
+
+  it('passes through unknown result codes and uses * when no outcome matches', () => {
+    const g = makeGame({
+      white: { username: 'Alice', rating: 1500, result: 'kingofthehill' },
+      black: { username: 'Bob', rating: 1480, result: 'kingofthehill' },
+    })
+    const record = convertChesscomGame(g, 'alice')
+    expect(record?.result).toBe('*')
+    expect(record?.termination).toBe('kingofthehill')
+  })
+
+  it('matches usernames regardless of letter case', () => {
+    const asWhite = convertChesscomGame(makeGame(), 'aLiCe')
+    expect(asWhite).toMatchObject({
+      id: 'chesscom:100001',
+      owner: 'chesscom:alice',
+      userColor: 'white',
+      userResult: 'win',
+      white: { name: 'Alice', rating: 1500 },
+      black: { name: 'Bob', rating: 1480 },
+    })
+
+    const asBlack = convertChesscomGame(makeGame(), 'BOB')
+    expect(asBlack).toMatchObject({
+      id: 'chesscom:100001',
+      owner: 'chesscom:bob',
+      userColor: 'black',
+      userResult: 'loss',
+    })
+  })
+
+  it('leaves userColor and userResult undefined when the username did not play', () => {
+    const record = convertChesscomGame(makeGame(), 'charlie')
+    expect(record?.userColor).toBeUndefined()
+    expect(record?.userResult).toBeUndefined()
+  })
+
+  it('populates record metadata and namespaces friend imports separately', () => {
+    const own = convertChesscomGame(makeGame(), 'Alice')
+    expect(own).toMatchObject({
+      id: 'chesscom:100001',
+      platform: 'chesscom',
+      owner: 'chesscom:alice',
+      url: 'https://www.chess.com/game/live/100001',
+      timeClass: 'rapid',
+      timeControl: '600',
+      rated: true,
+      date: END_TIME * 1000,
+      eco: 'C20',
+      pgn: SAMPLE_PGN,
+      plies: 4,
+      platformAccuracy: { white: 88.5, black: 74.2 },
+    })
+
+    const friend = convertChesscomGame(makeGame(), 'Bob', true)
+    expect(friend?.owner).toBe('friend:chesscom:bob')
+    expect(friend?.id).toBe('friend:chesscom:bob:100001')
+  })
+
+  it('returns null for chess variants and games without a PGN', () => {
+    expect(convertChesscomGame(makeGame({ rules: 'chess960' }), 'alice')).toBeNull()
+    expect(convertChesscomGame(makeGame({ rules: 'bughouse' }), 'alice')).toBeNull()
+    expect(convertChesscomGame(makeGame({ pgn: undefined }), 'alice')).toBeNull()
+    expect(convertChesscomGame(makeGame({ pgn: '' }), 'alice')).toBeNull()
+  })
 })
