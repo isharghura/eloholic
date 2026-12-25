@@ -1,3 +1,4 @@
+import type { PositionEval } from '../engine/types'
 import type { MoveClass, MoveReview } from './types'
 
 /** Moves the guided review stops on. */
@@ -23,6 +24,16 @@ export function isStop(reviews: readonly MoveReview[], ply: number, color: 'w' |
 export function nextStop(reviews: readonly MoveReview[], ply: number, color: 'w' | 'b' | null): number | null {
   for (let p = ply + 1; p <= reviews.length; p++) if (isStop(reviews, p, color)) return p
   return null
+}
+
+/**
+ * The opponent's best reply to a bad move (UCI), which shows what was wrong with it. Only for the
+ * user's own moves: after the opponent's, the reply is the user's next move, still theirs to find.
+ */
+export function replyToBadMove(review: MoveReview | undefined, after: PositionEval | undefined, color: 'w' | 'b' | null): string | undefined {
+  if (!review || !RETRY_STOP_CLASSES.has(review.cls) || (color !== null && review.color !== color)) return undefined
+  // The engine has no move to give once the game is over.
+  return after?.lines[0]?.move || undefined
 }
 
 /**

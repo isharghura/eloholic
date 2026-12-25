@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStop, leftGame, nextStop, retryVerdict, whyBest, withoutAnswer } from './guided'
+import { isStop, leftGame, nextStop, replyToBadMove, retryVerdict, whyBest, withoutAnswer } from './guided'
 import type { MoveClass, MoveReview } from './types'
 
 const moves = (classes: MoveClass[]): MoveReview[] =>
@@ -28,6 +28,27 @@ describe('guided review stops', () => {
     expect(isStop(game, 3, 'w')).toBe(false)
     expect(isStop(game, 0, 'w')).toBe(false)
     expect(isStop(game, 99, 'w')).toBe(false)
+  })
+})
+
+describe('the reply to a bad move', () => {
+  const [good, blunder, inaccuracy] = moves(['good', 'blunder', 'inaccuracy'])
+  const after = { depth: 16, source: 'engine' as const, lines: [{ move: 'd8h4', pv: ['d8h4'], cp: -300 }] }
+
+  it('is the engine’s move after any of your bad moves', () => {
+    expect(replyToBadMove(blunder, after, 'b')).toBe('d8h4')
+    expect(replyToBadMove(inaccuracy, after, 'w')).toBe('d8h4')
+    expect(replyToBadMove(good, after, 'w')).toBeUndefined()
+  })
+
+  it('leaves out the opponent’s moves, whose best reply is yours to find', () => {
+    expect(replyToBadMove(blunder, after, 'w')).toBeUndefined()
+    expect(replyToBadMove(blunder, after, null)).toBe('d8h4')
+  })
+
+  it('has nothing to show without a score or once the game is over', () => {
+    expect(replyToBadMove(blunder, undefined, 'b')).toBeUndefined()
+    expect(replyToBadMove(blunder, { depth: 0, source: 'terminal', lines: [{ move: '', pv: [], mate: 0 }] }, 'b')).toBeUndefined()
   })
 })
 
