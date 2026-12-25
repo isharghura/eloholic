@@ -88,7 +88,8 @@ export function gameFromPgn(pgn: string): GameRecord {
   const sans = chess.history()
   if (sans.length === 0) throw new Error('No moves found in that PGN')
   const result = (['1-0', '0-1', '1/2-1/2'].includes(h.Result) ? h.Result : '*') as GameRecord['result']
-  const date = pgnDate(h) ?? Date.now()
+  // Never later than now: chess.com can date a bot game by the UTC day alone, which may be tomorrow here.
+  const date = Math.min(pgnDate(h) ?? Infinity, Date.now())
   const opening = openingFromSans(sans, h.FEN)
   return {
     id: `pgn:${hash(pgn)}`,

@@ -10,7 +10,14 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
+  "minimum_chrome_version": "111",
   "content_scripts": [
+    {
+      "matches": ["https://www.chess.com/*"],
+      "js": ["page.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
     {
       "matches": ["https://www.chess.com/*", "https://lichess.org/*"],
       "js": ["content.js"],
@@ -26,7 +33,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "extension@eloholic.pages.dev",
-      "strict_min_version": "121.0"
+      "strict_min_version": "128.0"
     }
   }
 }

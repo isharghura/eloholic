@@ -3,13 +3,15 @@ import { loadBook } from '../openings/book'
 import type { Account } from '../settings'
 import { convertChesscomGame, fetchChesscomGame } from './chesscom'
 import { convertLichessGame, fetchLichessGame, lichessPlayers } from './lichess'
+import { savePastedGame } from './pasted'
 
 /**
  * Open one chess.com or lichess game by its id, as the browser extension's
  * "Review on Eloholic" button asks: from this browser if it's already here,
- * otherwise from the site. The game is yours (counts in your stats) only when
- * one of its players is one of your accounts; anyone else's game is kept like
- * a pasted PGN.
+ * otherwise from the site. chess.com's API leaves out games against its bots
+ * (`computer-<id>`), so for those the button sends the PGN from the page. The game
+ * is yours (counts in your stats) only when one of its players is one of your
+ * accounts; anyone else's game is kept like a pasted PGN.
  */
 export type OpenSite = 'chesscom' | 'lichess'
 
@@ -23,10 +25,19 @@ const lower = (s: string) => s.trim().toLowerCase()
 export async function openGame(
   site: OpenSite,
   id: string,
-  opts: { players?: string[]; accounts: Account[]; lichessToken?: string; signal?: AbortSignal },
-): Promise<{ game: GameRecord; from: 'here' | 'site' }> {
+  opts: { players?: string[]; pgn?: string; accounts: Account[]; lichessToken?: string; signal?: AbortSignal },
+): Promise<{ game: GameRecord; from: 'here' | 'site' | 'page' }> {
   const here = await db.games.get(`${site}:${id}`)
   if (here) return { game: here, from: 'here' }
+
+  if (id.startsWith('computer-')) {
+    if (!opts.pgn) throw new Error("chess.com doesn't share games against its bots. Paste the game's PGN on the Games page instead.")
+    // The PGN has no link, or one with another id, depending on the page it came from. It also
+    // ends with a note to chess.com's own board on how to show the winner.
+    const link = `[Link "https://www.chess.com/game/computer/${id.slice('computer-'.length)}"]\n`
+    const pgn = link + opts.pgn.replace(/^\[Link .*\n/m, '').replace(/\{\[%c_effect[^}]*\}/, '')
+    return { game: await savePastedGame(pgn, opts.accounts), from: 'page' }
+  }
 
   await loadBook()
   const mine = new Set(opts.accounts.filter((a) => a.platform === site).map((a) => lower(a.username)))
