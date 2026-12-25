@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useImport } from '../import/importStore'
 import { useIsSaved } from '../import/useIsSaved'
+import { scrollBehavior } from '../lib/motion'
 import { siteName, type Account } from '../settings'
 
 const PLATFORM_KEY = 'home-platform'
@@ -37,7 +38,7 @@ export function AccountForm({
 
   useEffect(() => {
     if (!autoFocus) return
-    formRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    formRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
     inputRef.current?.focus({ preventScroll: true })
   }, [autoFocus])
 

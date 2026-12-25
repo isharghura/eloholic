@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { db } from '../db/db'
 import { gameFromPgn } from '../import/pgn'
 import { track } from '../lib/analytics'
+import { scrollBehavior } from '../lib/motion'
 import { loadBook } from '../openings/book'
 
 /** Paste a game's PGN to review it. */
@@ -12,7 +13,7 @@ export function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
   // Opened from a link: bring it on screen, not below the fold.
   useEffect(() => {
     if (!autoFocus) return
-    boxRef.current?.closest('.card')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    boxRef.current?.closest('.card')?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
     boxRef.current?.focus({ preventScroll: true })
   }, [autoFocus])
   const [pgn, setPgn] = useState('')
