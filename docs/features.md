@@ -18,11 +18,7 @@
   - For the move just played: "38% of 1180-rated players would play Nxe5 here; the best move is found by 46%". This tells you whether a mistake was a common one, and how hard the right move was to find.
   - Ratings: the game's own, or any from 600 to 2800.
   - Model: Small (10.8 MB) or Large (45.8 MB), downloaded once on first use.
-- **AI coach (Claude Code)**:
-  - A Coach tab in every game review. Ask about any move ("why was this bad?", "what's the plan?") and the coach answers in plain words while drawing arrows and circles on the board, playing out lines, and checking them with Stockfish and Maia.
-  - **Live coaching**: step through your game and the coach comments on each important move as you land on it.
-  - "What's my playstyle?" reads your stats and gives you a (fun) profile.
-  - It runs on **your own Claude plan through Claude Code** on your computer, so there's no API key. See [The coach](coach.md).
+- **Any AI chat**: Copy for an AI chat, in the review's ⋯ menu, copies the game, its review and the position on the board as text to paste into ChatGPT, Gemini or any other.
 - **Play a human-like bot**, from the Games page or from any position in a review:
   - **Play from here vs a bot**, in the review's ⋯ menu, plays on from the position on the board, side lines included. You take the side at the bottom, against a bot at your rating in that game. It's saved to your games only if you review it.
   - Pick a rating (600–2600) and the bot plays the moves real players at that rating tend to play, mistakes included. It samples from Maia-3's predictions.
@@ -52,4 +48,4 @@
   - Openings you share and the ones only one of you plays.
   - Your head-to-head record.
 - **Share links**: one click copies a link to the review, opened at the current move. The game and its evaluations are compressed into the link's `#fragment` (under 1 KB for a typical game), so nothing is uploaded. The recipient sees exactly the same classifications without re-running the engine.
-- **Data**: works offline once loaded, except for importing games, lichess puzzles, the coach and the first download of the Maia model. Backup export and import.
+- **Data**: works offline once loaded, except for importing games, lichess puzzles and the first download of the Maia model. Backup export and import.

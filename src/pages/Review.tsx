@@ -31,10 +31,8 @@ import { NavButton } from '../components/NavButton'
 import { PlayerAvatar } from '../components/PlayerAvatar'
 import { PlayerFlag } from '../components/PlayerFlag'
 import { playerPlatform, usePlayerProfile } from '../import/useProfile'
-import { CoachPanel } from '../components/CoachPanel'
-import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
-import { gamePrompt } from '../coach/prompt'
-import { ArrowLeft, ArrowUpDown, Bot, ChevronLeft, ChevronRight, List, MessageCircle, Play, Redo2, StepForward, Undo2, X } from 'lucide-react'
+import { gamePrompt } from '../share/prompt'
+import { ArrowLeft, ArrowUpDown, Bot, ChevronLeft, ChevronRight, List, Play, Redo2, StepForward, Undo2, X } from 'lucide-react'
 import { db, saveReviews, type AnalysisRecord, type GameRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
 import { isLite } from '../engine/engine'
@@ -160,7 +158,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const [error, setError] = useState<string | null>(null)
   const [liveOn, setLiveOn] = useState(true)
   const [humanPick, setHumanPick] = useState<{ fen: string; uci: string } | null>(null)
-  const [tab, setTab] = useState<'review' | 'moves' | 'coach'>('review')
+  const [tab, setTab] = useState<'review' | 'moves'>('review')
   /** The guided review: playing the game, or stopped at one of your moves (`stop`), or finished. */
   const [walk, setWalk] = useState<{ playing: boolean; stop: number | null; done: boolean } | null>(null)
   /** "Retry your mistakes": the plies to retry, and which one is up. */
@@ -486,40 +484,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     setLineTry({ prev: variation, moves })
   }
 
-  // ---- Coach ----
-  const thread = `game:${game.id}`
-  const coachBoard = useRef<CoachBoard | null>(null)
-  useEffect(() => {
-    coachBoard.current = {
-      game,
-      parsed,
-      reviews,
-      summary: savedAnalysis?.summary,
-      progress,
-      positions,
-      ply,
-      fen,
-      variation: variation ? { basePly: variation.basePly, sans: variation.moves.map((m) => m.san), idx: variation.idx } : null,
-      liveLines: live.lines,
-      goto: (p) => goto(p),
-      showLine: (basePly, uci) => {
-        const c = new Chess(parsed.fens[basePly])
-        const moves: VarMove[] = []
-        for (const u of uci) {
-          const mv = c.move(parseUci(u))
-          moves.push({ uci: u, san: mv.san, fen: c.fen(), from: mv.from, to: mv.to })
-        }
-        setPly(basePly)
-        setVariation({ basePly, moves, idx: moves.length })
-        playSound(soundForSan(moves[moves.length - 1].san))
-      },
-    }
-  })
-  const coachShapes = useBoardCoach(coachBoard, thread, game.id, { ply, fen, onVariation: !!variation, reviewed: !!reviews })
-  const coachContext = () => (coachBoard.current ? boardContext(coachBoard.current) : '')
-  const coachPrompt = () => (coachBoard.current ? gamePrompt(coachBoard.current) : '')
-  const where = variation ? 'in this side line' : ply === 0 ? 'at the start' : `after ${Math.ceil(ply / 2)}${ply % 2 ? '.' : '...'} ${parsed.moves[ply - 1].san}`
-
   // ---- Guided review and retries ----
   const retryQueue = useMemo(() => mistakesIn(reviews ?? [], myColor), [reviews, myColor])
 
@@ -760,17 +724,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const showsReply = !retry && !(offGame && settings.showBestArrow) && !linePlaying && !walk?.playing && mistakeIn === null
   const badMoveReply = showsReply ? replyToBadMove(review, storedEval ?? lineEval, myColor) : undefined
   const punishing = retry ? (variation?.idx === 1 ? replyUci : undefined) : badMoveReply
-  if (settings.showReplyArrow && punishing && (retry || !coachShapes.length)) {
+  if (settings.showReplyArrow && punishing) {
     const r = parseUci(punishing)
-    shapes.push({ orig: r.from as Key, dest: r.to as Key, brush: 'coach-red' })
+    shapes.push({ orig: r.from as Key, dest: r.to as Key, brush: 'reply' })
   }
   // The live engine draws the best move; before it has one, the eval the line's last move was graded with.
   const arrowSource = live.lines[0]?.pv?.[0] ? live.lines : (lineEval?.lines ?? [])
   // A try being graded waits for its verdict, which has an arrow of its own if it falls short.
   const showBestMove = offGame && !linePlaying && !punishing && !(tried && !triedVerdict)
-  // The coach's drawings replace the engine arrow while they are up.
-  if (coachShapes.length && !retry) shapes.push(...coachShapes)
-  else if (settings.showBestArrow && showBestMove && arrowSource[0]?.pv?.[0]) {
+  if (settings.showBestArrow && showBestMove && arrowSource[0]?.pv?.[0]) {
     const b = parseUci(arrowSource[0].pv[0])
     shapes.push({ orig: b.from as Key, dest: b.to as Key, brush: 'best' })
   }
@@ -885,9 +847,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const guidePanel = guideProps ? <GuidedPanel {...guideProps} /> : null
 
   // Enter goes on to the next moment: from a stop or a retry, the summary, or a move of the game.
-  // Your own line, the coach and the end of the review leave the key alone.
+  // Your own line and the end of the review leave the key alone.
   let nextMoment: (() => void) | null = null
-  if (tab !== 'coach' && reviews) {
+  if (reviews) {
     if (guideView) nextMoment = guideView.kind === 'done' ? null : continueGuide
     else if (!variation && ply < n) nextMoment = refining ? null : ply === 0 ? startWalk : reviewFromHere
   }
@@ -918,10 +880,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   })
 
   // ---- Phones: a top bar with the way back, and the review's buttons in a footer ----
-  const openTab = (t: 'moves' | 'coach') => {
-    if (t === 'coach' && tab !== 'coach') track('coach_opened')
-    setTab(t)
-  }
   /** The phone's sheet covers the board, so picking a move or line in it closes it. */
   const closeSheet = useCallback(() => {
     if (!window.matchMedia('(min-width: 1024px)').matches) setTab('review')
@@ -947,14 +905,25 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const at = new URLSearchParams({ ply: String(variation ? variation.basePly : ply), o: orientation[0] })
     navigate(playFromHere({ fen, color: orientation, rating: game.userColor && game[game.userColor].rating, back: `/review/${encodeURIComponent(game.id)}?${at}` }))
   }
+  /** The game, its review and the position on the board, as text for any AI chat. */
+  const aiPrompt = () =>
+    gamePrompt({
+      game,
+      parsed,
+      reviews,
+      summary: savedAnalysis?.summary,
+      positions,
+      ply,
+      fen,
+      variation: variation ? { basePly: variation.basePly, sans: variation.moves.map((m) => m.san), idx: variation.idx } : null,
+    })
   const menu: MenuItem[] = [
     { label: 'Flip board', icon: ArrowUpDown, onClick: () => setOrientation((o) => (o === 'white' ? 'black' : 'white')) },
     ...(chess.isGameOver() ? [] : [{ label: 'Play from here vs a bot', icon: Bot, onClick: playOn }]),
     ...(nextGame ? [{ label: `Next game: ${opponentLabel(nextGame)}`, icon: StepForward, onClick: goNext }] : []),
-    { label: 'Moves and engine lines', icon: List, onClick: () => openTab('moves'), phoneOnly: true },
-    { label: 'Ask the coach', icon: MessageCircle, onClick: () => openTab('coach'), phoneOnly: true },
+    { label: 'Moves and engine lines', icon: List, onClick: () => setTab('moves'), phoneOnly: true },
   ]
-  const reviewMenu = <ReviewMenu items={menu} game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} />
+  const reviewMenu = <ReviewMenu items={menu} game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} aiPrompt={aiPrompt} />
   const finishingTitle = refining
     ? `${
         savedAnalysis.depth < settings.analysisDepth
@@ -1085,7 +1054,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       ))}
     </div>
   )
-  // Phones show one thing at a time: the summary, the board, or a sheet with the moves or the coach.
+  // Phones show one thing at a time: the summary, the board, or a sheet with the moves.
   const phoneSheet = tab !== 'review'
   const phoneSummary = !phoneSheet && !!summary && ply === 0 && !variation && !guideProps
   // The summary beside the board has both players' accuracy and rating, so the bars leave them out.
@@ -1199,7 +1168,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       </div>
 
       {/* Side panel */}
-      {/* Phones: the summary is a page of its own; Moves and Coach open from the ⋯ menu as a sheet over it. */}
+      {/* Phones: the summary is a page of its own; the moves open from the ⋯ menu as a sheet over it. */}
       <div
         className={`lg:card flex flex-col overflow-hidden lg:h-[calc(100dvh-110px)] ${
           phoneSheet
@@ -1211,20 +1180,17 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       >
         {phoneSheet && (
           <div className="-order-2 flex h-11 shrink-0 items-center justify-between border-b border-black/5 pl-4 pr-1 lg:hidden dark:border-white/5">
-            <h2 className="text-base">{tab === 'coach' ? 'Coach' : 'Moves'}</h2>
+            <h2 className="text-base">Moves</h2>
             <button className="flex h-10 w-10 items-center justify-center" onClick={() => setTab('review')} aria-label="Close">
               <X className="h-5 w-5" aria-hidden />
             </button>
           </div>
         )}
         <div className="hidden border-b border-black/5 lg:flex dark:border-white/5">
-          {(['review', 'moves', 'coach'] as const).map((t) => (
+          {(['review', 'moves'] as const).map((t) => (
             <button
               key={t}
-              onClick={() => {
-                if (t === 'coach' && tab !== 'coach') track('coach_opened')
-                setTab(t)
-              }}
+              onClick={() => setTab(t)}
               className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold capitalize ${tab === t ? 'border-b-2 border-accent' : 'text-muted'}`}
             >
               {t}
@@ -1233,10 +1199,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           <div className="flex items-center pr-1">{reviewMenu}</div>
         </div>
 
-        {tab === 'coach' ? (
-          <CoachPanel thread={thread} context={coachContext} where={where} prompt={coachPrompt} />
-        ) : (
-        <>
         {/* The guided review sits above the scrolling part: the move list scrolls to keep up with
             autoplay, and would otherwise carry the Pause button with it. */}
         {guidePanel && <div className="hidden border-b border-black/5 p-4 pb-3 lg:block dark:border-white/5">{guidePanel}</div>}
@@ -1402,8 +1364,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             </>
           )}
         </div>
-        )}
-        </>
         )}
       </div>
     </div>

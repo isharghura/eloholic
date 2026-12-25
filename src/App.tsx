@@ -8,7 +8,6 @@ import Home from './pages/Home'
 import { useSettings } from './settings'
 import { applyBoardStyle } from './theme/boards'
 import { unlockAudio } from './theme/sound'
-import { CoachAppLink } from './coach/AppLink'
 import { PageError } from './components/PageError'
 import { notePage } from './lib/backTo'
 import { loadPage } from './lib/loadPage'
@@ -270,7 +269,6 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <CoachAppLink />
       <Header />
       <Main>
       <Suspense fallback={<div className="p-8 text-muted">Loading…</div>}>

@@ -43,7 +43,7 @@ React and TypeScript, built with Vite and styled with Tailwind CSS. Stockfish ru
 | `src/play/` | The Maia bot: move sampling, think time, results and saved games |
 | `src/puzzles/` | Puzzle generation from your games, lichess opening puzzles |
 | `src/db/` | Dexie (IndexedDB) schema, export and import |
-| `src/coach/`, `coach/` | Coach client and board tools in the app; the local bridge and MCP server that run Claude Code |
+| `src/share/` | Review links, and a game as text for an AI chat |
 
 ## Before you open a pull request
 

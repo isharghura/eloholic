@@ -7,7 +7,6 @@
 <p align="center">
   <a href="https://eloholic.pages.dev"><b>Open the app</b></a> &nbsp;&nbsp;
   <a href="docs/features.md">Features</a> &nbsp;&nbsp;
-  <a href="docs/coach.md">AI coach</a> &nbsp;&nbsp;
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
@@ -35,7 +34,7 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 - **Puzzles from your own mistakes**, with spaced repetition.
 - **Stats**: openings, time management, where your mistakes happen, and your week at a glance.
 - **Play on from any position** in a review against a human-like bot at your level. It makes the mistakes real players make.
-- **An AI coach** in any chat app, or one that draws on the board through Claude Code or any MCP agent.
+- **Talk it over with any AI chat**: one tap copies the game and its review, ready to paste.
 - **A browser extension** that adds Review on Eloholic to your chess.com and lichess games. See [the extension](docs/extension.md).
 
 See [everything it does](docs/features.md).
@@ -55,7 +54,6 @@ Your games, reviews and stats are stored in your browser (IndexedDB), not on a s
 
 - **Importing** asks chess.com or lichess for the username you type. If your browser can't reach chess.com directly, the request goes through [a small proxy](functions/api/chesscom/%5B%5Bpath%5D%5D.ts) on this site.
 - **Lichess puzzles** are fetched from lichess, and the **Maia models** are downloaded from Hugging Face.
-- **The AI coach**, if you use it, passes your game to the AI you choose.
 
 The site counts anonymous usage with Cloudflare Web Analytics and PostHog, with no cookies; browsers set to Do Not Track send nothing to PostHog. See [`src/lib/analytics.ts`](src/lib/analytics.ts).
 

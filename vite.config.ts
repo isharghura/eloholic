@@ -64,7 +64,7 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 1000 },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts', 'coach/**/*.test.ts'],
+    include: ['src/**/*.test.ts'],
     tags: [{ name: 'slow', description: 'Takes 20 seconds or more. `npm run test:quick` skips these.' }],
   },
 })

@@ -31,12 +31,8 @@ const BRUSHES = {
   played: { key: 'played', color: '#e6912c', opacity: 0.7, lineWidth: 10 },
   good: { key: 'good', color: '#76a03a', opacity: 0.8, lineWidth: 12 },
   human: { key: 'human', color: '#9b6fd6', opacity: 0.85, lineWidth: 11 },
-  // The coach's drawings.
-  'coach-green': { key: 'coach-green', color: '#5f9a2e', opacity: 0.9, lineWidth: 11 },
-  'coach-red': { key: 'coach-red', color: '#d64541', opacity: 0.9, lineWidth: 11 },
-  'coach-blue': { key: 'coach-blue', color: '#3b82d6', opacity: 0.9, lineWidth: 11 },
-  'coach-yellow': { key: 'coach-yellow', color: '#e0a92a', opacity: 0.95, lineWidth: 11 },
-  'coach-purple': { key: 'coach-purple', color: '#9b6fd6', opacity: 0.9, lineWidth: 11 },
+  /** The reply that punishes a bad move. */
+  reply: { key: 'reply', color: '#d64541', opacity: 0.9, lineWidth: 11 },
 }
 
 export function Board(props: BoardProps) {
