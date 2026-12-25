@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../db/db'
-import { accountName, mainRating, openingFamily, openingStats, overview, ratingChange, ratingLines, repertoireTree, score, timeUsage } from './compute'
+import { accountName, mainRating, openingFamily, openingStats, overview, ratingChange, ratingLines, ratingTitle, repertoireTree, score, timeUsage } from './compute'
 
 let n = 0
 function game(p: Partial<GameRecord>): GameRecord {
@@ -118,5 +118,10 @@ describe('ratings', () => {
     expect(accountName(cc, [cc, li])).toBe('chess.com')
     expect(accountName(cc, [cc, 'chesscom:other', li])).toBe('me')
     expect(accountName(li, [cc, 'chesscom:other', li])).toBe('lichess')
+  })
+
+  it('says which site a rating is from only when there is more than one account', () => {
+    expect(ratingTitle({ owner: cc, timeClass: 'rapid' }, [cc, li])).toBe('chess.com rapid rating')
+    expect(ratingTitle({ owner: cc, timeClass: 'rapid' }, [cc, cc])).toBe('Rapid rating')
   })
 })

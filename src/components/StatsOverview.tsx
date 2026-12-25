@@ -4,7 +4,7 @@ import type { GameRecord, TimeClass } from '../db/db'
 import { useDesktop } from '../lib/section'
 import { dateTick, formatDate, niceTicks } from '../lib/format'
 import { accountKey, useSettings } from '../settings'
-import { accountName, mainRating, ratingChange, ratingLines, score, total, type MistakeProfile, type Overview, type RatingLine } from '../stats/compute'
+import { accountName, mainRating, ratingChange, ratingLines, ratingTitle, score, total, type MistakeProfile, type Overview, type RatingLine } from '../stats/compute'
 import { TIME_CLASSES } from '../stats/filters'
 import { insights } from '../stats/insights'
 import { ChartTip, Empty, WdlBar, WdlRow } from './statsUi'
@@ -47,7 +47,7 @@ export function StatsOverview(props: { games: GameRecord[]; o: Overview; mistake
               {/* On phones the picker beside it already says which rating this is. */}
               <h2 className={`flex items-center gap-1.5 text-sm text-muted ${choice ? 'max-lg:sr-only' : ''}`}>
                 {!choice && line && <TimeIcon timeClass={line.timeClass} className="h-4 w-4 shrink-0" />}
-                {owners.length > 1 && line ? `${name} rating` : name ? `${capital(name)} rating` : 'Rating'}
+                {line ? ratingTitle(line, owners) : name ? `${capital(name)} rating` : 'Rating'}
               </h2>
               <div className="flex items-baseline gap-2">
                 <span className="font-display text-4xl tabular-nums">{now ?? '–'}</span>

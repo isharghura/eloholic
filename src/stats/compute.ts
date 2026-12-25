@@ -237,6 +237,12 @@ export function accountName(owner: string, owners: string[]): string {
   return sameSite.size > 1 ? username : siteName(platform as Account['platform'])
 }
 
+/** "chess.com rapid rating" when you have more than one account, else "Rapid rating". */
+export function ratingTitle({ owner, timeClass }: Pick<RatingLine, 'owner' | 'timeClass'>, owners: string[]): string {
+  const account = new Set(owners).size > 1 && accountName(owner, owners)
+  return account ? `${account} ${timeClass} rating` : `${timeClass[0].toUpperCase()}${timeClass.slice(1)} rating`
+}
+
 export interface MistakeProfile {
   analysed: number
   perGame: Record<'inaccuracy' | 'mistake' | 'miss' | 'blunder', number>

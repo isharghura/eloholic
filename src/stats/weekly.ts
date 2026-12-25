@@ -34,7 +34,7 @@ export interface WeekReport {
   accuracy: number | null
   reviewed: number
   prev: { games: number; score: number | null; accuracy: number | null }
-  rating: { timeClass: TimeClass; from: number; to: number } | null
+  rating: { owner: string; timeClass: TimeClass; from: number; to: number } | null
   bestMove: { gameId: string; ply: number; san: string; cls: MoveClass; fenBefore: string; uci: string; opponent: string } | null
   mistakesByPhase: { phase: Phase; count: number } | null
   puzzlesSolved: number
@@ -83,9 +83,9 @@ export function weeklyReport(opts: {
     .sort((a, b) => b.week.length - a.week.length)
   let rating: WeekReport['rating'] = null
   if (busiest) {
-    const { timeClass, history, week } = busiest
+    const { owner, timeClass, history, week } = busiest
     const before = history.findLast((p) => p.date < start)
-    rating = { timeClass, from: (before ?? week[0]).rating, to: week[week.length - 1].rating }
+    rating = { owner, timeClass, from: (before ?? week[0]).rating, to: week[week.length - 1].rating }
   }
 
   let bestMove: WeekReport['bestMove'] = null

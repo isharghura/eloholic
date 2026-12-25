@@ -11,7 +11,7 @@ const week = (over: Partial<WeekReport> = {}): WeekReport => ({
   accuracy: 74.2,
   reviewed: 7,
   prev: { games: 4, score: 0, accuracy: 70 },
-  rating: { timeClass: 'blitz', from: 1420, to: 1450 },
+  rating: { owner: 'chesscom:me', timeClass: 'blitz', from: 1420, to: 1450 },
   bestMove: null,
   mistakesByPhase: null,
   puzzlesSolved: 0,
@@ -31,7 +31,7 @@ describe('week card', () => {
     expect(cardStats(week({ puzzlesSolved: 2, mistakesByPhase: { phase: 'opening', count: 1 } }))).toHaveLength(4)
   })
   it('shows a rating drop with a minus sign', () => {
-    expect(cardStats(week({ rating: { timeClass: 'rapid', from: 1500, to: 1488 } }))[2].sub).toEqual({ text: '−12 this week', tone: 'down' })
+    expect(cardStats(week({ rating: { owner: 'chesscom:me', timeClass: 'rapid', from: 1500, to: 1488 } }))[2].sub).toEqual({ text: '−12 this week', tone: 'down' })
   })
   it('writes the week as a date range', () => {
     expect(weekRange(week())).toMatch(/14 – 20, 2026$/)
