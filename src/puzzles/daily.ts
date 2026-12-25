@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { db, type PuzzleRecord } from '../db/db'
 import { moveToUci, standardCastling } from '../lib/chess'
+import { askLichess } from './lichessPuzzles'
 
 /**
  * One puzzle a day: a missed tactic from your own games when you have some, else
@@ -69,7 +70,7 @@ export function pickMine(puzzles: PuzzleRecord[], day: string, now = Date.now())
 }
 
 async function lichessDaily(): Promise<PuzzleRecord> {
-  const res = await fetch('https://lichess.org/api/puzzle/daily')
+  const res = await askLichess('https://lichess.org/api/puzzle/daily')
   if (!res.ok) throw new Error(`lichess returned ${res.status}`)
   const data = (await res.json()) as { game: { pgn: string }; puzzle: { id: string; rating: number; solution: string[]; themes: string[] } }
   const chess = new Chess()

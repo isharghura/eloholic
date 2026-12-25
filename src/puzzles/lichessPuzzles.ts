@@ -16,13 +16,19 @@ interface LichessPuzzleResponse {
   puzzle: { id: string; rating: number; solution: string[]; themes: string[]; initialPly: number }
 }
 
+/** Fetch from lichess. Without a connection, people read this instead of the browser's "Failed to fetch". */
+export const askLichess = (url: string) =>
+  fetch(url).catch(() => {
+    throw new Error("Couldn't reach lichess. Check your connection and try again.")
+  })
+
 /**
  * Fetch one puzzle from the given opening (lichess's puzzle database is public
  * domain; this endpoint serves one random puzzle per request).
  */
 export async function fetchOpeningPuzzle(family: string, color: 'white' | 'black'): Promise<PuzzleRecord> {
   const params = new URLSearchParams({ angle: openingKey(family), color })
-  const res = await fetch(`https://lichess.org/api/puzzle/next?${params}`)
+  const res = await askLichess(`https://lichess.org/api/puzzle/next?${params}`)
   if (res.status === 404) throw new Error(`lichess has no puzzles tagged "${family}"`)
   if (res.status === 429) throw new Error('lichess is rate-limiting puzzle requests; wait a minute')
   if (!res.ok) throw new Error(`lichess returned ${res.status}`)

@@ -1,43 +1,104 @@
-// Offline support: cache-first for static assets (engine, pieces, sounds, built
-// files), network-first for pages. API calls (chess.com, lichess) are never cached.
-const CACHE = 'eloholic-v4'
-const STATIC = /\/(engines|pieces|sounds|assets|icons)\//
+// Offline support. All the files of a version are saved the first time it's opened, and from then
+// on the app opens without a connection. Online, the page itself still comes from the site, so an
+// update shows at once. API calls (chess.com, lichess) are never saved.
 
-self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'eloholic-meta').map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
-  )
+// Filled in by the build, see offlineFiles in vite.config.ts. After a "?" comes a hash of what's in the file.
+const BUILD = { version: 'dev', home: '/?', files: [], later: [] }
+
+const CACHE = `eloholic-app-${BUILD.version}`
+/** Files saved as they're used: flags, and the engine behind human moves. */
+const USED = 'eloholic-used'
+/** Path → the name it's saved under. */
+const SAVED = new Map(BUILD.files.map((name) => [name.split('?')[0], name]))
+/** How long the site gets to answer before the saved page opens instead. */
+const PATIENCE = 4000
+
+self.addEventListener('install', (e) => {
+  self.skipWaiting()
+  // No extra downloads for people who asked their browser to save data.
+  if (self.navigator.connection?.saveData) return
+  e.waitUntil(saveAll())
 })
+
+self.addEventListener('activate', (e) => e.waitUntil(tidy().then(() => self.clients.claim())))
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
-  if (STATIC.test(url.pathname)) {
-    e.respondWith(
-      caches.match(e.request).then(
-        (hit) =>
-          hit ||
-          fetch(e.request).then((res) => {
-            if (res.ok) caches.open(CACHE).then((c) => c.put(e.request, res.clone()))
-            return res
-          }),
-      ),
-    )
-  } else if (e.request.mode === 'navigate') {
-    e.respondWith(
-      fetch(e.request)
-        .then((res) => {
-          caches.open(CACHE).then((c) => c.put('/index.html', res.clone()))
-          return res
-        })
-        .catch(() => caches.match('/index.html')),
-    )
-  }
+  if (e.request.mode === 'navigate') e.respondWith(page(e.request))
+  else if (SAVED.has(url.pathname)) e.respondWith(saved(e.request, SAVED.get(url.pathname)))
+  else if (BUILD.later.includes(url.pathname) || url.pathname.startsWith('/flags/')) e.respondWith(used(e, url.pathname))
 })
+
+/** All or nothing: if a file can't be saved, the version before stays in charge. */
+async function saveAll() {
+  const tries = await Promise.allSettled([save('/', BUILD.home, isHome), ...Array.from(SAVED, ([path, name]) => save(path, name, isFile))])
+  const failed = tries.find((t) => t.status === 'rejected')
+  if (!failed) return
+  // Don't leave half a copy behind: on a full phone, saved games need the room.
+  await caches.delete(CACHE)
+  throw failed.reason
+}
+
+async function save(path, name, isRight) {
+  const cache = await caches.open(CACHE)
+  if (await cache.match(name)) return // Saved by a try that was cut off.
+  // A file that hasn't changed since an earlier version is here already.
+  for (const get of [() => caches.match(name), () => fetch(path, { cache: 'no-cache', priority: 'low' })]) {
+    const res = await get()
+    if (res && (await isRight(res, name))) return cache.put(name, res)
+  }
+  throw new Error(`${path} isn't from this version`)
+}
+
+/** Asked for a file it no longer has, the site sends the home page. Just after an update it can also send the file of the version before. */
+async function isFile(res, name) {
+  if (!res.ok || res.headers.get('content-type')?.includes('text/html')) return false
+  const hash = name.split('?')[1]
+  return !hash || (await sha256(res.clone())).startsWith(hash)
+}
+
+/** The site can add scripts of its own to the home page, so this goes by the files it asks for. */
+async function isHome(res) {
+  const assets = (await res.clone().text()).match(/\/assets\/[\w.-]+/g)
+  return res.ok && !!assets?.every((path) => SAVED.has(path))
+}
+
+async function sha256(res) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await res.arrayBuffer()))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function page(request) {
+  const answer = fetch(request)
+  const res = await Promise.race([answer, new Promise((r) => setTimeout(r, PATIENCE))]).catch(() => null)
+  if (res && res.status < 500) return res
+  return (await caches.match(BUILD.home, { cacheName: CACHE })) ?? answer
+}
+
+const saved = async (request, name) => (await caches.match(name, { cacheName: CACHE })) ?? fetch(request)
+
+async function used(e, path) {
+  const cache = await caches.open(USED)
+  const copy = await cache.match(path)
+  if (copy && path.startsWith('/assets/')) return copy // These get a new name when they change.
+  const res = await fetch(e.request).catch(() => null)
+  if (!res) return copy ?? Response.error()
+  // Copied before it's handed over: afterwards it's too late.
+  if (await isFile(res, path)) e.waitUntil(cache.put(path, res.clone()).catch(() => {}))
+  return res
+}
+
+/** Drop the files of earlier versions, but nothing else: the app keeps downloaded Maia models in a cache of its own. */
+async function tidy() {
+  const old = (await caches.keys()).filter((key) => key.startsWith('eloholic-') && ![CACHE, USED, META].includes(key))
+  await Promise.all(old.map((key) => caches.delete(key)))
+  const cache = await caches.open(USED)
+  for (const { url } of await cache.keys()) {
+    const path = new URL(url).pathname
+    if (path.startsWith('/assets/') && !BUILD.later.includes(path)) await cache.delete(path)
+  }
+}
 
 // ---------- Reminders: "N new games to review" (see src/lib/reminders.ts) ----------
 // About twice a day an installed app gets a 'periodicsync' event. We read your

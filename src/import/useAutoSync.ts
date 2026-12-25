@@ -11,7 +11,7 @@ let lastAutoSync = 0
 
 /**
  * Pull in new games without a button press: when the page opens, or the tab comes back
- * into view (you went off to play a few), and any account hasn't synced for a couple of minutes.
+ * into view (you went off to play a few) or online, and any account hasn't synced for a couple of minutes.
  */
 export function useAutoSync() {
   const accounts = useSettings((s) => s.accounts)
@@ -19,7 +19,7 @@ export function useAutoSync() {
     if (accounts.length === 0) return
     let cancelled = false
     const check = async () => {
-      if (Date.now() - lastAutoSync < AUTO_SYNC_AFTER) return
+      if (!navigator.onLine || Date.now() - lastAutoSync < AUTO_SYNC_AFTER) return
       const rows = await db.sync.bulkGet(accounts.map((a) => ownerKey(a.platform, a.username)))
       const stale = rows.some((r) => !r || Date.now() - r.lastSync > AUTO_SYNC_AFTER)
       const imp = useImport.getState()
@@ -31,9 +31,11 @@ export function useAutoSync() {
     check()
     const onVisible = () => document.visibilityState === 'visible' && check()
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', check)
     return () => {
       cancelled = true
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', check)
     }
   }, [accounts])
 }

@@ -28,7 +28,9 @@ async function download(model: MaiaModel): Promise<{ bytes: ArrayBuffer; fromCac
   const hit = await cache.match(url)
   if (hit) return { bytes: await hit.arrayBuffer(), fromCache: true }
 
-  const res = await fetch(url)
+  const res = await fetch(url).catch(() => {
+    throw new Error("Couldn't download the Maia model. Check your connection and try again.")
+  })
   if (!res.ok || !res.body) throw new Error(`Model download failed (${res.status})`)
   const total = Number(res.headers.get('content-length')) || expected
   const reader = res.body.getReader()
