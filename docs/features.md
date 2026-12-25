@@ -26,6 +26,7 @@
   - Finished games from the start position are saved with clock data, one click from a full review. They don't count toward your stats.
 - **Home**: your latest games, then today's puzzle and the one habit most worth fixing. On a phone it lists as many games as fit on one screen.
 - **Import**:
+  - The first time, your newest game opens straight away and gets its review.
   - chess.com and lichess by username, with incremental sync.
   - Or paste a PGN, from the Games page.
 - **Stats**, in four tabs. A phone opens on your rating and results, with Openings, Mistakes, Habits, Your week and Things to work on each a screen of its own:

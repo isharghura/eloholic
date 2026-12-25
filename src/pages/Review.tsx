@@ -840,6 +840,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     onRetryLineMove: retryLineMove,
     onContinue: continueGuide,
     onSummary: backToSummary,
+    onRetryMistakes: retryQueue.length > 0 ? startDrill : undefined,
     // Retry mistakes started from the summary, so leaving it goes back there.
     onExit: drill ? backToSummary : exitGuide,
     onNextGame: nextGame ? goNext : undefined,
