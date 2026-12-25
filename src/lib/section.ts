@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 /** Pages that open on a short list below desktop, each entry a screen of its own, kept in the address. */
 const SECTIONS: Record<string, { param: string; ids: readonly string[] }> = {
   '/stats': { param: 'tab', ids: ['openings', 'mistakes', 'habits', 'week', 'work'] },
-  '/puzzles': { param: 'view', ids: ['past'] },
+  '/puzzles': { param: 'view', ids: ['past', 'openings'] },
   '/settings': { param: 'section', ids: ['accounts', 'review', 'look', 'reminders', 'data', 'advanced'] },
 }
 

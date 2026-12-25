@@ -43,6 +43,8 @@ export function pickRun(all: PuzzleRecord[], filter: Filter, now: number, size =
 /** What a training session is made of. */
 export type Mode =
   | { kind: 'mine'; filter: Filter }
+  /** One after another at your level, from the ones that come with the app. */
+  | { kind: 'rated' }
   | { kind: 'opening'; family: string; color: 'white' | 'black' }
   | { kind: 'daily' }
   | { kind: 'one'; id: string }

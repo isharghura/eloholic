@@ -25,7 +25,8 @@ const chesscomProxy = {
 
 /**
  * Tells the service worker (public/sw.js) which files to save, so the app opens without a connection:
- * all of them, except what no page needs offline and files too large to download for everyone.
+ * all of them, except what no page needs offline, and what's only saved once it's used: files too
+ * large to download for everyone, and puzzles, where each player needs the ones near their rating.
  */
 function offlineFiles(): Plugin {
   // The full engines' loaders (not the lite ones) read where their 94 MB file is from the # in their
@@ -44,7 +45,7 @@ function offlineFiles(): Plugin {
         const path = found.replaceAll('\\', '/')
         if (skip.test(path) || !statSync(join(dir!, path)).isFile()) continue
         const data = read(path)
-        if (data.length > large) later.push(`/${path}`)
+        if (data.length > large || path.startsWith('puzzles/')) later.push(`/${path}`)
         // Vite puts a hash in the names in assets/; the others get one here.
         else files.push(path.startsWith('assets/') ? `/${path}` : `/${path}?${hash(data)}`)
       }

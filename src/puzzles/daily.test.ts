@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PuzzleRecord } from '../db/db'
-import { dailyStreak, dayKey, pickMine, type DailyLog } from './daily'
+import { dayKey, pickMine, puzzleStreak, type DailyLog } from './daily'
 
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 15).getTime()
 const p = (id: string, over: Partial<PuzzleRecord> = {}) => ({ id, source: 'mine', kind: 'tactic', fen: '', solution: [], due: 0, streak: 0, createdAt: 0, ...over }) as PuzzleRecord
@@ -13,12 +13,14 @@ describe('daily puzzle', () => {
   it('counts a streak of days done, solved or not', () => {
     const log: DailyLog = { '2026-12-17': { id: 'a', done: true, solved: false }, '2026-12-18': { id: 'b', done: true, solved: true } }
     // Today not done yet: the streak still stands.
-    expect(dailyStreak(log, at(2026, 12, 19))).toBe(2)
-    expect(dailyStreak({ ...log, '2026-12-19': { id: 'c', done: true } }, at(2026, 12, 19))).toBe(3)
+    expect(puzzleStreak(log, [], at(2026, 12, 19))).toBe(2)
+    expect(puzzleStreak({ ...log, '2026-12-19': { id: 'c', done: true } }, [], at(2026, 12, 19))).toBe(3)
     // A missed day ends it.
-    expect(dailyStreak(log, at(2026, 12, 20))).toBe(0)
+    expect(puzzleStreak(log, [], at(2026, 12, 20))).toBe(0)
+    // Any other puzzle keeps it going.
+    expect(puzzleStreak(log, [{ at: at(2026, 12, 19) }, { at: at(2026, 12, 20) }], at(2026, 12, 20))).toBe(4)
     // Picked but not done doesn't count.
-    expect(dailyStreak({ '2026-12-19': { id: 'c' } }, at(2026, 12, 19))).toBe(0)
+    expect(puzzleStreak({ '2026-12-19': { id: 'c' } }, [], at(2026, 12, 19))).toBe(0)
   })
 
   it('picks the same tactic all day, preferring ones not tried this week', () => {

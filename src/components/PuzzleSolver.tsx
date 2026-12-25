@@ -8,6 +8,7 @@ import type { PuzzleRecord } from '../db/db'
 import { useLiveAnalysis } from '../engine/manager'
 import { legalDests, moveToUci, parseUci } from '../lib/chess'
 import { isCorrect } from '../puzzles/generate'
+import { puzzleReason } from '../puzzles/reason'
 import { useSettings } from '../settings'
 import { playSound, soundForSan } from '../theme/sound'
 import { Board, type Promotion } from './board/Board'
@@ -15,6 +16,7 @@ import { resultBadgeSvg } from './classMeta'
 import { EngineLines } from './EngineLines'
 import { EvalBar } from './EvalBar'
 import { NavButton } from './NavButton'
+import { PuzzleScreen } from './PuzzleScreen'
 
 type Status = 'intro' | 'play' | 'wrong' | 'solved' | 'shown'
 
@@ -71,29 +73,6 @@ function useMainKey(action: (() => void) | null) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-}
-
-/**
- * The puzzle screen: exactly one window tall, so nothing scrolls. On phones the board is on top, with
- * what happened and the buttons under it; on a wide screen those go in a panel beside the board.
- */
-function Screen(props: { header: ReactNode; board: ReactNode; frame?: 'win' | 'loss'; children: ReactNode; actions: ReactNode }) {
-  return (
-    <div className="mx-auto flex h-full max-w-[1200px] flex-col gap-2 wide:flex-row wide:justify-center wide:gap-5 wide:p-4">
-      <div className="mx-auto w-full max-w-[calc(100dvh-15rem)] shrink-0 px-1 wide:mx-0 wide:px-0 wide:w-[min(calc(100dvh-var(--bar)-2rem),calc(100%-21rem))] wide:max-w-none">
-        {/* Filled too: the board rounds down to whole squares, which would leave a gap inside the frame. */}
-        <div className="transition-shadow" style={props.frame && { boxShadow: `0 0 0 4px var(--${props.frame})`, background: `var(--${props.frame})` }}>
-          {props.board}
-        </div>
-      </div>
-      {/* min-w-0: a long engine line is cut off, rather than widening the panel and pushing the board aside. */}
-      <div className="wide:card flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] wide:max-w-sm wide:p-4">
-        <div className="hidden lg:block">{props.header}</div>
-        <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pt-1 wide:pt-0">{props.children}</div>
-        <div className="flex shrink-0 gap-2 [&>*]:min-h-12 [&>button]:px-2 [&>*]:whitespace-nowrap [&>*]:text-base">{props.actions}</div>
-      </div>
-    </div>
-  )
 }
 
 /** What just happened, in one glance: a mark, a big word and one line about it. */
@@ -315,6 +294,10 @@ export function PuzzleSolver(props: {
     for (const sq of lastMove) highlights.set(sq, status === 'solved' ? 'cls-best' : 'cls-blunder')
   }
 
+  // Only about the moves on the board: another good first move, or another mate, has reasons of its own.
+  const asPlanned = played.every((m, i) => m.uci === puzzle.solution[i])
+  const reason = finished && asPlanned ? puzzleReason(puzzle) : null
+
   const turnColor = chess.turn() === 'w' ? 'white' : 'black'
   const colour = solverColor === 'white' ? 'White' : 'Black'
   const next = (
@@ -324,7 +307,7 @@ export function PuzzleSolver(props: {
   )
 
   return (
-    <Screen
+    <PuzzleScreen
       header={props.header}
       frame={status === 'solved' ? 'win' : status === 'wrong' ? 'loss' : undefined}
       board={
@@ -419,8 +402,9 @@ export function PuzzleSolver(props: {
           </span>
         </Result>
       )}
+      {reason && <p>{reason}</p>}
       {finished && <SourceLink puzzle={puzzle} />}
-    </Screen>
+    </PuzzleScreen>
   )
 }
 
@@ -524,7 +508,7 @@ function PuzzleAnalysis(props: {
   const moveCls = (on: boolean) => `shrink-0 rounded px-1.5 py-1 font-medium ${on ? 'bg-accent text-accent-ink' : 'hover:bg-black/5 dark:hover:bg-white/5'}`
 
   return (
-    <Screen
+    <PuzzleScreen
       header={props.header}
       board={
         <div className="flex gap-[3px]">
@@ -589,6 +573,6 @@ function PuzzleAnalysis(props: {
         </div>
       )}
       {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
-    </Screen>
+    </PuzzleScreen>
   )
 }

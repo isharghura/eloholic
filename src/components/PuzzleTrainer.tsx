@@ -2,21 +2,14 @@ import { ArrowLeft, Check, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { db, type PuzzleRecord } from '../db/db'
 import { track } from '../lib/analytics'
-import { dailyPuzzle, dailyStreak, loadLog, markDailyDone, todayEntry } from '../puzzles/daily'
+import { dailyPuzzle, markDailyDone, todayEntry, usePuzzleStreak } from '../puzzles/daily'
 import { fetchOpeningPuzzle } from '../puzzles/lichessPuzzles'
+import { nextRated, ratingAfter, usePuzzleRating } from '../puzzles/rated'
 import { KIND_TITLE, NOT_DUE, pickRun, schedule, type Mode } from '../puzzles/run'
 import { useSettings } from '../settings'
 import { PuzzleSolver } from './PuzzleSolver'
 
-/** Elo-style update of the local puzzle rating against a rated puzzle. */
-function updateRating(puzzleRating: number, success: boolean) {
-  const { puzzleRating: r, puzzleGames: n, set } = useSettings.getState()
-  const k = n < 20 ? 48 : 24
-  const expected = 1 / (1 + 10 ** ((puzzleRating - r) / 400))
-  set({ puzzleRating: Math.round(r + k * ((success ? 1 : 0) - expected)), puzzleGames: n + 1 })
-}
-
-/** A run of puzzles: a fixed list from your own games, or one after another from lichess. */
+/** A run of puzzles: a fixed list from your own games, or one after another at your level or in an opening. */
 export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
   const [puzzle, setPuzzle] = useState<PuzzleRecord | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -29,7 +22,11 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
   const [practice, setPractice] = useState(mode.kind === 'past')
   const [more, setMore] = useState(0)
   const request = useRef(0)
-  const endless = mode.kind === 'opening'
+  const endless = mode.kind === 'opening' || mode.kind === 'rated'
+  const rating = usePuzzleRating()
+  /** How much the puzzle on the board moved your rating. */
+  const [change, setChange] = useState<number | null>(null)
+  const streak = usePuzzleStreak() ?? 0
 
   const startRun = (list: PuzzleRecord[], again: boolean) => {
     setPractice(again)
@@ -46,9 +43,13 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
     setError(null)
     setFinished(false)
     setPuzzle(null)
+    setChange(null)
     try {
       if (mode.kind === 'opening') {
         const p = await fetchOpeningPuzzle(mode.family, mode.color)
+        if (!stale()) setPuzzle(p)
+      } else if (mode.kind === 'rated') {
+        const p = await nextRated(rating!)
         if (!stale()) setPuzzle(p)
       } else if (mode.kind === 'daily') {
         if (todayEntry()?.done) return setFinished(true)
@@ -70,10 +71,12 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
     }
   }
 
+  // A puzzle at your level has to wait for the level, read from your games the first time.
+  const ready = mode.kind !== 'rated' || rating !== undefined
   useEffect(() => {
-    load()
+    if (ready) load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [ready])
 
   const next = async () => {
     if (endless) {
@@ -96,13 +99,18 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
     setResults((r) => ({ ...r, [index]: success }))
     if (practice) return
     if (mode.kind === 'daily') markDailyDone(puzzle.id, success)
-    track('puzzle_attempted', { success, source: puzzle.source, kind: puzzle.kind })
-    if (puzzle.rating) updateRating(puzzle.rating, success)
+    track('puzzle_attempted', { success, source: puzzle.source, kind: puzzle.kind, mode: mode.kind })
+    if (puzzle.rating && rating !== undefined) {
+      const { puzzleGames, set } = useSettings.getState()
+      const after = ratingAfter(rating, puzzle.rating, success, puzzleGames)
+      set({ puzzleRating: after, puzzleGames: puzzleGames + 1 })
+      setChange(after - rating)
+    }
     await db.puzzleAttempts.add({ puzzleId: puzzle.id, at: Date.now(), success })
     if (puzzle.source === 'mine') {
       await db.puzzles.update(puzzle.id, schedule(puzzle, success))
     } else if (!success) {
-      // Missed opening puzzles go into the review queue.
+      // Missed lichess puzzles go into the review queue.
       await db.puzzles.put({ ...puzzle, ...schedule(puzzle, false) })
     } else {
       const saved = await db.puzzles.get(puzzle.id)
@@ -115,19 +123,36 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
   const title =
     mode.kind === 'daily'
       ? 'Daily puzzle'
-      : mode.kind === 'opening'
-        ? mode.family
-        : mode.kind === 'one'
-          ? 'Opening slip'
-          : mode.kind === 'past'
-            ? 'Past puzzle'
-          : practice
-            ? 'Your misses'
-            : KIND_TITLE[mode.filter]
+      : mode.kind === 'rated'
+        ? 'Puzzles'
+        : mode.kind === 'opening'
+          ? mode.family
+          : mode.kind === 'one'
+            ? 'Opening slip'
+            : mode.kind === 'past'
+              ? 'Past puzzle'
+              : practice
+                ? 'Your misses'
+                : KIND_TITLE[mode.filter]
   const solved = Object.values(results).filter(Boolean).length
-  const progress = endless
-    ? Object.keys(results).length > 0 && `${solved} solved`
+  const count = endless
+    ? mode.kind === 'opening' && Object.keys(results).length > 0 && `${solved} solved`
     : puzzle && queue.length > 1 && `${index + 1} of ${queue.length}`
+  const progress =
+    rating !== undefined && (mode.kind === 'rated' || change !== null) ? (
+      <>
+        {count && `${count}, `}
+        Rating <b className="text-base text-stone-900 dark:text-stone-100">{rating}</b>
+        {change !== null && (
+          <span className={`ml-1 font-semibold ${change < 0 ? 'text-[var(--chip-loss-ink)]' : 'text-[var(--chip-win-ink)]'}`}>
+            {change < 0 ? '−' : '+'}
+            {Math.abs(change)}
+          </span>
+        )}
+      </>
+    ) : (
+      count
+    )
 
   const header = (
     <div className="flex h-12 items-center gap-1 lg:h-auto">
@@ -155,7 +180,6 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
       </Message>
     )
   } else if (finished && mode.kind === 'daily') {
-    const streak = dailyStreak(loadLog())
     body = (
       <Message header={header} title="Today's puzzle is done" note={streak > 1 ? `${streak} days in a row. A new one tomorrow.` : 'A new one tomorrow.'}>
         <button className={`btn-primary ${big}`} onClick={onExit}>

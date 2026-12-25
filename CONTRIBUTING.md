@@ -41,7 +41,7 @@ React and TypeScript, built with Vite and styled with Tailwind CSS. Stockfish ru
 | `src/import/` | chess.com and lichess importers, PGN helpers |
 | `src/stats/` | Pure stats functions |
 | `src/play/` | The Maia bot: move sampling, think time, results and saved games |
-| `src/puzzles/` | Puzzle generation from your games, lichess opening puzzles |
+| `src/puzzles/` | Puzzles from your games, and at your level (the ones in `public/puzzles/`), lichess opening puzzles |
 | `src/db/` | Dexie (IndexedDB) schema, export and import |
 | `src/share/` | Review links, and a game as text for an AI chat |
 

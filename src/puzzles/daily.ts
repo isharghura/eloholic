@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
-import { db, type PuzzleRecord } from '../db/db'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, type PuzzleAttempt, type PuzzleRecord } from '../db/db'
 import { moveToUci, standardCastling } from '../lib/chess'
 import { askLichess } from './lichessPuzzles'
 
@@ -7,7 +8,7 @@ import { askLichess } from './lichessPuzzles'
  * One puzzle a day: a missed tactic from your own games when you have some, else
  * lichess's puzzle of the day. The pick is kept for the whole day (in localStorage),
  * so new puzzles found during the day don't swap it. The streak counts days you did
- * the daily puzzle, solved or not: showing up is the habit worth keeping.
+ * a puzzle, solved or not: showing up is the habit worth keeping.
  */
 
 const KEY = 'eloholic-daily'
@@ -41,17 +42,24 @@ function saveLog(log: DailyLog) {
   localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(days.map((d) => [d, log[d]]))))
 }
 
-/** Days in a row you've done the daily puzzle, up to today; today not done yet doesn't break it. */
-export function dailyStreak(log: DailyLog, now = Date.now()): number {
+/** Days in a row you've done a puzzle, the daily one or any other, up to today; today not done yet doesn't break it. */
+export function puzzleStreak(log: DailyLog, attempts: Pick<PuzzleAttempt, 'at'>[], now = Date.now()): number {
+  const days = new Set(attempts.map((a) => dayKey(a.at)))
+  for (const [day, entry] of Object.entries(log)) if (entry.done) days.add(day)
   const day = new Date(now)
   day.setHours(12, 0, 0, 0)
-  if (!log[dayKey(day.getTime())]?.done) day.setDate(day.getDate() - 1)
+  if (!days.has(dayKey(day.getTime()))) day.setDate(day.getDate() - 1)
   let n = 0
-  while (log[dayKey(day.getTime())]?.done) {
+  while (days.has(dayKey(day.getTime()))) {
     n++
     day.setDate(day.getDate() - 1)
   }
   return n
+}
+
+/** The streak, kept up to date as puzzles are done. Undefined until it's read. */
+export function usePuzzleStreak(): number | undefined {
+  return useLiveQuery(async () => puzzleStreak(loadLog(), await db.puzzleAttempts.toArray()), [])
 }
 
 /** A small, stable hash of the day, to pick the same puzzle all day. */
