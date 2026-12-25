@@ -344,6 +344,17 @@ cg-board square.hint { background-color: rgba(40, 130, 230, 0.6); box-shadow: in
   }
 }
 
+/* The system asks for less motion: changes happen at once, and placeholders and spinners stand still. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* Scrollable without a visible scrollbar (wheel, trackpad and touch still scroll). */
 .no-scrollbar {
   scrollbar-width: none;

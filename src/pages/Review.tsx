@@ -42,6 +42,7 @@ import type { PositionEval } from '../engine/types'
 import { parseClocks } from '../import/pgn'
 import { colorName, legalDests, moveToUci, parseUci, uciLineToSan } from '../lib/chess'
 import { formatEval, pct } from '../lib/format'
+import { scrollBehavior } from '../lib/motion'
 import { scroller } from '../lib/scroll'
 import { useSwipe } from '../lib/swipe'
 import { useWakeLock } from '../lib/wakeLock'
@@ -412,7 +413,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const boardColumn = useRef<HTMLDivElement>(null)
   /** Phones: the review's buttons are in the footer, so bring the board back up when it starts or moves on. */
   const showBoard = () => {
-    if (!window.matchMedia('(min-width: 1024px)').matches) scroller().scrollTo({ top: 0, behavior: 'smooth' })
+    if (!window.matchMedia('(min-width: 1024px)').matches) scroller().scrollTo({ top: 0, behavior: scrollBehavior() })
   }
   useSwipe(boardColumn, (dir) => step(dir === 'left' ? 1 : -1))
 

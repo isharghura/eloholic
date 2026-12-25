@@ -4,6 +4,7 @@ import type { Config } from '@lichess-org/chessground/config'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
 import { useEffect, useRef, useState } from 'react'
+import { useReducedMotion } from '../../lib/motion'
 import { useSettings } from '../../settings'
 
 export type Promotion = 'q' | 'r' | 'b' | 'n'
@@ -47,7 +48,8 @@ export function Board(props: BoardProps) {
   const last = useRef<{ deps: unknown[] } | null>(null)
   const dirty = useRef(false)
   const coordinates = useSettings((s) => s.coordinates)
-  const animationMs = useSettings((s) => s.animationMs)
+  const chosenMs = useSettings((s) => s.animationMs)
+  const animationMs = useReducedMotion() ? 0 : chosenMs
   const [promo, setPromo] = useState<{ from: string; to: string; color: 'white' | 'black' } | null>(null)
 
   const config = (): Config => ({
