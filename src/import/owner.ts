@@ -15,3 +15,10 @@ export const gameKey = (platform: Exclude<Platform, 'pgn'>, platformId: string, 
   owner.startsWith(FRIEND_PREFIX) ? `${owner}:${platformId}` : `${platform}:${platformId}`
 
 export const isFriendGame = (g: Pick<GameRecord, 'owner'>) => g.owner.startsWith(FRIEND_PREFIX)
+
+/** chess.com's id of a game against one of its bots, from the game's link: a number, or a long id like 8bb611ec-0012-…. */
+export const botGameId = (url?: string) => /^https?:\/\/(?:www\.)?chess\.com\/(?:analysis\/)?game\/computer\/([\w-]+)/.exec(url ?? '')?.[1]
+
+/** Against a computer: one of chess.com's bots, lichess's Stockfish, or a bot here. */
+export const isBotGame = (g: Pick<GameRecord, 'id' | 'url' | 'white' | 'black'>) =>
+  g.id.startsWith('pgn:bot-') || !!botGameId(g.url) || [g.white, g.black].some((p) => /^Stockfish level \d$/.test(p.name))
