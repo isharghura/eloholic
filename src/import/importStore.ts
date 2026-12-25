@@ -65,7 +65,7 @@ export const useImport = create<ImportState>((set, get) => {
       if (err.name !== 'AbortError') {
         const msg =
           err.message === 'Failed to fetch' || err.name === 'TypeError'
-            ? `Couldn't reach ${account.platform === 'chesscom' ? 'chess.com' : 'lichess'} (network or CORS error).`
+            ? `Couldn't reach ${account.platform === 'chesscom' ? 'chess.com' : 'lichess'}. Check your connection and try again.`
             : err.message
         set({ error: msg, errorFor: account })
       }

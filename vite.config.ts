@@ -1,7 +1,10 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { defineConfig, type Plugin } from 'vite'
 
 // Cross-origin isolation lets the multi-threaded Stockfish build use SharedArrayBuffer.
 const isolationHeaders = {
@@ -20,8 +23,42 @@ const chesscomProxy = {
   },
 }
 
+/**
+ * Tells the service worker (public/sw.js) which files to save, so the app opens without a connection:
+ * all of them, except what no page needs offline and files too large to download for everyone.
+ */
+function offlineFiles(): Plugin {
+  // The full engines' loaders (not the lite ones) read where their 94 MB file is from the # in their
+  // address, which a saved copy doesn't have. Without that file they're no use offline anyway.
+  const skip = /^(_headers|sw\.js|index\.html|og\.png|(flags|icons)\/.*|engines\/stockfish-[\d.]+(-single)?\.js|(.*\/)?\..*)$/
+  const large = 5_000_000
+  return {
+    name: 'offline-files',
+    apply: 'build',
+    writeBundle({ dir }) {
+      const read = (path: string) => readFileSync(join(dir!, path))
+      const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex').slice(0, 8)
+      const files: string[] = []
+      const later: string[] = []
+      for (const found of readdirSync(dir!, { recursive: true, encoding: 'utf8' }).sort()) {
+        const path = found.replaceAll('\\', '/')
+        if (skip.test(path) || !statSync(join(dir!, path)).isFile()) continue
+        const data = read(path)
+        if (data.length > large) later.push(`/${path}`)
+        // Vite puts a hash in the names in assets/; the others get one here.
+        else files.push(path.startsWith('assets/') ? `/${path}` : `/${path}?${hash(data)}`)
+      }
+      const build = { home: `/?${hash(read('index.html'))}`, files, later }
+      const sw = read('sw.js').toString()
+      const filled = sw.replace(/^const BUILD = .*$/m, () => `const BUILD = ${JSON.stringify({ version: hash(JSON.stringify(build)), ...build })}`)
+      if (filled === sw) this.error('sw.js has no "const BUILD" line to fill in')
+      writeFileSync(join(dir!, 'sw.js'), filled)
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), offlineFiles()],
   server: { headers: isolationHeaders, proxy: chesscomProxy },
   preview: { headers: isolationHeaders, proxy: chesscomProxy },
   build: { chunkSizeWarningLimit: 1000 },
