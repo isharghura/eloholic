@@ -45,6 +45,19 @@ const botPgn = (link = 'https://www.chess.com/analysis/game/computer/123/review?
 [Link "${link}"]
 
 1. f3 e5 2. g4 Qh4# 0-1`
+/** As the extension reads it off chess.com's game page: no link, only the UTC day, and the lines tried on the board in brackets. */
+const pagePgn = `[Event "Play vs Bot"]
+[Site "Chess.com"]
+[Date "2099.01.01"]
+[White "Some-Knight-BOT"]
+[Black "Alice"]
+[Result "0-1"]
+[TimeControl "?"]
+[Termination "Alice won by resignation"]
+
+1. f3 (1. d4) 1... e5 2. g4 Nc6 {[%c_effect
+e8;square;e8;type;Winner;animated;true]}
+(2... Nc6 3. h4) 0-1`
 const played = (id: string, date: number, rating: number) =>
   games.set(id, { id, platform: 'chesscom', owner: 'chesscom:alice', userColor: 'white', white: { name: 'Alice', rating }, black: { name: 'Bob', rating: 9 }, date } as GameRecord)
 
@@ -99,11 +112,48 @@ it("keeps other people's bot games and your own live games as plain PGNs", async
   expect(other.userColor ?? live.userColor).toBeUndefined()
 })
 
+it('tells apart bot games linked by a long id', async () => {
+  const link = (id: string) => `https://www.chess.com/game/computer/${id}-0012-11f2-b2fe-5b5edc837eda`
+  const ids = []
+  for (const id of ['8bb611ec', '8c0d7f1e', 'e41b2a90']) ids.push((await savePastedGame(botPgn(link(id)), ME)).id)
+  expect(ids).toEqual(['8bb611ec', '8c0d7f1e', 'e41b2a90'].map((id) => `chesscom:computer-${id}-0012-11f2-b2fe-5b5edc837eda`))
+})
+
 it("isn't mistaken for the live game with the same number", async () => {
   await savePastedGame(botPgn('https://www.chess.com/game/computer/123'), ME)
   vi.stubGlobal('fetch', async () => new Response('{"archives":[]}'))
   await expect(openGame('chesscom', '123', { accounts: ME })).rejects.toThrow("isn't in chess.com's archive")
   vi.unstubAllGlobals()
+})
+
+it('opens a bot game from the extension as yours', async () => {
+  const { game, from } = await openGame('chesscom', 'computer-123', { accounts: ME, pgn: pagePgn })
+  expect(from).toBe('page')
+  expect(game).toMatchObject({
+    id: 'chesscom:computer-123',
+    owner: 'chesscom:alice',
+    userResult: 'win',
+    url: 'https://www.chess.com/game/computer/123',
+    plies: 4,
+  })
+  expect(game.date).toBeLessThanOrEqual(Date.now())
+  expect(game.pgn).toMatch(/\n1\. f3 e5 2\. g4 Nc6 0-1$/)
+  expect(await openGame('chesscom', 'computer-123', { accounts: ME })).toEqual({ game, from: 'here' })
+})
+
+it('knows a bot game by the page it was opened from, not by the link in its PGN', async () => {
+  // chess.com's analysis page gives the game another id.
+  const analysisPgn = botPgn('https://www.chess.com/game/computer/8bb611ec-0012-11f2-b2fe-5b5edc837eda')
+  const open = (accounts: Account[], pgn: string) => openGame('chesscom', 'computer-123', { accounts, pgn })
+  const others = await open([], pagePgn)
+  expect((await open([], analysisPgn)).game).toBe(others.game)
+  const { game } = await open(ME, analysisPgn)
+  expect([...games.keys()]).toEqual(['chesscom:computer-123'])
+  expect(pgnHeaders(game.pgn).Link).toBe('https://www.chess.com/game/computer/123')
+})
+
+it("says what to do when a bot game's link comes without its moves", async () => {
+  await expect(openGame('chesscom', 'computer-123', { accounts: ME })).rejects.toThrow("Paste the game's PGN")
 })
 
 it.each([

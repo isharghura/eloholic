@@ -1,16 +1,23 @@
 // Eloholic: adds a "Review on Eloholic" button to chess.com and lichess game pages.
-// It only reads the page's address (and, on chess.com, the two players' names, so
-// Eloholic knows whose archive to look in). Nothing is sent anywhere until you click.
+// It only reads the page's address and, on chess.com, the two players' names (so Eloholic
+// knows whose archive to look in) or a bot game's moves. Nothing is sent anywhere until you click.
 ;(() => {
   const APP = 'https://eloholic.pages.dev'
 
   // lichess pages whose paths look like game ids but aren't games.
   const LICHESS_NOT_GAMES = new Set(['analysis', 'practice', 'insights', 'training', 'tutorial', 'streamer', 'calendar', 'opening', 'coordinate', 'contact', 'download', 'features', 'paste'])
 
-  /** The game on this page, if there is one: { site, id, players }. */
+  /** The game on this page, if there is one: { site, id, players, pgn }. */
   function gameOnPage() {
     const path = location.pathname
     if (location.hostname === 'www.chess.com') {
+      // Against a bot: /game/computer/123 or /analysis/game/computer/123/…. chess.com's public API
+      // leaves these games out, so the moves go along in the link.
+      const bot = path.match(/^\/(?:analysis\/)?game\/computer\/(\d+)/)
+      if (bot) {
+        const pgn = pgnOnBoard()
+        return pgn && { site: 'chesscom', id: `computer-${bot[1]}`, players: [], pgn }
+      }
       // /game/live/123, /game/daily/123, /game/123, /analysis/game/live/123/…, and the older /live/game/123.
       const m = path.match(/^\/(?:analysis\/)?game\/(?:(?:live|daily)\/)?(\d+)/) || path.match(/^\/(?:live|daily)\/game\/(\d+)/)
       if (!m) return null
@@ -38,9 +45,21 @@
     return [...names]
   }
 
+  /** The finished game on chess.com's board, or null. page.js answers before dispatchEvent returns. */
+  function pgnOnBoard() {
+    let pgn = null
+    const take = (e) => (pgn = e.detail)
+    document.addEventListener('eloholic:pgn', take)
+    document.dispatchEvent(new Event('eloholic:ask'))
+    document.removeEventListener('eloholic:pgn', take)
+    return pgn
+  }
+
   function linkFor(game) {
     const q = game.players.length ? `?players=${encodeURIComponent(game.players.join(','))}` : ''
-    return `${APP}/open/${game.site}/${game.id}${q}`
+    // Browsers don't send what's after the # to the site.
+    const moves = game.pgn ? `#pgn=${encodeURIComponent(game.pgn)}` : ''
+    return `${APP}/open/${game.site}/${game.id}${q}${moves}`
   }
 
   // The button lives in a shadow root so neither site's styles reach it.
