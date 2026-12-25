@@ -53,7 +53,8 @@ export function timeClassFromControl(tc?: string): TimeClass {
   if (!tc || tc === '-') return 'unknown'
   if (tc.includes('/')) return 'daily'
   const [base, inc] = tc.split('+').map(Number)
-  const est = (base || 0) + 40 * (inc || 0)
+  if (Number.isNaN(base)) return 'unknown' // "?", as in chess.com's bot games
+  const est = base + 40 * (inc || 0)
   if (est < 180) return 'bullet'
   if (est < 480) return 'blitz'
   if (est < 1500) return 'rapid'

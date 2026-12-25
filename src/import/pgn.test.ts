@@ -25,6 +25,7 @@ describe('pgn helpers', () => {
     expect(timeClassFromControl('600+0')).toBe('rapid')
     expect(timeClassFromControl('1800+20')).toBe('classical')
     expect(timeClassFromControl('1/86400')).toBe('daily')
+    expect(timeClassFromControl('?')).toBe('unknown')
   })
   it('reads a bare date as that calendar day wherever you are', () => {
     const d = new Date(pgnDate({ Date: '1858.11.02' })!)

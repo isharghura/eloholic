@@ -28,7 +28,7 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 
 ## What you get
 
-- **Import by username** from chess.com or lichess, or paste a PGN. New games sync when you open the app.
+- **Import by username** from chess.com or lichess, or paste a PGN. New games sync when you open the app. chess.com doesn't share games against its bots, so paste those.
 - **Guided review** that plays through the game and stops on your mistakes, so you can retry them.
 - **Accuracy and an estimated game rating** for both sides, an eval graph and key moments.
 - **Human moves (Maia)**: what players at your rating actually play in each position, so you can tell a hard-to-find move from a careless one.
