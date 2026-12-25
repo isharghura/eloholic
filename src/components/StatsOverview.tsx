@@ -3,30 +3,40 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import type { GameRecord, TimeClass } from '../db/db'
 import { useDesktop } from '../lib/section'
 import { dateTick, formatDate, niceTicks } from '../lib/format'
-import { ratingHistory, score, total, type MistakeProfile, type Overview, type Wdl } from '../stats/compute'
+import { accountKey, useSettings } from '../settings'
+import { accountName, mainRating, ratingChange, ratingLines, ratingTitle, score, total, type MistakeProfile, type Overview, type RatingLine } from '../stats/compute'
 import { TIME_CLASSES } from '../stats/filters'
 import { insights } from '../stats/insights'
 import { ChartTip, Empty, WdlBar, WdlRow } from './statsUi'
 import { ResultStrip } from './statsVisuals'
+import { TimeIcon, TimeSelect } from './TimeIcon'
 import { YourWeek } from './YourWeek'
 
-/** Games back that "lately" means for the rating. */
-const LATELY = 30
+const idOf = (l: RatingLine) => `${l.owner}|${l.timeClass}`
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 /** Where your rating is going, how games end up, and the two things most worth knowing. On phones the first two, with the chart filling what's left of the screen. */
 export function StatsOverview(props: { games: GameRecord[]; o: Overview; mistakes: MistakeProfile; timeClass: TimeClass | 'all' }) {
   const { games, o, mistakes, timeClass } = props
-  const played = TIME_CLASSES.filter((t) => o.byTimeClass[t])
-  const mostPlayed = (Object.entries(o.byTimeClass) as [TimeClass, Wdl][]).sort((a, b) => total(b[1]) - total(a[1]))[0]?.[0] ?? 'blitz'
-  const [picked, setPicked] = useState<TimeClass | null>(null)
-  const tc = timeClass !== 'all' ? timeClass : picked && played.includes(picked) ? picked : mostPlayed
-  const ratings = useMemo(() => ratingHistory(games, tc), [games, tc])
-  const ticks = useMemo(() => niceTicks(Math.min(...ratings.map((r) => r.rating)), Math.max(...ratings.map((r) => r.rating))), [ratings])
+  const accounts = useSettings((s) => s.accounts)
+  const lines = useMemo(() => ratingLines(games), [games])
+  const [picked, setPicked] = useState<string | null>(null)
+  const line = lines.find((l) => idOf(l) === picked) ?? mainRating(lines)
+  const ratings = line?.history ?? []
+  const ticks = niceTicks(Math.min(...ratings.map((r) => r.rating)), Math.max(...ratings.map((r) => r.rating)))
   const now = ratings.at(-1)?.rating
-  const delta = now === undefined ? 0 : now - ratings[Math.max(0, ratings.length - 1 - LATELY)].rating
+  const change = ratingChange(ratings)
+
+  // Say whose rating it is only when you have more than one account.
+  const owners = [...new Set([...accounts.map(accountKey), ...lines.map((l) => l.owner)])]
+  const nameOf = (l: RatingLine) => (owners.length > 1 && `${accountName(l.owner, owners)} ${l.timeClass}`.trim()) || l.timeClass
+  const name = line ? nameOf(line) : timeClass === 'all' ? '' : timeClass
+  const options = [...lines].sort(
+    (a, b) => owners.indexOf(a.owner) - owners.indexOf(b.owner) || TIME_CLASSES.indexOf(a.timeClass) - TIME_CLASSES.indexOf(b.timeClass),
+  )
 
   const desktop = useDesktop()
-  const choice = timeClass === 'all' && played.length > 1
+  const choice = lines.length > 1
 
   return (
     <div className="max-lg:flex max-lg:flex-1 max-lg:flex-col lg:space-y-5">
@@ -35,33 +45,39 @@ export function StatsOverview(props: { games: GameRecord[]; o: Overview; mistake
           <div className="flex items-end justify-between gap-3">
             <div>
               {/* On phones the picker beside it already says which rating this is. */}
-              <h2 className={`text-sm text-muted ${choice ? 'max-lg:sr-only' : ''}`}>
-                <span className="capitalize">{tc}</span> rating
+              <h2 className={`flex items-center gap-1.5 text-sm text-muted ${choice ? 'max-lg:sr-only' : ''}`}>
+                {!choice && line && <TimeIcon timeClass={line.timeClass} className="h-4 w-4 shrink-0" />}
+                {line ? ratingTitle(line, owners) : name ? `${capital(name)} rating` : 'Rating'}
               </h2>
               <div className="flex items-baseline gap-2">
                 <span className="font-display text-4xl tabular-nums">{now ?? '–'}</span>
-                {ratings.length > LATELY && delta !== 0 && (
-                  <span className={`text-sm font-semibold tabular-nums ${delta > 0 ? 'text-[var(--chip-win-ink)]' : 'text-[var(--chip-loss-ink)]'}`}>
-                    {delta > 0 ? '+' : '−'}
-                    {Math.abs(delta)} in {LATELY} games
+                {change && change.by !== 0 && (
+                  <span className={`text-sm font-semibold tabular-nums ${change.by > 0 ? 'text-[var(--chip-win-ink)]' : 'text-[var(--chip-loss-ink)]'}`}>
+                    {change.by > 0 ? '+' : '−'}
+                    {Math.abs(change.by)}
+                    {/* No room for this beside the picker on phones. */}
+                    <span className={choice ? 'max-lg:sr-only' : ''}>
+                      {' '}
+                      in {change.games} {change.games === 1 ? 'game' : 'games'}
+                    </span>
                   </span>
                 )}
               </div>
             </div>
             {choice && (
-              <select className="input capitalize" aria-label="Rating for" value={tc} onChange={(e) => setPicked(e.target.value as TimeClass)}>
-                {played.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+              <TimeSelect timeClass={line!.timeClass} aria-label="Rating" value={idOf(line!)} onChange={(e) => setPicked(e.target.value)}>
+                {options.map((l) => (
+                  <option key={idOf(l)} value={idOf(l)}>
+                    {owners.length > 1 ? nameOf(l) : capital(l.timeClass)}
                   </option>
                 ))}
-              </select>
+              </TimeSelect>
             )}
           </div>
           <div className="relative mt-2 max-lg:min-h-16 max-lg:flex-1 short:min-h-14 lg:h-64">
             <div className="absolute inset-0">
             {ratings.length < 2 ? (
-              <Empty>Not enough rated {tc} games.</Empty>
+              <Empty>Not enough rated {name && `${name} `}games.</Empty>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={ratings} margin={{ top: 8, right: 4, bottom: 0, left: -12 }}>

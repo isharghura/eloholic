@@ -4,7 +4,7 @@ import { isFriendGame } from '../import/owner'
 import { accountKey, useSettings } from '../settings'
 import { insights } from '../stats/insights'
 import { ARCHETYPES, playstyle } from '../stats/playstyle'
-import { mistakeProfile, openingStats, overview, ratingHistory, score, total } from '../stats/compute'
+import { mistakeProfile, openingStats, overview, ratingLines, accountName, score, total } from '../stats/compute'
 import { loadBook } from '../openings/book'
 import { openingReport } from '../stats/openingReport'
 import { moveLabel, numbered, openingSlips } from '../stats/openingSlips'
@@ -22,6 +22,8 @@ export async function coachProfile() {
   const style = playstyle(games, analyses)
   const pct = (n: number) => `${n.toFixed(0)}%`
   const tcs = Object.entries(o.byTimeClass) as [TimeClass, NonNullable<(typeof o.byTimeClass)[TimeClass]>][]
+  const ratings = ratingLines(games)
+  const sites = [...owners, ...ratings.map((l) => l.owner)]
   const openings = openingStats(games, analyses)
   await loadBook()
   const evals = new Map((await db.openingEvals.toArray()).map((e) => [e.line, e]))
@@ -34,8 +36,11 @@ export async function coachProfile() {
     asBlack: `${pct(score(o.byColor.black))} in ${total(o.byColor.black)} games`,
     byTimeControl: Object.fromEntries(
       tcs.map(([tc, w]) => {
-        const r = ratingHistory(games, tc)
-        return [tc, { games: total(w), score: pct(score(w)), rating: r.at(-1)?.rating ?? null }]
+        // One per account: sites rate on different scales.
+        const rating = Object.fromEntries(
+          ratings.filter((l) => l.timeClass === tc).map((l) => [accountName(l.owner, sites) || 'rating', l.history[l.history.length - 1].rating]),
+        )
+        return [tc, { games: total(w), score: pct(score(w)), rating }]
       }),
     ),
     playstyle: style

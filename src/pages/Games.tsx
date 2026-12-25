@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { GameListHeader, GameRow } from '../components/GameRow'
 import { PgnForm } from '../components/PgnForm'
 import { RefreshAllButton, SyncStatus } from '../components/AccountSync'
+import { TimeSelect } from '../components/TimeIcon'
 import { scroller } from '../lib/scroll'
 import { isFriendGame } from '../import/owner'
 import { useAutoSync } from '../import/useAutoSync'
@@ -49,7 +50,8 @@ export default function Games() {
     setPage(1)
     scroller().scrollTop = 0
   }
-  const select = `input flex-1 sm:flex-none ${filtering ? '' : 'max-sm:hidden'}`
+  const place = `flex-1 sm:flex-none ${filtering ? '' : 'max-sm:hidden'}`
+  const select = `input ${place}`
 
   if (!games) return <div className="p-8 text-muted">Loading…</div>
 
@@ -78,13 +80,13 @@ export default function Games() {
           <SlidersHorizontal className="h-4 w-4" aria-hidden />
         </button>
         {filtering && <div className="w-full sm:hidden" />}
-        <select aria-label="Time control" className={select} value={timeClass} onChange={(e) => narrow(() => setTimeClass(e.target.value as TimeClass | 'all'))}>
+        <TimeSelect timeClass={timeClass} aria-label="Time control" className={place} value={timeClass} onChange={(e) => narrow(() => setTimeClass(e.target.value as TimeClass | 'all'))}>
             {['all', 'bullet', 'blitz', 'rapid', 'classical', 'daily'].map((t) => (
               <option key={t} value={t}>
                 {t === 'all' ? 'All time controls' : t}
               </option>
             ))}
-        </select>
+        </TimeSelect>
         <select aria-label="Result" className={select} value={result} onChange={(e) => narrow(() => setResult(e.target.value as typeof result))}>
             <option value="all">All results</option>
             <option value="win">Wins</option>

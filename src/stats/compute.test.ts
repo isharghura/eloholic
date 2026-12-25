@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../db/db'
-import { openingFamily, openingStats, overview, repertoireTree, score, timeUsage } from './compute'
+import { accountName, mainRating, openingFamily, openingStats, overview, ratingChange, ratingLines, ratingTitle, repertoireTree, score, timeUsage } from './compute'
 
 let n = 0
 function game(p: Partial<GameRecord>): GameRecord {
@@ -74,5 +74,54 @@ describe('stats', () => {
     const t = timeUsage([g])
     // White: 180 → 175 (+2 inc) = 7s, 175 → 165 (+2) = 12s
     expect(t.perMove[0].seconds).toBeCloseTo(9.5)
+  })
+})
+
+describe('ratings', () => {
+  const rated = (owner: string, rating: number, p: Partial<GameRecord> = {}) => game({ owner, timeClass: 'rapid', white: { name: 'me', rating }, ...p })
+  const cc = 'chesscom:me'
+  const li = 'lichess:me'
+
+  it('never puts two sites or two time controls on one line', () => {
+    const lines = ratingLines([rated(li, 1720), rated(cc, 1110), rated(li, 1730), rated(cc, 1120), rated(cc, 900, { timeClass: 'blitz' })])
+    expect(lines.map((l) => [l.owner, l.timeClass, l.history.map((p) => p.rating)])).toEqual([
+      [li, 'rapid', [1720, 1730]],
+      [cc, 'rapid', [1110, 1120]],
+      [cc, 'blitz', [900]],
+    ])
+  })
+
+  it('puts games in order and leaves out the ones that were not rated', () => {
+    const [a, b, c] = [rated(cc, 1100), rated(cc, 1500, { rated: false }), rated(cc, 1110)]
+    expect(ratingLines([c, b, a])[0].history.map((p) => p.rating)).toEqual([1100, 1110])
+  })
+
+  it('starts on the rating played most lately, not the one with most games ever', () => {
+    const lines = ratingLines([...Array.from({ length: 50 }, () => rated(li, 1700)), ...Array.from({ length: 20 }, () => rated(cc, 1300))])
+    expect(mainRating(lines)?.owner).toBe(cc)
+    expect(mainRating([])).toBeUndefined()
+  })
+
+  it('starts on the rating played last when two are even', () => {
+    expect(mainRating(ratingLines([rated(cc, 1300), rated(li, 1700)]))?.owner).toBe(li)
+    expect(mainRating(ratingLines([rated(li, 1700), rated(cc, 1300)]))?.owner).toBe(cc)
+  })
+
+  it('measures the change over 30 games, or over what there is', () => {
+    const line = (count: number) => Array.from({ length: count }, (_, i) => ({ date: i, rating: 1000 + i }))
+    expect(ratingChange(line(50))).toEqual({ by: 30, games: 30 })
+    expect(ratingChange(line(15))).toEqual({ by: 14, games: 14 })
+    expect(ratingChange(line(1))).toBeNull()
+  })
+
+  it('names an account by its site, or its username when the site has two', () => {
+    expect(accountName(cc, [cc, li])).toBe('chess.com')
+    expect(accountName(cc, [cc, 'chesscom:other', li])).toBe('me')
+    expect(accountName(li, [cc, 'chesscom:other', li])).toBe('lichess')
+  })
+
+  it('says which site a rating is from only when there is more than one account', () => {
+    expect(ratingTitle({ owner: cc, timeClass: 'rapid' }, [cc, li])).toBe('chess.com rapid rating')
+    expect(ratingTitle({ owner: cc, timeClass: 'rapid' }, [cc, cc])).toBe('Rapid rating')
   })
 })

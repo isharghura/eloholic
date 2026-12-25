@@ -4,7 +4,7 @@ import { accountKey, type Account } from '../settings'
 import { isFriendGame } from '../import/owner'
 import type { Phase } from '../lib/chess'
 import { movesOf, type ReviewDigest } from './digest'
-import { score, type Wdl } from '../stats/compute'
+import { ratingLines, score, type Wdl } from '../stats/compute'
 
 const DAY = 86400_000
 
@@ -34,7 +34,7 @@ export interface WeekReport {
   accuracy: number | null
   reviewed: number
   prev: { games: number; score: number | null; accuracy: number | null }
-  rating: { timeClass: TimeClass; from: number; to: number } | null
+  rating: { owner: string; timeClass: TimeClass; from: number; to: number } | null
   bestMove: { gameId: string; ply: number; san: string; cls: MoveClass; fenBefore: string; uci: string; opponent: string } | null
   mistakesByPhase: { phase: Phase; count: number } | null
   puzzlesSolved: number
@@ -76,18 +76,16 @@ export function weeklyReport(opts: {
   const cur = weekStats(inWeek, opts.analyses)
   const prev = weekStats(prevWeek, opts.analyses)
 
-  // Rating change in the time control you played most this week.
-  const byTc = new Map<TimeClass, GameRecord[]>()
-  for (const g of inWeek) if (g.rated !== false && g[g.userColor!].rating) byTc.set(g.timeClass, [...(byTc.get(g.timeClass) ?? []), g])
-  const [tc, tcGames] = [...byTc.entries()].sort((a, b) => b[1].length - a[1].length)[0] ?? []
+  // The change in the rating you played most this week: one account in one time control, at both ends.
+  const [busiest] = ratingLines(mine)
+    .map((l) => ({ ...l, week: l.history.filter((p) => p.date >= start && p.date < end) }))
+    .filter((l) => l.week.length > 0)
+    .sort((a, b) => b.week.length - a.week.length)
   let rating: WeekReport['rating'] = null
-  if (tc && tcGames) {
-    const before = mine
-      .filter((g) => g.timeClass === tc && g.date < start && g[g.userColor!].rating)
-      .sort((a, b) => b.date - a.date)[0]
-    const first = before ?? tcGames[0]
-    const last = tcGames[tcGames.length - 1]
-    rating = { timeClass: tc, from: first[first.userColor!].rating!, to: last[last.userColor!].rating! }
+  if (busiest) {
+    const { owner, timeClass, history, week } = busiest
+    const before = history.findLast((p) => p.date < start)
+    rating = { owner, timeClass, from: (before ?? week[0]).rating, to: week[week.length - 1].rating }
   }
 
   let bestMove: WeekReport['bestMove'] = null

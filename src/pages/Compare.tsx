@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useBatch } from '../analysis/batch'
 import { GameRow } from '../components/GameRow'
+import { TimeIcon, TimeSelect } from '../components/TimeIcon'
 import { ARCHETYPES, playstyle, type Playstyle } from '../stats/playstyle'
 import { Card, ChartTip, Empty, WdlBar, WdlText } from '../components/statsUi'
 import { deleteOwnerData, type GameRecord, type TimeClass } from '../db/db'
@@ -13,10 +14,11 @@ import { isFriendGame, ownerKey } from '../import/owner'
 import { dateTick, formatDate } from '../lib/format'
 import { accountKey, useSettings, type Account } from '../settings'
 import { compareOpenings, headToHead, mergeRatings, styleProfile, type StyleProfile } from '../stats/compare'
-import { openingStats, overview, ratingHistory, score, total, type OpeningRow, type Overview, type Wdl } from '../stats/compute'
+import { openingStats, accountName, mainRating, overview, ratingLines, score, total, type OpeningRow, type Overview, type RatingPoint, type Wdl } from '../stats/compute'
 import { RANGES, TIME_CLASSES } from '../stats/filters'
 
 const platformName = (p: Account['platform']) => (p === 'chesscom' ? 'chess.com' : 'lichess')
+const NO_RATINGS: RatingPoint[] = []
 const friendOwner = (f: Account) => ownerKey(f.platform, f.username, true)
 
 export default function Compare() {
@@ -95,14 +97,14 @@ export default function Compare() {
         <>
           <FriendBar friend={friend} count={allGames.filter((g) => g.owner === friendOwner(friend)).length} />
           <div className="flex flex-wrap items-center gap-2">
-            <select className="input" value={timeClass} onChange={(e) => setTimeClass(e.target.value as TimeClass | 'all')}>
+            <TimeSelect timeClass={timeClass} aria-label="Time control" value={timeClass} onChange={(e) => setTimeClass(e.target.value as TimeClass | 'all')}>
               <option value="all">All time controls</option>
               {TIME_CLASSES.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
-            </select>
+            </TimeSelect>
             <div className="flex rounded-md bg-black/5 p-0.5 dark:bg-white/5">
               {RANGES.map((r) => (
                 <button
@@ -134,7 +136,6 @@ export default function Compare() {
               analyses={analyses}
               friend={friend}
               myName={me === 'all' ? 'You' : me.split(':')[1]}
-              myPlatforms={new Set(myGames.map((g) => g.platform))}
               timeClass={timeClass}
             />
           )}
@@ -260,10 +261,9 @@ function CompareBody(props: {
   analyses: Map<string, ReviewDigest>
   friend: Account
   myName: string
-  myPlatforms: Set<string>
   timeClass: TimeClass | 'all'
 }) {
-  const { analyses, friend } = props
+  const { analyses, friend, myGames, theirGames } = props
   const me: Side = useMemo(
     () => ({
       name: props.myName,
@@ -294,9 +294,15 @@ function CompareBody(props: {
   )[0]
   const [ratingTc, setRatingTc] = useState<TimeClass | null>(null)
   const tc: TimeClass = props.timeClass !== 'all' ? props.timeClass : (ratingTc ?? busiest ?? 'blitz')
-  const myRatings = useMemo(() => ratingHistory(props.myGames, tc), [props.myGames, tc])
-  const theirRatings = useMemo(() => ratingHistory(props.theirGames, tc), [props.theirGames, tc])
-  const crossPlatform = [...props.myPlatforms].some((p) => p !== friend.platform)
+  // One account of yours: on your friend's site if you can, so the two ratings are on the same scale.
+  const allMyLines = useMemo(() => ratingLines(myGames), [myGames])
+  const myLines = allMyLines.filter((l) => l.timeClass === tc)
+  const onTheirSite = myLines.filter((l) => l.owner.startsWith(`${friend.platform}:`))
+  const mine = mainRating(onTheirSite.length ? onTheirSite : myLines)
+  const myRatings = mine?.history ?? NO_RATINGS
+  const theirLines = useMemo(() => ratingLines(theirGames), [theirGames])
+  const theirRatings = theirLines.find((l) => l.timeClass === tc)?.history ?? NO_RATINGS
+  const crossPlatform = !!mine && onTheirSite.length === 0
 
   const openings = useMemo(() => compareOpenings(me.openings, them.openings), [me.openings, them.openings])
   const h2h = useMemo(() => headToHead(me.games, friend), [me.games, friend])
@@ -315,6 +321,7 @@ function CompareBody(props: {
 
       <Card
         title={`${tc[0].toUpperCase()}${tc.slice(1)} rating`}
+        note={mine && myLines.length > 1 ? `Yours is from ${accountName(mine.owner, myLines.map((l) => l.owner))}.` : undefined}
         action={
           props.timeClass === 'all' && playedTcs.length > 1 ? (
             <div className="flex flex-wrap gap-1">
@@ -322,8 +329,9 @@ function CompareBody(props: {
                 <button
                   key={t}
                   onClick={() => setRatingTc(t)}
-                  className={`chip capitalize ${tc === t ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`}
+                  className={`chip inline-flex items-center gap-1 capitalize ${tc === t ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`}
                 >
+                  <TimeIcon timeClass={t} className="h-3.5 w-3.5" />
                   {t}
                 </button>
               ))}
@@ -344,6 +352,7 @@ function CompareBody(props: {
               <PairedWdl
                 key={t}
                 label={t}
+                icon={<TimeIcon timeClass={t} className="h-3.5 w-3.5" />}
                 a={me.o.byTimeClass[t] ?? { win: 0, draw: 0, loss: 0 }}
                 b={them.o.byTimeClass[t] ?? { win: 0, draw: 0, loss: 0 }}
                 names={[me.name, them.name]}
@@ -584,7 +593,7 @@ function RatingChart({ me, them, names }: { me: { date: number; rating: number }
   )
 }
 
-function PairedWdl({ label, a, b, names }: { label: string; a: Wdl; b: Wdl; names: [string, string] }) {
+function PairedWdl({ label, icon, a, b, names }: { label: string; icon?: React.ReactNode; a: Wdl; b: Wdl; names: [string, string] }) {
   const row = (name: string, w: Wdl) => (
     <div className="grid grid-cols-[6rem_1fr_7.5rem] items-center gap-3 text-sm">
       <span className="truncate text-muted">{name}</span>
@@ -594,7 +603,10 @@ function PairedWdl({ label, a, b, names }: { label: string; a: Wdl; b: Wdl; name
   )
   return (
     <div className="space-y-1">
-      <div className="text-xs font-medium capitalize">{label}</div>
+      <div className="flex items-center gap-1 text-xs font-medium capitalize">
+        {icon}
+        {label}
+      </div>
       {row(names[0], a)}
       {row(names[1], b)}
     </div>

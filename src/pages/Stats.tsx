@@ -6,6 +6,7 @@ import { StatsMistakes } from '../components/StatsMistakes'
 import { StatsOpenings } from '../components/StatsOpenings'
 import { PhoneTopBar } from '../components/PhoneBars'
 import { SectionList } from '../components/SectionList'
+import { TimeSelect } from '../components/TimeIcon'
 import { StatsOverview, WorthKnowing } from '../components/StatsOverview'
 import { WorkOnList } from '../components/WorkOn'
 import { YourWeek } from '../components/YourWeek'
@@ -17,7 +18,7 @@ import { remember } from '../lib/remember'
 import { accountKey, useSettings, type Account } from '../settings'
 import { useDesktop, useOpeningsView, useSection, useSectionBack } from '../lib/section'
 import { mistakeProfile, overview } from '../stats/compute'
-import { RANGES, TIME_CLASSES } from '../stats/filters'
+import { openingRange, RANGES, rangeStart, TIME_CLASSES } from '../stats/filters'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -46,8 +47,7 @@ const mistakesOf = remember(mistakeProfile)
 const pick = remember(
   (all: GameRecord[], accounts: Account[], account: string, timeClass: TimeClass | 'all', range: string, ratedOnly: boolean, today: number) => {
     const owners = new Set(accounts.map(accountKey))
-    const { days } = RANGES.find((r) => r.id === range)!
-    const since = Number.isFinite(days) ? (today + 1 - days) * 86400_000 : 0
+    const since = rangeStart(range, today)
     return all.filter(
       (g) =>
         g.userColor &&
@@ -59,6 +59,13 @@ const pick = remember(
     )
   },
 )
+/** The date of your newest game, for the range to open on. */
+const newestOf = remember((all: GameRecord[], accounts: Account[]) => {
+  const owners = new Set(accounts.map(accountKey))
+  let newest: number | undefined
+  for (const g of all) if (g.userColor && !isFriendGame(g) && (owners.has(g.owner) || owners.size === 0) && g.date > (newest ?? -Infinity)) newest = g.date
+  return newest
+})
 
 export default function Stats() {
   const accounts = useSettings((s) => s.accounts)
@@ -72,7 +79,7 @@ export default function Stats() {
   const tab = section ?? TABS.find((t) => t.id === asked)?.id ?? 'overview'
   const [account, setAccount] = useState('all')
   const [timeClass, setTimeClass] = useState<TimeClass | 'all'>('all')
-  const [range, setRange] = useState('all')
+  const [pickedRange, setRange] = useState<string | null>(null)
   const [ratedOnly, setRatedOnly] = useState(false)
   const [filtering, setFiltering] = useState(false)
 
@@ -80,6 +87,7 @@ export default function Stats() {
   const analyses = useDigests()
   const today = Math.floor(Date.now() / 86400_000)
   if (!allGames) return <div className="p-8 text-muted">Loading…</div>
+  const range = pickedRange ?? openingRange(newestOf(allGames, accounts), today)
   const games = pick(allGames, accounts, account, timeClass, range, ratedOnly, today)
   const o = overviewOf(games)
   const mistakes = mistakesOf(games, analyses ?? NONE)
@@ -160,14 +168,14 @@ export default function Stats() {
               ))}
             </select>
           )}
-          <select className="input" aria-label="Time control" value={timeClass} onChange={(e) => setTimeClass(e.target.value as TimeClass | 'all')}>
+          <TimeSelect timeClass={timeClass} aria-label="Time control" value={timeClass} onChange={(e) => setTimeClass(e.target.value as TimeClass | 'all')}>
             <option value="all">All time controls</option>
             {TIME_CLASSES.map((t) => (
               <option key={t} value={t}>
                 {capital(t)}
               </option>
             ))}
-          </select>
+          </TimeSelect>
           <select className="input" aria-label="Dates" value={range} onChange={(e) => setRange(e.target.value)}>
             {RANGES.map((r) => (
               <option key={r.id} value={r.id}>
