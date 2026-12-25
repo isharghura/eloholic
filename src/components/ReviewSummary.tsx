@@ -7,7 +7,7 @@ import { PHASES, type Phase } from '../lib/chess'
 import { formatDate, formatTime } from '../lib/format'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
-import { profilePlatform, usePlayerProfile } from '../import/useProfile'
+import { playerPlatform, usePlayerProfile } from '../import/useProfile'
 import { PlayerAvatar } from './PlayerAvatar'
 import { WorkOnInGame } from './WorkOn'
 
@@ -185,7 +185,7 @@ function PlayerTile({ game, side, summary }: { game: GameRecord; side: 'w' | 'b'
   const color = side === 'w' ? 'white' : 'black'
   const player: Player = game[color]
   const you = game.userColor === color
-  const profile = usePlayerProfile(profilePlatform(game), player.name)
+  const profile = usePlayerProfile(playerPlatform(game, color), player.name)
   const accuracy = summary.accuracy[color]
   const rating = playedLike(summary, color, player.rating)
   const quiet = side === 'w' ? 'text-stone-600' : 'text-stone-300'

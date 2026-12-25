@@ -615,7 +615,7 @@ function HeadToHead({ h2h, friend }: { h2h: ReturnType<typeof headToHead>; frien
             </span>
           </div>
           <WdlBar w={h2h.wdl} />
-          <div className="-mx-4 divide-y divide-black/5 dark:divide-white/5">
+          <div className="-mx-2.5 divide-y divide-black/5 dark:divide-white/5">
             {h2h.games.slice(0, 8).map((g) => (
               <GameRow key={g.id} game={g} />
             ))}

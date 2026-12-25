@@ -19,6 +19,29 @@ export function formatShortDate(ms: number, now = Date.now()): string {
   return sameYear ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : formatDate(ms)
 }
 
+/** As short as a full date gets, for narrow rows: "Dec 21", or "12/21/25" for older years. */
+export function formatTinyDate(ms: number, now = Date.now()): string {
+  const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear()
+  return sameYear ? formatShortDate(ms, now) : new Date(ms).toLocaleDateString(undefined, { year: '2-digit', month: 'numeric', day: 'numeric' })
+}
+
+/** A PGN time control in words: "600" is "10 min", "180+2" is "3 | 2", "1/86400" is "1 day". */
+export function formatTimeControl(tc?: string): string | undefined {
+  const days = /^1\/(\d+)$/.exec(tc ?? '')
+  if (days) {
+    const n = Math.round(Number(days[1]) / 86400)
+    return n > 0 ? `${n} ${n === 1 ? 'day' : 'days'}` : undefined
+  }
+  const m = /^(\d+)(?:\+(\d+))?$/.exec(tc ?? '')
+  if (!m) return undefined
+  const base = Number(m[1])
+  const inc = Number(m[2] ?? 0)
+  if (!base && !inc) return undefined
+  const minutes = String(Math.round((base / 60) * 100) / 100)
+  if (inc) return base % 30 ? `${base}s | ${inc}` : `${minutes} | ${inc}`
+  return base < 60 ? `${base} sec` : `${minutes} min`
+}
+
 /** Clock time in the viewer's own time zone and 12/24-hour style, e.g. "11:42 PM". */
 export function formatTime(ms: number): string {
   return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })

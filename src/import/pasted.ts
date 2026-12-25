@@ -3,11 +3,8 @@ import Dexie from 'dexie'
 import { db, type GameRecord } from '../db/db'
 import { loadBook } from '../openings/book'
 import type { Account } from '../settings'
-import { gameKey, ownerKey } from './owner'
+import { botGameId, gameKey, ownerKey } from './owner'
 import { gameFromPgn } from './pgn'
-
-/** chess.com's id of a game against one of its bots, from the link in the game's PGN: a number, or a long id like 8bb611ec-0012-…. */
-const botGameId = (url?: string) => /^https?:\/\/(?:www\.)?chess\.com\/(?:analysis\/)?game\/computer\/([\w-]+)/.exec(url ?? '')?.[1]
 
 /** "alice won by checkmate" → "checkmate": the words imported games use, which the stats group by. */
 const ending = (termination?: string) => termination?.replace(/^.* (?:won|drawn) (?:by|on|-) (?:game )?/, '').replace('timeout', 'time')

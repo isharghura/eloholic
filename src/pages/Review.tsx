@@ -29,7 +29,8 @@ import { CoachCard } from '../components/CoachCard'
 import { SHOW_BETTER, noteUnderHeadline } from '../components/verdicts'
 import { NavButton } from '../components/NavButton'
 import { PlayerAvatar } from '../components/PlayerAvatar'
-import { profilePlatform, usePlayerProfile } from '../import/useProfile'
+import { PlayerFlag } from '../components/PlayerFlag'
+import { playerPlatform, usePlayerProfile } from '../import/useProfile'
 import { CoachPanel } from '../components/CoachPanel'
 import { boardContext, useBoardCoach, type CoachBoard } from '../coach/useBoardCoach'
 import { gamePrompt } from '../coach/prompt'
@@ -1426,20 +1427,13 @@ function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | 
   const accuracy = props.summary?.accuracy[side]
   // Only with a listed rating: without one it's a range too wide for this bar (the summary has it).
   const rating = props.summary && p.rating ? playedLike(props.summary, side, p.rating) : null
-  const profile = usePlayerProfile(profilePlatform(props.game), p.name)
+  const profile = usePlayerProfile(playerPlatform(props.game, side), p.name)
   return (
     <div className="flex items-center justify-between gap-2 px-1 text-sm">
       <div className="flex min-w-0 items-center gap-2">
         <PlayerAvatar src={profile.avatar} name={p.name} side={props.color} className="h-7 w-7 rounded-md" />
         <span className={`truncate font-semibold ${isUser ? 'text-accent' : ''}`}>{p.name}</span>
-        {profile.flag && (
-          <img
-            src={`/flags/${profile.flag}.svg`}
-            alt={profile.country}
-            title={profile.country}
-            className="h-3.5 w-[21px] shrink-0 rounded-[2px] object-cover ring-1 ring-black/10"
-          />
-        )}
+        <PlayerFlag profile={profile} className="h-3.5 w-[21px]" />
         {p.rating && <span className="text-muted">({p.rating})</span>}
         {accuracy != null && <span className="chip bg-black/5 dark:bg-white/10">{pct(accuracy)}%</span>}
         {rating && (
