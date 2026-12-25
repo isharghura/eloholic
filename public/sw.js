@@ -6,7 +6,7 @@
 const BUILD = { version: 'dev', home: '/?', files: [], later: [] }
 
 const CACHE = `eloholic-app-${BUILD.version}`
-/** Files saved as they're used: flags, and the engine behind human moves. */
+/** Files saved as they're used: flags, puzzles, and the engine behind human moves. */
 const USED = 'eloholic-used'
 /** Path → the name it's saved under. */
 const SAVED = new Map(BUILD.files.map((name) => [name.split('?')[0], name]))

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { PuzzleRecord } from '../db/db'
 import { track } from '../lib/analytics'
-import { dailyPuzzle, dailyStreak, loadLog, todayEntry, type DailyEntry } from '../puzzles/daily'
+import { dailyPuzzle, todayEntry, usePuzzleStreak, type DailyEntry } from '../puzzles/daily'
 import { MiniBoard } from './statsVisuals'
 import { useWorkOn } from './WorkOn'
 
@@ -27,7 +27,7 @@ function Tile({ children }: { children: ReactNode }) {
 function DailyPuzzle() {
   const [puzzle, setPuzzle] = useState<PuzzleRecord | null>(null)
   const [entry, setEntry] = useState<DailyEntry | undefined>(() => todayEntry())
-  const [streak, setStreak] = useState(() => dailyStreak(loadLog()))
+  const streak = usePuzzleStreak()
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -39,10 +39,7 @@ function DailyPuzzle() {
         setEntry(todayEntry())
       })
       .catch(() => live && setFailed(true))
-    const refresh = () => {
-      setEntry(todayEntry())
-      setStreak(dailyStreak(loadLog()))
-    }
+    const refresh = () => setEntry(todayEntry())
     window.addEventListener('eloholic-daily', refresh)
     window.addEventListener('focus', refresh)
     return () => {
@@ -62,8 +59,8 @@ function DailyPuzzle() {
       <div className="min-w-0 flex-1">
         <h2 className="text-base">Daily puzzle</h2>
         <p className="text-sm text-muted">
-          {entry?.done ? (entry.solved ? 'Solved. A new one tomorrow.' : 'Done. A new one tomorrow.') : `${toMove === 'white' ? 'White' : 'Black'} to move`}
-          {streak > 1 && `${entry?.done ? '' : '.'} ${streak} days in a row`}
+          {entry?.done ? (entry.solved ? 'Solved. A new one tomorrow.' : 'Done. A new one tomorrow.') : `${toMove === 'white' ? 'White' : 'Black'} to move.`}{' '}
+          {streak === undefined ? '' : streak > 0 ? `Your streak: ${streak} ${streak === 1 ? 'day' : 'days'}` : 'Start a streak today'}
         </p>
       </div>
       {!entry?.done && (

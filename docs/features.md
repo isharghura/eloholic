@@ -38,11 +38,13 @@
   - **Mistakes**: how many in a typical game, in which phase, your accuracy over time, and the three habits costing you most.
   - **Habits**: your playing style, your best days and hours, results against weaker and stronger players, how you lose, and time per move.
 - **Puzzles**:
-  - **Missed tactics**: generated from your recent games and checked for unique solutions with Stockfish.
-  - **Opening drill**: the places where you left the best path in your openings.
-  - **Your openings**: puzzles from lichess's public-domain database, picked from the openings you play most or recently.
-  - Spaced-repetition review queue and a local puzzle rating.
-  - Runs of ten that end with a score and a retry of the ones you missed. The puzzle fills one screen, so nothing scrolls on a phone.
+  - **Solve puzzles**: one after another at your level, picked from lichess's public-domain database. Your puzzle rating starts at the rating you play at, and moves with every puzzle.
+  - **Why it works**: each solution says what it wins ("forks the king and rook") and the idea behind it.
+  - **My mistakes**: the positions where you went wrong in your own games, tactics and opening slips. Ones you miss come back the next day, then further and further apart.
+  - **My openings**: puzzles from lichess in the openings you play most.
+  - **Daily puzzle**, and a streak of the days you did any puzzle.
+  - Past puzzles with their answers, to look back on or try again.
+  - Everything fits one screen, so nothing scrolls on a phone.
 - **Look and feel**:
   - lichess-style board (Chessground) with 9 board themes and 12 piece sets.
   - Board and game sounds (wooden pieces, marimba for game events). Light and dark UI, keyboard navigation (← → ↑ ↓, `f` to flip, space to play the best move).
