@@ -224,6 +224,9 @@ describe('convertChesscomGame', () => {
     const record = convertChesscomGame(g, 'alice')
     expect(record?.result).toBe('*')
     expect(record?.termination).toBe('kingofthehill')
+    // Neither a win nor a loss, so it stays out of the stats.
+    expect(record?.userResult).toBeUndefined()
+    expect(convertChesscomGame(g, 'bob')?.userResult).toBeUndefined()
   })
 
   it('matches usernames regardless of letter case', () => {

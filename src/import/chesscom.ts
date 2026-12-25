@@ -86,7 +86,7 @@ export function convertChesscomGame(g: ChesscomGame, username: string, friend = 
   const result: GameRecord['result'] =
     g.white.result === 'win' ? '1-0' : g.black.result === 'win' ? '0-1' : DRAW_RESULTS.has(g.white.result) ? '1/2-1/2' : '*'
   const userResult =
-    userColor === undefined
+    userColor === undefined || result === '*'
       ? undefined
       : result === '1/2-1/2'
         ? 'draw'
