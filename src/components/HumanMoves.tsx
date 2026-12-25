@@ -4,6 +4,7 @@ import { useMaia, useMaiaStatus } from '../maia/client'
 import { MAIA_MODELS } from '../maia/models'
 import { useSettings } from '../settings'
 import { CLASS_META } from './classMeta'
+import { Select } from './Select'
 
 /** Ratings to choose from: what Maia-3 covers, in steps of 100. */
 const RATINGS = Array.from({ length: 23 }, (_, i) => 600 + i * 100)
@@ -54,8 +55,8 @@ export function HumanMoves(props: HumanMovesProps) {
     <div className="space-y-2 text-sm">
       <label className="flex items-center justify-between gap-2 text-xs text-muted">
         Players rated
-        <select
-          className="input px-2 py-1 text-xs"
+        <Select
+          small
           value={choice}
           onChange={(e) => setChoice(e.target.value === 'game' ? 'game' : Number(e.target.value))}
         >
@@ -65,7 +66,7 @@ export function HumanMoves(props: HumanMovesProps) {
               {r}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
 
       {(status.status === 'loading' || progress) && !predictions && (

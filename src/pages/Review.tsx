@@ -1088,6 +1088,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // Phones show one thing at a time: the summary, the board, or a sheet with the moves or the coach.
   const phoneSheet = tab !== 'review'
   const phoneSummary = !phoneSheet && !!summary && ply === 0 && !variation && !guideProps
+  // The summary beside the board has both players' accuracy and rating, so the bars leave them out.
+  const barSummary = tab === 'review' && ply === 0 && !variation && !guidePanel ? undefined : summary
 
   const whiteWins = useMemo(() => positions.map(whiteWin), [positions])
   // The opening the shown position is in, side line included.
@@ -1117,7 +1119,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         ref={boardColumn}
         className={`mx-auto w-full min-w-0 max-w-3xl touch-pan-y touch-pinch-zoom lg:max-w-none ${phoneSummary ? 'max-lg:hidden' : ''}`}
       >
-        <PlayerBar game={game} color={topPlayer} clock={clockAt(topPlayer)} summary={summary} />
+        <PlayerBar game={game} color={topPlayer} clock={clockAt(topPlayer)} summary={barSummary} />
         <div className="mx-auto my-1.5 flex max-w-(--phone-board) gap-[3px] sm:gap-2 lg:max-w-none">
           <div className="flex">
             <EvalBar score={barScore} orientation={orientation} />
@@ -1136,7 +1138,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             />
           </div>
         </div>
-        <PlayerBar game={game} color={bottomPlayer} clock={clockAt(bottomPlayer)} summary={summary} />
+        <PlayerBar game={game} color={bottomPlayer} clock={clockAt(bottomPlayer)} summary={barSummary} />
         {/* Retry mistakes on a phone is just the board, the puzzle and the footer. */}
         {/* Off the game, your line takes the strip's place; the footer has undo and redo unless the guide needs it. */}
         <div className="mt-1 lg:hidden">

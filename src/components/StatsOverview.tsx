@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { GameRecord, TimeClass } from '../db/db'
 import { useDesktop } from '../lib/section'
-import { dateTick, formatDate, niceTicks } from '../lib/format'
+import { capital, dateTick, formatDate, niceTicks } from '../lib/format'
 import { accountKey, useSettings } from '../settings'
 import { accountName, mainRating, ratingChange, ratingLines, ratingTitle, score, total, type MistakeProfile, type Overview, type RatingLine } from '../stats/compute'
 import { TIME_CLASSES } from '../stats/filters'
@@ -13,7 +13,6 @@ import { TimeIcon, TimeSelect } from './TimeIcon'
 import { YourWeek } from './YourWeek'
 
 const idOf = (l: RatingLine) => `${l.owner}|${l.timeClass}`
-const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 /** Where your rating is going, how games end up, and the two things most worth knowing. On phones the first two, with the chart filling what's left of the screen. */
 export function StatsOverview(props: { games: GameRecord[]; o: Overview; mistakes: MistakeProfile; timeClass: TimeClass | 'all' }) {

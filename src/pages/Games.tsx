@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom'
 import { GameListHeader, GameRow } from '../components/GameRow'
 import { PgnForm } from '../components/PgnForm'
 import { RefreshAllButton, SyncStatus } from '../components/AccountSync'
+import { Select } from '../components/Select'
 import { TimeSelect } from '../components/TimeIcon'
+import { capital } from '../lib/format'
 import { scroller } from '../lib/scroll'
 import { isFriendGame } from '../import/owner'
 import { useAutoSync } from '../import/useAutoSync'
@@ -51,7 +53,6 @@ export default function Games() {
     scroller().scrollTop = 0
   }
   const place = `flex-1 sm:flex-none ${filtering ? '' : 'max-sm:hidden'}`
-  const select = `input ${place}`
 
   if (!games) return <div className="p-8 text-muted">Loading…</div>
 
@@ -83,16 +84,16 @@ export default function Games() {
         <TimeSelect timeClass={timeClass} aria-label="Time control" className={place} value={timeClass} onChange={(e) => narrow(() => setTimeClass(e.target.value as TimeClass | 'all'))}>
             {['all', 'bullet', 'blitz', 'rapid', 'classical', 'daily'].map((t) => (
               <option key={t} value={t}>
-                {t === 'all' ? 'All time controls' : t}
+                {t === 'all' ? 'All time controls' : capital(t)}
               </option>
             ))}
         </TimeSelect>
-        <select aria-label="Result" className={select} value={result} onChange={(e) => narrow(() => setResult(e.target.value as typeof result))}>
+        <Select aria-label="Result" className={place} value={result} onChange={(e) => narrow(() => setResult(e.target.value as typeof result))}>
             <option value="all">All results</option>
             <option value="win">Wins</option>
             <option value="loss">Losses</option>
             <option value="draw">Draws</option>
-        </select>
+        </Select>
       </div>
       <SyncStatus />
       {pasting && <PgnForm autoFocus />}
@@ -101,7 +102,7 @@ export default function Games() {
           No games yet.{' '}
           <Link to="/" className="text-accent underline">
             Import your games
-          </Link>{' '}
+          </Link>
           , {paste} or{' '}
           <Link to="/play" className="underline">
             play a bot

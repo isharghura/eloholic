@@ -4,23 +4,22 @@ import type { PuzzleRecord } from '../db/db'
 import { track } from '../lib/analytics'
 import { dailyPuzzle, dailyStreak, loadLog, todayEntry, type DailyEntry } from '../puzzles/daily'
 import { MiniBoard } from './statsVisuals'
+import { MIN_GAMES } from '../stats/workOn'
 import { useWorkOn } from './WorkOn'
 
 /** Home, after your games: today's puzzle and the one habit most worth fixing. */
 export function NextUp() {
   return (
-    <section className="card divide-y divide-black/5 lg:grid lg:grid-cols-2 lg:divide-x lg:divide-y-0 dark:divide-white/5">
+    // With only one of the two to show, it gets the whole row.
+    <section className="card divide-y divide-black/5 empty:hidden lg:grid lg:grid-cols-2 lg:divide-x lg:divide-y-0 lg:[&>:only-child]:col-span-2 dark:divide-white/5">
       <DailyPuzzle />
-      {/* A small phone keeps the room for your games. */}
-      <div className="short:hidden">
-        <TopHabit />
-      </div>
+      <TopHabit />
     </section>
   )
 }
 
-function Tile({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 items-center gap-3 px-3 py-2.5">{children}</div>
+function Tile({ className = '', children }: { className?: string; children: ReactNode }) {
+  return <div className={`flex min-w-0 items-center gap-3 px-3 py-2.5 ${className}`}>{children}</div>
 }
 
 /** Today's puzzle, one tap from solving it, and your streak. */
@@ -76,10 +75,27 @@ function DailyPuzzle() {
 }
 
 function TopHabit() {
-  const top = useWorkOn()?.items[0]
-  if (!top) return null
+  const work = useWorkOn()
+  // Holds its place while the reviews are read, so the puzzle beside it doesn't change width.
+  if (!work) return <div className="short:hidden" aria-hidden />
+  const top = work.items[0]
+  if (!top) {
+    const left = MIN_GAMES - work.games
+    if (left <= 0) return null
+    return (
+      <Tile className="short:hidden">
+        <div className="min-w-0 flex-1 pl-1">
+          <h2 className="text-base">Your habits</h2>
+          <p className="text-sm text-muted">
+            Review {left} more {left === 1 ? 'game' : 'games'} to see what costs you the most.
+          </p>
+        </div>
+      </Tile>
+    )
+  }
   return (
-    <Tile>
+    // A small phone keeps the room for your games.
+    <Tile className="short:hidden">
       <div className="min-w-0 flex-1 pl-1">
         <h2 className="text-base">{top.title}</h2>
         <p className="line-clamp-2 text-sm text-muted">{top.evidence}</p>
