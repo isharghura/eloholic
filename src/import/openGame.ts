@@ -3,7 +3,6 @@ import { loadBook } from '../openings/book'
 import type { Account } from '../settings'
 import { convertChesscomGame, fetchChesscomGame } from './chesscom'
 import { convertLichessGame, fetchLichessGame, lichessPlayers } from './lichess'
-import { isFriendGame } from './owner'
 
 /**
  * Open one chess.com or lichess game by its id, as the browser extension's
@@ -26,9 +25,7 @@ export async function openGame(
   id: string,
   opts: { players?: string[]; accounts: Account[]; lichessToken?: string; signal?: AbortSignal },
 ): Promise<{ game: GameRecord; from: 'here' | 'site' }> {
-  const here = await db.games
-    .filter((g) => g.platform === site && !isFriendGame(g) && g.url?.split('/').pop() === id)
-    .first()
+  const here = await db.games.get(`${site}:${id}`)
   if (here) return { game: here, from: 'here' }
 
   await loadBook()

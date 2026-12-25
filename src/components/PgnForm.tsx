@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { db } from '../db/db'
-import { gameFromPgn } from '../import/pgn'
+import { savePastedGame } from '../import/pasted'
 import { track } from '../lib/analytics'
 import { scrollBehavior } from '../lib/motion'
-import { loadBook } from '../openings/book'
+import { useSettings } from '../settings'
 
 /** Paste a game's PGN to review it. */
 export function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
@@ -22,9 +21,7 @@ export function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
   const doPgn = async () => {
     setPgnError(null)
     try {
-      await loadBook()
-      const g = gameFromPgn(pgn)
-      await db.games.put(g)
+      const g = await savePastedGame(pgn, useSettings.getState().accounts)
       track('pgn_pasted')
       navigate(`/review/${encodeURIComponent(g.id)}`)
     } catch (e) {
