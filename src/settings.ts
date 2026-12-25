@@ -34,6 +34,8 @@ export interface Settings {
   sound: boolean
   volume: number
   showBestArrow: boolean
+  /** In a review, a red arrow for the opponent's best reply to a bad move of yours. */
+  showReplyArrow: boolean
   importLimit: number
   /** Optional lichess personal API token (no scopes needed), kept in this browser only. */
   lichessToken: string
@@ -78,7 +80,8 @@ export const DEFAULT_SETTINGS: Settings = {
   uiTheme: 'dark',
   sound: true,
   volume: 0.7,
-  showBestArrow: true,
+  showBestArrow: false,
+  showReplyArrow: true,
   importLimit: 2000,
   lichessToken: '',
   puzzleRating: 1500,

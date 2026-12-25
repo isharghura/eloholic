@@ -754,11 +754,11 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const replyUci = triedVerdict && triedVerdict !== 'solved' ? varAfter[0]?.lines[0]?.pv[0] : undefined
   // The arrow marks the reply while the try is on the board; stepping on plays it.
   // A bad move of yours in the game gets the same arrow, but not while the review plays on or the
-  // drill is still on the position before it. Off the game the engine's own arrow shows the reply.
-  const onGameMove = !retry && !offGame && !linePlaying && !walk?.playing && mistakeIn === null
-  const badMoveReply = onGameMove ? replyToBadMove(review, storedEval ?? lineEval, myColor) : undefined
+  // drill is still on the position before it. Off the game the best-move arrow shows the reply, if it's on.
+  const showsReply = !retry && !(offGame && settings.showBestArrow) && !linePlaying && !walk?.playing && mistakeIn === null
+  const badMoveReply = showsReply ? replyToBadMove(review, storedEval ?? lineEval, myColor) : undefined
   const punishing = retry ? (variation?.idx === 1 ? replyUci : undefined) : badMoveReply
-  if (punishing && (retry || !coachShapes.length)) {
+  if (settings.showReplyArrow && punishing && (retry || !coachShapes.length)) {
     const r = parseUci(punishing)
     shapes.push({ orig: r.from as Key, dest: r.to as Key, brush: 'coach-red' })
   }

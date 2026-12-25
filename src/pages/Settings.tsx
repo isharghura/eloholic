@@ -179,6 +179,9 @@ export default function SettingsPage() {
         <Row label="Best-move arrows">
           <input type="checkbox" checked={s.showBestArrow} onChange={(e) => s.set({ showBestArrow: e.target.checked })} />
         </Row>
+        <Row label="Reply arrows" note="In a review, a red arrow shows the best reply to your bad moves.">
+          <input type="checkbox" checked={s.showReplyArrow} onChange={(e) => s.set({ showReplyArrow: e.target.checked })} />
+        </Row>
         <Row label="Animation speed">
           <select className="input" value={s.animationMs} onChange={(e) => s.set({ animationMs: Number(e.target.value) })}>
             <option value={0}>None</option>
