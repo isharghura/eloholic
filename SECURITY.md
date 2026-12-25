@@ -10,7 +10,6 @@ Eloholic is maintained by one person. You can expect a first reply within a week
 
 Only the latest version, which is what [eloholic.pages.dev](https://eloholic.pages.dev) runs. The parts most worth a look:
 
-- **The coach bridge and MCP server** (`coach/`), which run on your computer and accept connections from the app.
 - **Share links** (`src/share/`), which decode a game from the page's address.
 - **The chess.com proxy** (`functions/` and `api/`), which should only forward player game-archive paths.
 - **The browser extension** (`extension/`), which runs on chess.com and lichess pages.

@@ -1,16 +1,48 @@
+import { Chess } from 'chess.js'
 import { playedLike } from '../analysis/accuracy'
-import type { MoveClass } from '../analysis/types'
+import type { ParsedGame } from '../analysis/reviewGame'
+import type { MoveClass, MoveReview, ReviewSummary } from '../analysis/types'
 import { CLASS_META } from '../components/classMeta'
+import type { GameRecord } from '../db/db'
+import type { PositionEval } from '../engine/types'
+import { parseUci } from '../lib/chess'
 import { formatEval } from '../lib/format'
-import { compactPgn } from '../share/share'
-import { moveLabel, pvToSan, SYMBOL } from './board'
-import type { CoachBoard } from './useBoardCoach'
+import { compactPgn } from './share'
 
 /** What the prompt needs from the review page. */
-export type PromptInput = Pick<CoachBoard, 'game' | 'parsed' | 'reviews' | 'summary' | 'positions' | 'ply' | 'fen' | 'variation'>
+export interface PromptInput {
+  game: GameRecord
+  parsed: ParsedGame
+  reviews: MoveReview[] | undefined
+  summary: ReviewSummary | undefined
+  positions: PositionEval[]
+  ply: number
+  fen: string
+  variation: { basePly: number; sans: string[]; idx: number } | null
+}
+
+const SYMBOL: Partial<Record<MoveClass, string>> = { brilliant: '!!', great: '!', inaccuracy: '?!', mistake: '?', miss: '?', blunder: '??' }
+
+/** "12. Nf3" for White's move at `ply`, "12... Nc6" for Black's. */
+const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : '...'} ${san}`
+
+/** A UCI line from `fen` in SAN, stopping at the first move that doesn't parse. */
+function pvToSan(fen: string, pv: string[], max: number): string[] {
+  const c = new Chess(fen)
+  const out: string[] = []
+  for (const u of pv.slice(0, max)) {
+    try {
+      out.push(c.move(parseUci(u)).san)
+    } catch {
+      break
+    }
+  }
+  return out
+}
 
 const MAX_MOMENTS = 8
-const COUNTED: MoveClass[] = ['blunder', 'mistake', 'miss', 'inaccuracy']
+const PLURAL = { blunder: 'blunders', mistake: 'mistakes', miss: 'misses', inaccuracy: 'inaccuracies' }
+const COUNTED = Object.keys(PLURAL) as (keyof typeof PLURAL)[]
 
 /**
  * A self-contained prompt to paste into any AI chat (ChatGPT, Gemini, …):
@@ -50,7 +82,7 @@ export function gamePrompt(b: PromptInput): string {
       const est = rated && 'rating' in rated ? rated.rating : null
       const counts = COUNTED.map((cls) => [cls, s.counts[c][cls] ?? 0] as const)
         .filter(([, n]) => n > 0)
-        .map(([cls, n]) => `${n} ${CLASS_META[cls].label.toLowerCase()}${n === 1 ? '' : cls === 'miss' ? 'es' : 's'}`)
+        .map(([cls, n]) => `${n} ${n === 1 ? CLASS_META[cls].label.toLowerCase() : PLURAL[cls]}`)
       return `${cap(c)}: accuracy ${acc === null ? '–' : `${acc.toFixed(1)}%`}${est ? `, played this game like ~${est}` : ''}${counts.length ? `; ${counts.join(', ')}` : '; no mistakes'}.`
     }
     out.push('', 'Review:', side('white'), side('black'))

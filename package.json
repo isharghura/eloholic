@@ -16,7 +16,6 @@
     "bench:game-rating": "BENCH=1 vitest run src/analysis/classify.benchmark.test.ts -t 'game rating' --silent=false",
     "bench:rating": "BENCH=1 vitest run src/analysis/classify.benchmark.test.ts -t 'rating estimate' --silent=false",
     "lint": "oxlint",
-    "coach": "node coach/bridge.ts",
     "build:extension": "node scripts/build-extension.mjs"
   },
   "dependencies": {
@@ -37,20 +36,16 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
-    "vitest": "^5.1.2",
-    "ws": "^8.23.2",
-    "zod": "^4.6.7"
+    "vitest": "^5.1.2"
   },
   "license": "AGPL-3.0-or-later",
   "description": "Free, open-source chess game review, stats and personalised puzzles. Stockfish runs in the browser."
