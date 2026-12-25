@@ -1,5 +1,6 @@
 import { Bot, Hourglass, Sun, Timer, Zap } from 'lucide-react'
 import type { TimeClass } from '../db/db'
+import { Select } from './Select'
 
 /** A bullet flying right, in the same line style as the other icons. */
 function Bullet({ className }: { className?: string }) {
@@ -28,17 +29,8 @@ export function TimeIcon({ timeClass, bot, className }: { timeClass: TimeClass; 
   return Icon && <Icon className={className} aria-hidden />
 }
 
-/** A dropdown of time controls, with the chosen one's icon in it. `className` places the whole thing. */
-export function TimeSelect({ timeClass, className = '', ...select }: { timeClass: TimeClass | 'all' } & React.ComponentProps<'select'>) {
-  const icon = timeClass !== 'all' && timeClass !== 'unknown'
-  return (
-    <span className={`relative inline-flex min-w-0 ${className}`}>
-      {icon && (
-        <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center">
-          <TimeIcon timeClass={timeClass} className="h-4 w-4" />
-        </span>
-      )}
-      <select {...select} className={`input w-full min-w-0 ${icon ? 'pl-8' : ''}`} />
-    </span>
-  )
+/** A dropdown of time controls, with the chosen one's icon in it. */
+export function TimeSelect({ timeClass, ...select }: { timeClass: TimeClass | 'all' } & React.ComponentProps<'select'>) {
+  const icon = timeClass !== 'all' && timeClass !== 'unknown' && <TimeIcon timeClass={timeClass} className="h-4 w-4" />
+  return <Select icon={icon} {...select} />
 }

@@ -13,7 +13,7 @@ npm install      # also copies the engines and builds the opening book
 npm run dev      # http://localhost:5173
 ```
 
-To get a game on the board, click **Or try it on Morphy's Opera Game** on the home page, or import a chess.com or lichess username.
+To get a game on the board, click **Open the full review** on the home page (it's Morphy's Opera Game), or import a chess.com or lichess username.
 
 If something here doesn't work or doesn't make sense, that's a bug in this page. Please [open an issue](https://github.com/isharghura/eloholic/issues/new/choose).
 

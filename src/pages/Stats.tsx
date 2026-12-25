@@ -6,6 +6,7 @@ import { StatsMistakes } from '../components/StatsMistakes'
 import { StatsOpenings } from '../components/StatsOpenings'
 import { PhoneTopBar } from '../components/PhoneBars'
 import { SectionList } from '../components/SectionList'
+import { Select } from '../components/Select'
 import { TimeSelect } from '../components/TimeIcon'
 import { StatsOverview, WorthKnowing } from '../components/StatsOverview'
 import { WorkOnList } from '../components/WorkOn'
@@ -14,6 +15,7 @@ import type { GameRecord, TimeClass } from '../db/db'
 import { useDigests, useGames } from '../db/library'
 import { isFriendGame } from '../import/owner'
 import type { ReviewDigest } from '../stats/digest'
+import { capital } from '../lib/format'
 import { remember } from '../lib/remember'
 import { accountKey, useSettings, type Account } from '../settings'
 import { useDesktop, useOpeningsView, useSection, useSectionBack } from '../lib/section'
@@ -38,7 +40,6 @@ const SECTIONS = [
 
 const VIEWS = { opening: 'Opening', all: 'All openings', slips: 'Slips you repeat', moves: 'Your moves' }
 
-const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 const NONE = new Map<string, ReviewDigest>()
 const overviewOf = remember(overview)
@@ -159,14 +160,14 @@ export default function Stats() {
       {filtering && (
         <div className="card flex flex-wrap items-center gap-2 p-3">
           {accounts.length > 1 && (
-            <select className="input" aria-label="Account" value={account} onChange={(e) => setAccount(e.target.value)}>
+            <Select aria-label="Account" value={account} onChange={(e) => setAccount(e.target.value)}>
               <option value="all">All accounts</option>
               {accounts.map((a) => (
                 <option key={accountKey(a)} value={accountKey(a)}>
                   {a.username} ({a.platform === 'chesscom' ? 'chess.com' : 'lichess'})
                 </option>
               ))}
-            </select>
+            </Select>
           )}
           <TimeSelect timeClass={timeClass} aria-label="Time control" value={timeClass} onChange={(e) => setTimeClass(e.target.value as TimeClass | 'all')}>
             <option value="all">All time controls</option>
@@ -176,13 +177,13 @@ export default function Stats() {
               </option>
             ))}
           </TimeSelect>
-          <select className="input" aria-label="Dates" value={range} onChange={(e) => setRange(e.target.value)}>
+          <Select aria-label="Dates" value={range} onChange={(e) => setRange(e.target.value)}>
             {RANGES.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.label}
               </option>
             ))}
-          </select>
+          </Select>
           <label className="flex h-10 items-center gap-2 text-sm">
             <input type="checkbox" checked={ratedOnly} onChange={(e) => setRatedOnly(e.target.checked)} /> Rated only
           </label>

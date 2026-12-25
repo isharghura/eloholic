@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useBatch } from '../analysis/batch'
 import { GameRow } from '../components/GameRow'
+import { Select } from '../components/Select'
 import { TimeIcon, TimeSelect } from '../components/TimeIcon'
 import { ARCHETYPES, playstyle, type Playstyle } from '../stats/playstyle'
 import { Card, ChartTip, Empty, WdlBar, WdlText } from '../components/statsUi'
@@ -11,7 +12,7 @@ import { useDigests, useGames } from '../db/library'
 import type { ReviewDigest } from '../stats/digest'
 import { useImport } from '../import/importStore'
 import { isFriendGame, ownerKey } from '../import/owner'
-import { dateTick, formatDate } from '../lib/format'
+import { capital, dateTick, formatDate } from '../lib/format'
 import { accountKey, useSettings, type Account } from '../settings'
 import { compareOpenings, headToHead, mergeRatings, styleProfile, type StyleProfile } from '../stats/compare'
 import { openingStats, accountName, mainRating, overview, ratingLines, score, total, type OpeningRow, type Overview, type RatingPoint, type Wdl } from '../stats/compute'
@@ -56,18 +57,17 @@ export default function Compare() {
     <div className="mx-auto max-w-6xl space-y-5 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-bold">Compare</h1>
-        <select className="input" value={me} onChange={(e) => setMe(e.target.value)} aria-label="Your account">
+        <Select value={me} onChange={(e) => setMe(e.target.value)} aria-label="Your account">
           <option value="all">All my accounts</option>
           {accounts.map((a) => (
             <option key={accountKey(a)} value={accountKey(a)}>
               {a.username} ({platformName(a.platform)})
             </option>
           ))}
-        </select>
+        </Select>
         <span className="text-sm text-muted">vs</span>
         {friends.length > 0 && (
-          <select
-            className="input"
+          <Select
             value={friend ? friendOwner(friend) : ''}
             onChange={(e) => setFriendSel(e.target.value)}
             aria-label="Friend"
@@ -77,7 +77,7 @@ export default function Compare() {
                 {f.username} ({platformName(f.platform)})
               </option>
             ))}
-          </select>
+          </Select>
         )}
         <button className="btn-ghost" onClick={() => setAdding((a) => !a)}>
           + Add friend
@@ -101,7 +101,7 @@ export default function Compare() {
               <option value="all">All time controls</option>
               {TIME_CLASSES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {capital(t)}
                 </option>
               ))}
             </TimeSelect>

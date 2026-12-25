@@ -11,6 +11,7 @@ import { BOARD_THEMES, PIECE_SETS, boardSvg } from '../theme/boards'
 import { DEFAULT_DEPTH, DEFAULT_SETTINGS, LIVE_EXTRA_DEPTH, accountKey, otherPlatform, siteName, useSettings, type Account } from '../settings'
 import { AccountForm } from '../components/AccountForm'
 import { PhoneTopBar } from '../components/PhoneBars'
+import { Select } from '../components/Select'
 import { SectionList } from '../components/SectionList'
 import { useSection, useSectionBack } from '../lib/section'
 import { track } from '../lib/analytics'
@@ -183,12 +184,12 @@ export default function SettingsPage() {
           <input type="checkbox" checked={s.showReplyArrow} onChange={(e) => s.set({ showReplyArrow: e.target.checked })} />
         </Row>
         <Row label="Animation speed">
-          <select className="input" value={s.animationMs} onChange={(e) => s.set({ animationMs: Number(e.target.value) })}>
+          <Select value={s.animationMs} onChange={(e) => s.set({ animationMs: Number(e.target.value) })}>
             <option value={0}>None</option>
             <option value={120}>Fast</option>
             <option value={200}>Normal</option>
             <option value={320}>Slow</option>
-          </select>
+          </Select>
         </Row>
         <Row label="Move and game sounds">
           <input type="checkbox" checked={s.sound} onChange={(e) => s.set({ sound: e.target.checked })} />
@@ -301,11 +302,11 @@ export default function SettingsPage() {
               />
             </Row>
             <Row label="Live engine lines" note="MultiPV">
-              <select className="input" value={s.liveLines} onChange={(e) => s.set({ liveLines: Number(e.target.value) })}>
+              <Select value={s.liveLines} onChange={(e) => s.set({ liveLines: Number(e.target.value) })}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
-              </select>
+              </Select>
             </Row>
             <Row label="Threads" note={threadsOk ? `${cores} logical cores available` : 'Multi-threading unavailable on this page'}>
               <input
@@ -319,13 +320,13 @@ export default function SettingsPage() {
               <span className="ml-2 text-sm tabular-nums">{s.threads}</span>
             </Row>
             <Row label="Hash" note="Engine memory per worker">
-              <select className="input" value={s.hash} onChange={(e) => s.set({ hash: Number(e.target.value) })}>
+              <Select value={s.hash} onChange={(e) => s.set({ hash: Number(e.target.value) })}>
                 {[16, 32, 64, 128, 256].map((n) => (
                   <option key={n} value={n}>
                     {n} MB
                   </option>
                 ))}
-              </select>
+              </Select>
             </Row>
           </div>
           <HumanMovesSettings />

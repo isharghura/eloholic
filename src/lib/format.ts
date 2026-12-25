@@ -79,3 +79,6 @@ export function niceTicks(min: number, max: number): number[] {
   const from = Math.floor(min / step)
   return Array.from({ length: Math.ceil(max / step) - from + 1 }, (_, i) => (from + i) * step)
 }
+
+/** "rapid" to "Rapid". */
+export const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
