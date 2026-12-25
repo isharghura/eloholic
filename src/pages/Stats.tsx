@@ -1,5 +1,5 @@
 import { SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { StatsHabits } from '../components/StatsHabits'
 import { StatsMistakes } from '../components/StatsMistakes'
@@ -70,6 +70,7 @@ const newestOf = remember((all: GameRecord[], accounts: Account[]) => {
 
 export default function Stats() {
   const accounts = useSettings((s) => s.accounts)
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([])
   const [params, setParams] = useSearchParams()
   const section = useSection()
   const back = useSectionBack()
@@ -78,6 +79,10 @@ export default function Stats() {
   // On desktop the things to work on are under Mistakes, and your week is in the overview.
   const asked = params.get('tab') === 'work' ? 'mistakes' : params.get('tab')
   const tab = section ?? TABS.find((t) => t.id === asked)?.id ?? 'overview'
+  function selectTab(id: (typeof TABS)[number]['id']) {
+    setParams(id === 'overview' ? {} : { tab: id }, { replace: true })
+  }
+
   const [account, setAccount] = useState('all')
   const [timeClass, setTimeClass] = useState<TimeClass | 'all'>('all')
   const [pickedRange, setRange] = useState<string | null>(null)
@@ -192,20 +197,51 @@ export default function Stats() {
           </Link>
         </div>
       )}
-      <div role="tablist" className="hidden gap-6 border-b border-black/10 lg:flex dark:border-white/10">
-        {TABS.map((t) => (
+      <div role="tablist" aria-label="Stats" className="hidden gap-6 border-b border-black/10 lg:flex dark:border-white/10">
+        {TABS.map((t, index) => (
           <button
             key={t.id}
+            ref={(button) => {
+              tabButtons.current[index] = button
+            }}
             role="tab"
+            id={`stats-tab-${t.id}`}
+            aria-controls={`stats-panel-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
+            onKeyDown={(event) => {
+              if (event.altKey || event.ctrlKey || event.metaKey) return
+              let next: number
+              if (event.key === 'ArrowRight') next = (index + 1) % TABS.length
+              else if (event.key === 'ArrowLeft') next = (index + TABS.length - 1) % TABS.length
+              else if (event.key === 'Home') next = 0
+              else if (event.key === 'End') next = TABS.length - 1
+              else return
+              event.preventDefault()
+              tabButtons.current[next]?.focus()
+              selectTab(TABS[next].id)
+            }}
             aria-selected={tab === t.id}
-            onClick={() => setParams(t.id === 'overview' ? {} : { tab: t.id }, { replace: true })}
+            onClick={() => selectTab(t.id)}
             className={`-mb-px h-11 border-b-2 text-base font-semibold ${tab === t.id ? 'border-accent' : 'border-transparent text-muted hover:text-stone-900 dark:hover:text-stone-100'}`}
           >
             {t.label}
           </button>
         ))}
       </div>
-      {content}
+      {desktop
+        ? TABS.map((t) => (
+            <div
+              key={t.id}
+              role="tabpanel"
+              id={`stats-panel-${t.id}`}
+              aria-labelledby={`stats-tab-${t.id}`}
+              hidden={tab !== t.id}
+              tabIndex={0}
+            >
+              {tab === t.id && content}
+            </div>
+          ))
+        : content}
       {!desktop && <SectionList page="/stats" rows={SECTIONS} />}
     </div>
   )
