@@ -65,6 +65,17 @@ export interface OpeningEvalRecord {
   depth?: number
 }
 
+/** chess.com: what one sync leaves for the next, to tell which answers would only be repeats. See "Late games" in import/chesscom.ts. */
+export interface LateLookups {
+  /** When the newest game in the player's own list ended. */
+  listNewest?: number
+  /** When their stats, and the month's PGN, were last asked for. */
+  statsAsked?: number
+  pgnAsked?: number
+  /** When a game ended that chess.com has told us of, but that is neither listed nor saved yet. */
+  missing?: number
+}
+
 export interface SyncState {
   key: string // owner
   platform: Platform
@@ -73,6 +84,7 @@ export interface SyncState {
   doneArchives?: string[]
   /** chess.com: the player has finished a game that chess.com's game lists don't show yet. */
   behind?: boolean
+  late?: LateLookups
   /** lichess: timestamp of the newest game imported. */
   lastTimestamp?: number
   lastSync: number
