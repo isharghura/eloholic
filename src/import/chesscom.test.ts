@@ -38,38 +38,38 @@ afterEach(() => {
 describe('findLateGames', () => {
   const old = pgn('old', 'Me', 'Bob', LISTED)
   const fresh = pgn('new', 'Ann', 'Me', LAST)
+  const found = game(190, 'new', 'Ann', 'Me', LAST)
+  const NOW = at('2026-12-23T21:55:00')
+  const MIN = 60_000
+  /** Everything chess.com has when it answers afresh. */
+  const upToDate = { 'me/stats': stats(LAST), 'me/games/2026/12/pgn': `${fresh}\n${old}`, 'ann/games/2026/12': { games: [found] } }
 
   it('asks only for stats when the list is up to date', async () => {
     serve({ 'me/stats': stats(LISTED) })
-    expect(await findLateGames('me', LISTED, new Set())).toEqual({ games: [], behind: false })
+    expect(await findLateGames('me', LISTED, new Set())).toMatchObject({ games: [], behind: false })
     expect(asked).toEqual(['me/stats'])
   })
 
   it("takes a missing game from the opponent's list, with its usual id", async () => {
-    const g = game(190, 'new', 'Ann', 'Me', LAST)
-    serve({
-      'me/stats': stats(LAST),
-      'me/games/2026/12/pgn': `${fresh}\n${old}`,
-      'ann/games/2026/12': { games: [game(5, 'other', 'Ann', 'Zed', LAST - 5000), g] },
-    })
-    expect(await findLateGames('me', LISTED, new Set())).toEqual({ games: [g], behind: false })
+    serve({ ...upToDate, 'ann/games/2026/12': { games: [game(5, 'other', 'Ann', 'Zed', LAST - 5000), found] } })
+    expect(await findLateGames('me', LISTED, new Set())).toMatchObject({ games: [found], behind: false })
   })
 
   it('leaves alone a late game that is already saved', async () => {
-    serve({ 'me/stats': stats(LAST), 'me/games/2026/12/pgn': `${fresh}\n${old}` })
-    expect(await findLateGames('me', LISTED, new Set([LAST]))).toEqual({ games: [], behind: false })
-    expect(asked).not.toContain('ann/games/2026/12')
+    serve(upToDate)
+    expect(await findLateGames('me', LISTED, new Set([LAST]))).toMatchObject({ games: [], behind: false })
+    expect(asked).toEqual(['me/stats'])
   })
 
   it("says it's behind when the game can't be found", async () => {
     serve({ 'me/stats': stats(LAST), 'me/games/2026/12/pgn': old })
-    expect(await findLateGames('me', LISTED, new Set())).toEqual({ games: [], behind: true })
+    expect(await findLateGames('me', LISTED, new Set())).toMatchObject({ games: [], behind: true })
     serve({ 'me/stats': stats(LAST), 'me/games/2026/12/pgn': fresh, 'ann/games/2026/12': { games: [] } })
-    expect(await findLateGames('me', LISTED, new Set())).toEqual({ games: [], behind: true })
+    expect(await findLateGames('me', LISTED, new Set())).toMatchObject({ games: [], behind: true })
   })
 
   it('ignores variants', async () => {
-    serve({ 'me/stats': stats(LAST), 'me/games/2026/12/pgn': `${fresh}\n${pgn('v', 'Cat', 'Me', LAST - 9000, '[Variant "Chess960"]\n')}`, 'ann/games/2026/12': { games: [game(190, 'new', 'Ann', 'Me', LAST)] } })
+    serve({ ...upToDate, 'me/games/2026/12/pgn': `${fresh}\n${pgn('v', 'Cat', 'Me', LAST - 9000, '[Variant "Chess960"]\n')}` })
     expect((await findLateGames('me', LISTED, new Set())).behind).toBe(false)
     expect(asked).not.toContain('cat/games/2026/12')
   })
@@ -90,15 +90,73 @@ describe('findLateGames', () => {
     expect(late.behind).toBe(false)
   })
 
-  it('never fails the import: no stats means nothing to add', async () => {
+  it('never fails the import: no stats and no PGN means nothing to add', async () => {
     serve({})
-    expect(await findLateGames('me', LISTED, new Set())).toEqual({ games: [], behind: false })
+    expect(await findLateGames('me', LISTED, new Set())).toMatchObject({ games: [], behind: false, lookups: { listNewest: LISTED } })
   })
 
   it('gives up on a gap too old to be a slow list', async () => {
     vi.setSystemTime(at('2026-12-27T00:00:00'))
     serve({ 'me/stats': stats(LAST) })
-    expect(await findLateGames('me', LISTED, new Set())).toEqual({ games: [], behind: false })
+    expect(await findLateGames('me', LISTED, new Set())).toMatchObject({ games: [], behind: false })
+    expect(asked).toEqual(['me/stats'])
+  })
+
+  // chess.com repeats an answer for about half an hour. Stats asked for after the game before this
+  // one still say that game was the last, so they can't be what decides whether to look further.
+  describe('answers chess.com would only repeat', () => {
+    it('notes what it asked for, and when', async () => {
+      serve(upToDate)
+      expect((await findLateGames('me', LISTED, new Set())).lookups).toEqual({ listNewest: LISTED, statsAsked: NOW, pgnAsked: NOW, missing: undefined })
+      serve({ 'me/stats': stats(LISTED) })
+      expect((await findLateGames('me', LISTED, new Set())).lookups).toEqual({ listNewest: LISTED, statsAsked: NOW, missing: undefined })
+    })
+
+    it('asks for nothing more when the list has just moved on, so the rest stays fresh', async () => {
+      serve(upToDate)
+      const before = { listNewest: LISTED - 20 * MIN, statsAsked: NOW - 90 * MIN, pgnAsked: NOW - 90 * MIN }
+      expect(await findLateGames('me', LISTED, new Set(), before)).toEqual({ games: [], behind: false, lookups: { ...before, listNewest: LISTED, missing: undefined } })
+      expect(asked).toEqual([])
+    })
+
+    it('goes to the PGN when stats were asked for too lately to say', async () => {
+      // As chess.com would answer: the stats it built 20 minutes ago, from before the game.
+      serve({ ...upToDate, 'me/stats': stats(LISTED) })
+      const late = await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, statsAsked: NOW - 20 * MIN })
+      expect(late).toMatchObject({ games: [found], behind: false, lookups: { statsAsked: NOW - 20 * MIN, pgnAsked: NOW } })
+      expect(asked).toEqual(['me/games/2026/12/pgn', 'ann/games/2026/12'])
+    })
+
+    it('asks for stats again once chess.com will have rebuilt them', async () => {
+      serve(upToDate)
+      const late = await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, statsAsked: NOW - 36 * MIN, pgnAsked: NOW - 36 * MIN })
+      expect(late).toMatchObject({ games: [found], behind: false })
+      expect(asked[0]).toBe('me/stats')
+    })
+
+    it("doesn't download the PGN twice in half an hour", async () => {
+      serve(upToDate)
+      const late = await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, pgnAsked: NOW - 10 * MIN })
+      expect(late).toMatchObject({ games: [], behind: true, lookups: { missing: LAST, pgnAsked: NOW - 10 * MIN } })
+      expect(asked).toEqual(['me/stats'])
+    })
+
+    it('stays behind for a game it knows of, without asking again, until the game turns up', async () => {
+      serve(upToDate)
+      const before = { listNewest: LISTED, statsAsked: NOW - 5 * MIN, pgnAsked: NOW - 5 * MIN, missing: LAST }
+      expect(await findLateGames('me', LISTED, new Set(), before)).toMatchObject({ games: [], behind: true, lookups: { missing: LAST } })
+      // Saved from the opponent's list, or listed at last.
+      expect(await findLateGames('me', LISTED, new Set([LAST]), before)).toMatchObject({ behind: false, lookups: { missing: undefined } })
+      expect(await findLateGames('me', LAST, new Set(), before)).toMatchObject({ behind: false, lookups: { missing: undefined } })
+      expect(asked).toEqual([])
+    })
+
+    it('tries the PGN again for a game it knows of, even when stats show nothing new', async () => {
+      // An unrated game: stats never show it.
+      serve({ ...upToDate, 'me/stats': stats(LISTED) })
+      const late = await findLateGames('me', LISTED, new Set(), { listNewest: LISTED, missing: LAST })
+      expect(late).toMatchObject({ games: [found], behind: false, lookups: { missing: undefined } })
+    })
   })
 })
 
