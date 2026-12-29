@@ -6,6 +6,7 @@ import type { Key } from '@lichess-org/chessground/types'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../../lib/motion'
 import { useSettings } from '../../settings'
+import { setBoard } from './selection'
 import { outOfStep, type Size } from './size'
 
 export type Promotion = 'q' | 'r' | 'b' | 'n'
@@ -155,9 +156,10 @@ export function Board(props: BoardProps) {
     if (hidden.current && el.current && (el.current.checkVisibility?.() ?? true)) resync(el.current.getBoundingClientRect())
     const deps = [props.fen, props.orientation, props.lastMove?.join(), props.check, props.turnColor, props.dests, shapesKey, highlightsKey, animationMs]
     if (!dirty.current && last.current && deps.every((d, i) => Object.is(d, last.current!.deps[i]))) return
+    const moved = last.current?.deps[0] !== props.fen
     last.current = { deps }
     dirty.current = false
-    api.current?.set(config())
+    if (api.current) setBoard(api.current, config(), moved)
     checkSoon()
   })
 
