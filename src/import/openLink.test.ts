@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { readOpenLink } from './openLink'
+import { readOpenLink, readGameUrl } from './openLink'
+
+describe('pasted game links', () => {
+  it('reads supported game paths and orientations', () => {
+    for (const path of ['/game/abcdefgh', '/abcdefgh', '/abcdefgh/white', '/game/abcdefgh/black', '/abcdefghIJKL', '/abcdefgh?a=b#20']) {
+      expect(readGameUrl(' https://lichess.org' + path + ' ')).toEqual({ site: 'lichess', id: 'abcdefgh' })
+    }
+    for (const path of ['/game/live/123', '/game/daily/123', '/analysis/game/live/123']) {
+      expect(readGameUrl('https://www.chess.com' + path)).toEqual({ site: 'chesscom', id: '123' })
+    }
+  })
+  it('leaves PGN and unrelated or misleading URLs alone', () => {
+    for (const text of ['1. e4 e5', 'https://lichess.org.evil.test/abcdefgh', 'https://chess.com/game/live/no', 'https://user@lichess.org/abcdefgh', 'https://lichess.org:8080/abcdefgh', 'ftp://lichess.org/abcdefgh', 'https://lichess.org/abcdefghIJ']) {
+      expect(readGameUrl(text)).toBeNull()
+    }
+  })
+})
 
 describe('links from the browser extension', () => {
   it('reads a link that keeps everything after the #', () => {

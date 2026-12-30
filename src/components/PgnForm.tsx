@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { savePastedGame } from '../import/pasted'
+import { readGameUrl } from '../import/openLink'
+import { openGame } from '../import/openGame'
 import { track } from '../lib/analytics'
 import { scrollBehavior } from '../lib/motion'
 import { useSettings } from '../settings'
 
-/** Paste a game's PGN to review it. */
+/** Paste a game's PGN or game link to review it. */
 export function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
   const navigate = useNavigate()
   const boxRef = useRef<HTMLTextAreaElement>(null)
@@ -21,8 +23,17 @@ export function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
   const doPgn = async () => {
     setPgnError(null)
     try {
-      const g = await savePastedGame(pgn, useSettings.getState().accounts)
-      track('pgn_pasted')
+      const { accounts, lichessToken } = useSettings.getState()
+      const link = readGameUrl(pgn)
+      let g
+      if (link) {
+        const opened = await openGame(link.site, link.id, { accounts, lichessToken: lichessToken || undefined })
+        g = opened.game
+        track('game_opened_from_site', { site: link.site, from: opened.from, yours: !!g.userColor })
+      } else {
+        g = await savePastedGame(pgn, accounts)
+        track('pgn_pasted')
+      }
       navigate(`/review/${encodeURIComponent(g.id)}`)
     } catch (e) {
       setPgnError((e as Error).message || 'Could not read that PGN')
@@ -37,7 +48,7 @@ export function PgnForm({ autoFocus = false }: { autoFocus?: boolean }) {
         placeholder={'[Event "..."]\n1. e4 e5 2. Nf3 ...'}
         value={pgn}
         onChange={(e) => setPgn(e.target.value)}
-        aria-label="PGN"
+        aria-label="PGN or game link"
       />
       <div className="flex items-center justify-between">
         <span className="text-sm text-[var(--ink-blunder)]">{pgnError}</span>
