@@ -14,6 +14,7 @@ import { AccountForm } from '../components/AccountForm'
 import { PhoneTopBar } from '../components/PhoneBars'
 import { Select } from '../components/Select'
 import { SectionList } from '../components/SectionList'
+import { SupportLine } from '../components/SupportLine'
 import { useSection, useSectionBack } from '../lib/section'
 import { USAGE_COUNTS, setUsageCountsOff, track, usageCountsOff } from '../lib/analytics'
 import { disableReminders, enableReminders, remindersSupported } from '../lib/reminders'
@@ -27,9 +28,6 @@ const DEPTHS = [
   { depth: 20, label: 'Deep', note: 'Reviews take about 4× as long' },
   { depth: 24, label: 'Max', note: 'Reviews take over 10× as long; best with the full engine' },
 ]
-
-/** Where to give money towards the site's costs. */
-const SUPPORT_URL = 'https://github.com/sponsors/isharghura'
 
 const LABELS = { accounts: 'Accounts', review: 'Review', look: 'Look and sound', reminders: 'Reminders', data: 'Data', advanced: 'Advanced' }
 type SectionId = keyof typeof LABELS
@@ -376,13 +374,7 @@ export default function SettingsPage() {
         </div>
       </details>
       {/* On phones it sits under the list of sections, not inside each one. */}
-      <p className={`text-sm text-muted max-lg:mt-4 ${section ? 'max-lg:hidden' : ''}`}>
-        Eloholic is free and has no ads.{' '}
-        <a className="underline" href={SUPPORT_URL} target="_blank" rel="noreferrer" onClick={() => track('support_link_opened')}>
-          Help pay for the domain
-        </a>
-        .
-      </p>
+      <SupportLine from="settings" className={`max-lg:mt-4 ${section ? 'max-lg:hidden' : ''}`} />
     </div>
     </>
   )
