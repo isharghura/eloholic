@@ -75,6 +75,8 @@ Thanks to [Harshvardhan10012](https://github.com/Harshvardhan10012), [Sharaf-Ahm
 
 If Eloholic is useful to you, a star helps other players find it.
 
+Eloholic is free and has no ads. If you want to help pay for the domain, you can [sponsor it on GitHub](https://github.com/sponsors/isharghura).
+
 ## License
 
 AGPL-3.0-or-later. See [CREDITS.md](CREDITS.md) for third-party code, data, piece sets and sounds.
