@@ -13,6 +13,7 @@ import { useImport } from '../import/importStore'
 import { gameFromPgn } from '../import/pgn'
 import { SAMPLE_PGN } from '../import/sample'
 import { SampleReview } from '../components/SampleReview'
+import { SupportLine } from '../components/SupportLine'
 import { loadBook } from '../openings/book'
 import { accountKey, otherPlatform, useSettings, type Account } from '../settings'
 import { isFriendGame, ownerKey } from '../import/owner'
@@ -29,6 +30,8 @@ import { setGamesBadge } from '../lib/reminders'
 const RECENT = 10
 const SHOWN = 5
 const FEWEST = 2
+/** Games you've opened before Home asks for help with the domain: by then the app has been some use. */
+const ASK_AFTER = 5
 
 /** Your newest games, or one account's. */
 const newest = remember((games: GameRecord[], owner?: string) => {
@@ -250,6 +253,8 @@ function Returning({ games: all }: { games: GameRecord[] | undefined }) {
       </section>
 
       <NextUp />
+      {/* Not on phones, where the line would take the place of a game. Settings has it there. */}
+      {seen.ids.length >= ASK_AFTER && <SupportLine from="home" className="hidden lg:block" />}
     </div>
   )
 }
