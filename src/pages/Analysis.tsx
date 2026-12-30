@@ -1,11 +1,11 @@
 import { Chess } from 'chess.js'
 import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardPaste, CornerLeftUp, List, RotateCcw, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { gameAccuracy } from '../analysis/accuracy'
 import { useTreeReview } from '../analysis/lineReview'
 import { terminalEval } from '../analysis/reviewGame'
-import { addLine, deleteMove, lineThrough, newTree, onMainLine, parentOf, parseTree, pathTo, promote, ROOT, serializeTree, type MoveTree } from '../analysis/moveTree'
+import { addLine, deleteMove, keepMove, lineThrough, mendTree, newTree, onMainLine, parentOf, parseTree, pathTo, promote, ROOT, serializeTree, type MoveTree } from '../analysis/moveTree'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
 import type { PositionEval } from '../engine/types'
@@ -31,6 +31,9 @@ import { useSettings } from '../settings'
 import { playSound, soundForSan } from '../theme/sound'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
+
+/** How many moves of a picked engine line go on the board. */
+const LINE_MOVES = 12
 
 function validFen(fen: string): boolean {
   try {
@@ -92,6 +95,13 @@ export default function AnalysisPage() {
   }, [tree, startFen, orientation, search, setSearch])
 
   const { reviews, evalOf } = useTreeReview(tree)
+  // Each move of a picked engine line is searched afresh to rate it, and where that finds one an
+  // inaccuracy or worse, the better line it found takes over. Only moves nobody has stepped onto.
+  // Before the page is drawn, so the label that set it off is never seen.
+  useLayoutEffect(() => {
+    const mended = mendTree(tree, reviews)
+    if (mended !== tree) setTree(mended)
+  }, [tree, reviews])
 
   const node = tree.nodes.get(current)!
   const fen = node.fen
@@ -115,6 +125,7 @@ export default function AnalysisPage() {
       if (!n) return
       // As in a review: the move you land on makes its sound, whichever way you got there.
       if (id !== ROOT && id !== current) playSound(soundForSan(n.san))
+      setTree(keepMove(tree, id))
       setCurrent(id)
     },
     [tree, current],
@@ -129,12 +140,13 @@ export default function AnalysisPage() {
     [current, node, select],
   )
 
-  /** Play moves from the current position. A move already there is followed; a new one starts a branch. */
+  /** Play a move from the current position, or an engine's line. A move already there is followed; a new one starts a branch. */
   const extend = useCallback(
     (ucis: string[]) => {
-      const { tree: next, ids } = addLine(tree, current, ucis)
+      const { tree: next, ids } = addLine(tree, current, ucis, tree.nodes.get(current)!.ply + ucis.length)
       if (ids.length === 0) return
-      setTree(next)
+      // The first move is on the board now; the rest are the engine's guess.
+      setTree(keepMove(next, ids[0]))
       setCurrent(ids[0])
       playSound(soundForSan(next.nodes.get(ids[0])!.san))
     },
@@ -291,7 +303,7 @@ export default function AnalysisPage() {
         </div>
         <div className="lg:hidden">
           {liveOn && !chess.isGameOver() && (
-            <EngineLines compact fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, 12))} />
+            <EngineLines compact fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, LINE_MOVES))} />
           )}
           {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
           {hasMoves ? (
@@ -371,7 +383,7 @@ export default function AnalysisPage() {
             </label>
             {storedEval && !live.lines.length && <span className="text-xs text-muted">eval {formatEval(storedEval.lines[0])}</span>}
           </div>
-          {liveOn && <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, 12))} />}
+          {liveOn && <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, LINE_MOVES))} />}
           {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
         </div>
       </div>
