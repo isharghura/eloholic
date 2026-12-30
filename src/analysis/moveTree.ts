@@ -1,5 +1,7 @@
 import { Chess } from 'chess.js'
 import { parseUci } from '../lib/chess'
+import { betterLine } from './guided'
+import type { MoveReview } from './types'
 
 /**
  * The analysis board's moves: a tree with side branches. A node's id is the path
@@ -17,6 +19,11 @@ export interface TreeNode {
   /** Moves from the start position: 1 for the first move. */
   ply: number
   children: string[]
+  /**
+   * Set on a move that came from a picked engine line and that nobody has stepped onto yet: the
+   * last ply that line goes to. Such a move can be swapped for a better one (mendTree).
+   */
+  guessTo?: number
 }
 
 export interface MoveTree {
@@ -34,7 +41,7 @@ export function newTree(startFen: string): MoveTree {
 export const parentOf = (id: string) => (id.includes(' ') ? id.slice(0, id.lastIndexOf(' ')) : ROOT)
 
 /** Play `uci` after node `at`. An existing move is reused (the tree is unchanged); an illegal one gives null. */
-export function addMove(tree: MoveTree, at: string, uci: string): { tree: MoveTree; id: string } | null {
+export function addMove(tree: MoveTree, at: string, uci: string, guessTo?: number): { tree: MoveTree; id: string } | null {
   const parent = tree.nodes.get(at)
   if (!parent) return null
   const id = at === ROOT ? uci : `${at} ${uci}`
@@ -45,18 +52,21 @@ export function addMove(tree: MoveTree, at: string, uci: string): { tree: MoveTr
     move = c.move(parseUci(uci))
     const nodes = new Map(tree.nodes)
     nodes.set(at, { ...parent, children: [...parent.children, id] })
-    nodes.set(id, { id, uci, san: move.san, fen: c.fen(), from: move.from, to: move.to, ply: parent.ply + 1, children: [] })
+    nodes.set(id, { id, uci, san: move.san, fen: c.fen(), from: move.from, to: move.to, ply: parent.ply + 1, children: [], guessTo })
     return { tree: { ...tree, nodes }, id }
   } catch {
     return null
   }
 }
 
-/** Play several moves in a row after `at`, as far as they are legal. Returns the ids added. */
-export function addLine(tree: MoveTree, at: string, ucis: string[]): { tree: MoveTree; ids: string[] } {
+/**
+ * Play several moves in a row after `at`, as far as they are legal. Returns the ids added.
+ * With `guessTo`, they are an engine's guess up to that ply.
+ */
+export function addLine(tree: MoveTree, at: string, ucis: string[], guessTo?: number): { tree: MoveTree; ids: string[] } {
   const ids: string[] = []
   for (const u of ucis) {
-    const r = addMove(tree, at, u)
+    const r = addMove(tree, at, u, guessTo)
     if (!r) break
     tree = r.tree
     at = r.id
@@ -106,6 +116,44 @@ export function promote(tree: MoveTree, id: string): MoveTree {
     if (parent.children[0] !== p) nodes.set(parent.id, { ...parent, children: [p, ...parent.children.filter((c) => c !== p)] })
   }
   return { ...tree, nodes }
+}
+
+/** The move at `id` has been on the board: it and the moves leading to it are no longer a guess. */
+export function keepMove(tree: MoveTree, id: string): MoveTree {
+  const guesses = pathTo(id).filter((p) => tree.nodes.get(p)?.guessTo !== undefined)
+  if (!guesses.length) return tree
+  const nodes = new Map(tree.nodes)
+  for (const p of guesses) nodes.set(p, { ...nodes.get(p)!, guessTo: undefined })
+  return { ...tree, nodes }
+}
+
+/**
+ * Swap the weak moves out of engine lines, as `mendLine` does for a plain list of moves: a guessed
+ * move rated an inaccuracy or worse goes, with what follows it, and the better line its review
+ * found takes its place among its parent's moves. Everything after a guess is a guess too, since
+ * playing a move means having stepped onto the one before it. Returns `tree` itself when no move
+ * needs it.
+ */
+export function mendTree(tree: MoveTree, reviews: ReadonlyMap<string, MoveReview>): MoveTree {
+  for (const { id, guessTo } of [...tree.nodes.values()]) {
+    // Gone already, with a weak move before it.
+    if (guessTo === undefined || !tree.nodes.has(id)) continue
+    const review = reviews.get(id)
+    const better = review && betterLine(review)
+    if (!better) continue
+    const at = parentOf(id)
+    const { ply, children } = tree.nodes.get(at)!
+    const known = children.includes(at === ROOT ? better[0] : `${at} ${better[0]}`)
+    // The better move may be there as another branch, which then stands as it is.
+    const { tree: next, ids } = known ? { tree, ids: [] } : addLine(tree, at, better.slice(0, guessTo - ply), guessTo)
+    if (!known && !ids.length) continue
+    tree = deleteMove(next, id)
+    if (known) continue
+    const nodes = new Map(tree.nodes)
+    nodes.set(at, { ...nodes.get(at)!, children: children.map((c) => (c === id ? ids[0] : c)) })
+    tree = { ...tree, nodes }
+  }
+  return tree
 }
 
 /**

@@ -49,6 +49,16 @@ export function leftGame(game: readonly string[], basePly: number, line: readonl
 }
 
 /**
+ * What takes over from a move in an engine's line that turned out an inaccuracy or worse: the
+ * line from the fresh search that found it so. Null when the move is fine, or nothing better is known.
+ */
+export function betterLine(r: MoveReview): string[] | null {
+  if (!RETRY_STOP_CLASSES.has(r.cls)) return null
+  const better = r.bestPv?.length ? r.bestPv : r.bestUci ? [r.bestUci] : []
+  return better.length && better[0] !== r.uci ? better : null
+}
+
+/**
  * An engine's line is one search's guess. Its first move got the whole search and each later
  * one a move less, so the review, which searches every position of the line afresh, sometimes
  * finds a later move an inaccuracy or worse. From the first such move at or after `from`, that
@@ -61,10 +71,8 @@ export function mendLine(line: readonly string[], reviews: readonly (MoveReview 
     const r = reviews[k]
     // Moves are rated in order: nothing after this one is rated either.
     if (!r) return null
-    if (!RETRY_STOP_CLASSES.has(r.cls)) continue
-    const better = r.bestPv?.length ? r.bestPv : r.bestUci ? [r.bestUci] : []
-    if (!better.length || better[0] === line[k]) continue
-    return [...line.slice(0, k), ...better].slice(0, Math.max(max, k + 1))
+    const better = betterLine(r)
+    if (better) return [...line.slice(0, k), ...better].slice(0, Math.max(max, k + 1))
   }
   return null
 }
