@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { SITE, onOldAddress } from '../lib/moved'
+import { onOldAddress } from '../lib/moved'
+import { SITE } from '../lib/site'
 import { sectionLink } from '../lib/section'
 
 /** On the old address only: where the app is now and, with `saved`, how to take saved games along. */
