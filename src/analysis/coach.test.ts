@@ -133,6 +133,45 @@ describe('when no material changes hands', () => {
   })
 })
 
+describe('why a quiet inaccuracy is one', () => {
+  // Positions, moves and lines from club games, as the engine gave them.
+  const CASES: [what: string, fen: string, played: string, best: string, says: string][] = [
+    ['the bishop pair given up', 'rn1q1rk1/ppp1bppp/3p1n2/8/4P1b1/2N2N2/PPPPBPPP/R1BQK2R b KQ - 0 7', 'Bxf3 Bxf3 Nbd7 O-O Re8 a4 Bf8 g3 c6 d4', 'd5 Nxd5 Nxd5 exd5 Qxd5 d4 c5 Be3 Rd8 c3', 'Bxf3 gives up the bishop pair.'],
+    ['the bishop pair left to be broken up', 'r1bq1rk1/pppnppbp/3p2p1/7n/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 1 8', 'Bg3 Nxg3 hxg3 e5 Qc2 Qe7 a3 Re8 dxe5', 'Bg5 c5 O-O h6 Bh4 b6 h3 Bb7 Re1', 'Bg3 lets Black break up the bishop pair with Nxg3.'],
+    ["the opponent's pair left alone", 'rnbqk2r/ppp2ppp/3b1n2/8/2NPp3/8/PPP2PPP/RNBQKB1R w KQkq - 0 6', 'Ne3 O-O Be2 Re8 O-O c6 c4', 'Nxd6+ Qxd6 Be2 Nc6 c3 Be6 Na3', "Ne3 passes up a chance to break up Black's bishop pair."],
+    ['a knight let in', 'r2q1rk1/4pp1p/p4npQ/1p1pN3/3Pn3/1NP5/PP3PPP/R4RK1 b - - 2 15', 'Qc8 f3 Nd6 Nc5 a5 Rfe1 a4 Re2 Nb7', 'a5 a3 e6 Rae1 Nd7 f3 Nd6 g4 Re8', 'Qc8 lets a knight settle on c5.'],
+    ['the king opened up', 'rn3rk1/ppq3p1/2p1Pbpp/4p3/2P3P1/1PN1B2P/P1Q2P2/R3R1K1 b - - 3 19', 'g5 Qg6 Be7 Ne4 Qd8 h4 Qe8 Qxe8 Rxe8', 'Kh7 Ne4 Be7 Qb2 Re8 Rad1 Bb4 Bd2 Bxd2', 'g5 weakens the pawns in front of the king.'],
+    ['a knight on the edge', 'r2qk1br/1pp1b2p/p1np1np1/8/4PB2/2N2N2/PPP1B1PP/R2Q1RK1 b kq - 1 13', 'Nh5 Bh6 Bf6 Nd5 Bg7 Bxg7 Nxg7 Qd2 Bxd5 exd5', 'Bf7 Nd5 Nxd5 exd5 Ne5 Nxe5 dxe5 Bxe5 O-O c4', 'Nh5 puts the knight on the edge of the board.'],
+    ['the king left in the centre', 'r3k2r/1pqbbppp/2nppn2/1B6/4PB2/2N2N2/P3QPPP/R2R2K1 b kq - 0 13', 'Ne5 Nxe5 dxe5 Bxd7+ Nxd7 Nb5 Qc6 Rac1 Nc5 Bxe5', 'O-O Rac1 Rfd8 g3 h6 a4 Qb8 e5 Nxe5 Nxe5', 'Ne5 leaves the king in the centre.'],
+    ['the centre left alone', 'rnbqk1nr/pp2ppbp/3p2p1/2p5/8/2N2NP1/PPPPPPBP/R1BQK2R w KQkq - 0 5', 'b3 e5 O-O Ne7 Rb1 O-O e4 Nbc6 d3', 'd4 cxd4 Nxd4 Nf6 O-O O-O a4 Qd7 e4', 'b3 passes up a chance to take more of the centre.'],
+    ['a piece moved again', 'r2qk1nr/ppp2ppp/2np4/bB6/3PP1b1/5N2/P4PPP/RNBQ1RK1 b kq - 0 9', 'Bd7 Na3 Bb6 Nc4 Nge7 a4 Na5 Bd2 Bxb5', 'Ne7 d5 a6 Be2 Bxf3 Bxf3 Ne5 Be2 O-O', 'Bd7 moves the same piece again instead of developing another.'],
+  ]
+
+  it.each(CASES)('names %s', (_, fen, played, best, says) => {
+    expect(note(fen, 'inaccuracy', played, best).split(' Best was')[0]).toBe(says)
+    // Too small to explain a bigger error.
+    expect(note(fen, 'mistake', played, best)).not.toContain(says)
+  })
+
+  it('needs both searches to show it', () => {
+    const [, fen, played, best, says] = CASES[7]
+    const [reply, bestPv] = [line(fen, played).slice(1), line(fen, best)]
+    expect(note(fen, 'inaccuracy', played, best, { look: { best: bestPv, reply } })).toMatch(says)
+    // The second search has the push come two moves later anyway.
+    const later = line(fen, 'b3 Nf6 d4 cxd4 Nxd4 O-O O-O').slice(1)
+    expect(note(fen, 'inaccuracy', played, best, { look: { best: bestPv, reply: later } })).toMatch(/^b3 is an inaccuracy\./)
+    expect(note(fen, 'inaccuracy', played, best, { look: { best: [], reply: [] } })).toMatch(/^b3 is an inaccuracy\./)
+  })
+
+  it('keeps the answer out of a retry, and says nothing about a piece that had to move', () => {
+    const [, fen, played, best] = CASES[7]
+    expect(withoutAnswer(note(fen, 'inaccuracy', played, best), 'd4')).toBe('b3 passes up a chance to take more of the centre.')
+    // The bishop on g4 is attacked by the pawn on h3.
+    const hit = 'r2qk1nr/ppp2ppp/2np4/bB6/3PP1b1/5N1P/P4PP1/RNBQ1RK1 b kq - 0 9'
+    expect(note(hit, 'inaccuracy', 'Bd7 Na3 Bb6 Nc4 Nge7 a4 Na5', 'Ne7 hxg4 a6 Be2 O-O Nc3 h6')).not.toContain('same piece')
+  })
+})
+
 describe('what a bad move lets the opponent do', () => {
   const AFTER_E6 = 'rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
 
