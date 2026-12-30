@@ -1,4 +1,4 @@
-import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
+import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { PIECE_NAME, PIECE_VALUE, parseUci, playUci } from '../lib/chess'
 import { captureGain, exchangeGain, exchangeOffer, withTurn } from './sacrifice'
 
@@ -373,6 +373,120 @@ export function ideaOf(fenBefore: string, bestUci: string, playedUci: string | n
   }
   const takesFile = (m: { piece: PieceSymbol; from: Square; to: Square }) => m.piece === 'r' && !openFile(m.from[0]) && openFile(m.to[0])
   if (takesFile(best.move) && !(played && takesFile(played.move))) return 'puts the rook on an open file'
+  return null
+}
+
+/** How far a quiet reason has to hold in the engine's lines, and the shortest line worth reading. */
+const QUIET_END = 10
+const QUIET_MIN = 6
+/** Reasons about the opening stop counting after this move. */
+const OPENING_MOVES = 15
+const CENTRE: Square[] = ['d4', 'e4', 'd5', 'e5']
+
+const enemyOf = (c: Color): Color => (c === 'w' ? 'b' : 'w')
+const fileOf = (square: Square) => square.charCodeAt(0)
+
+/** The first moves of a line, as far as they can be played. */
+function playLine(fen: string, line: string[]): Move[] {
+  const chess = new Chess(fen)
+  const out: Move[] = []
+  for (const uci of line.slice(0, QUIET_END)) {
+    try {
+      out.push(chess.move(parseUci(uci)))
+    } catch {
+      break
+    }
+  }
+  return out
+}
+
+/** Whether all that's gone from one position to another is a bishop of `side`, one of two, for a knight. */
+function pairBroken(before: Chess, after: Chess, side: Color): boolean {
+  const gone = (color: Color) => {
+    const [then, now] = [countPieces(before, color), countPieces(after, color)]
+    return { n: then.n - now.n, b: then.b - now.b }
+  }
+  const [mine, theirs] = [gone(side), gone(enemyOf(side))]
+  return countPieces(before, side).b === 2 && mine.b === 1 && mine.n === 0 && theirs.n === 1 && theirs.b === 0
+}
+
+/** Where `side` settles a knight in the other half with its next two moves: guarded by a pawn, and where no pawn can chase it. */
+function outpost(line: Move[], side: Color): Square | null {
+  for (const i of [1, 3]) {
+    const m = line[i]
+    if (m?.piece !== 'n' || m.captured || !(side === 'w' ? '56' : '43').includes(m.to[1])) continue
+    const chess = new Chess(m.after)
+    const guarded = chess.attackers(m.to, side).some((from) => chess.get(from)!.type === 'p')
+    const ahead = (square: Square) => (side === 'w' ? square[1] > m.to[1] : square[1] < m.to[1])
+    const chased = chess.board().flat().some((p) => p?.type === 'p' && p.color !== side && Math.abs(fileOf(p.square) - fileOf(m.to)) === 1 && ahead(p.square))
+    if (guarded && !chased && !line.slice(i + 1).some((next) => next.to === m.to || next.from === m.to)) return m.to
+  }
+  return null
+}
+
+/** Pushing the pawn right in front of the mover's own castled king, with the enemy queen there to use it. */
+function weakensKing(before: Chess, m: Move): boolean {
+  const [king] = before.findPiece({ type: 'k', color: m.color })
+  const front = 'gh'.includes(king[0]) ? 'g' : 'ab'.includes(king[0]) ? 'b' : null
+  return m.piece === 'p' && !m.captured && m.from[0] === front && king[1] === homeRank(m.color) && countPieces(before, enemyOf(m.color)).q > 0
+}
+
+/** Whether a side's king is still in the middle at the end of a line, with queens on and the d- or e-file open. */
+function kingInCentre(end: Chess, side: Color): boolean {
+  const pieces = end.board().flat()
+  const open = (file: string) => !pieces.some((p) => p?.type === 'p' && p.square[0] === file)
+  return 'de'.includes(end.findPiece({ type: 'k', color: side })[0][0]) && countPieces(end, enemyOf(side)).q > 0 && (open('d') || open('e'))
+}
+
+/** A knight or bishop leaving its first square. */
+const developsPiece = (m: Move) => isMinor(m.piece) && m.from[1] === homeRank(m.color) && m.to[1] !== homeRank(m.color)
+
+/**
+ * What an inaccuracy gives away when no material or threat explains it, from the engine's lines
+ * after it and after the best move. Each reason is something to see on the board that holds to the
+ * end of the lines, and that turned up 2 to 7 times as often in inaccuracies as in good moves
+ * (106 club games, 2026-12-30). Pushing any other pawn near the king, a piece chased about, open
+ * files, trades, and a reply the best move would have stopped didn't. A bishop shut in by its own
+ * side did a little, but was beside the point half the time.
+ */
+export function quietReason(fenBefore: string, playedLine: string[], bestLine: string[]): string | null {
+  const played = playLine(fenBefore, playedLine)
+  const best = playLine(fenBefore, bestLine)
+  if (played.length < QUIET_MIN || best.length < QUIET_MIN) return null
+  const before = new Chess(fenBefore)
+  const side = before.turn()
+  const enemy = enemyOf(side)
+  const enemyName = enemy === 'w' ? 'White' : 'Black'
+  const [move, reply] = played
+  const [afterPlayed, afterBest] = [played, best].map((line) => new Chess(line.at(-1)!.after))
+
+  const takesBishop = (m: Move | undefined) => m?.piece === 'n' && m.captured === 'b'
+  if (pairBroken(before, afterPlayed, side) && countPieces(afterBest, side).b === 2) {
+    if (move.piece === 'b' && move.captured === 'n') return `${move.san} gives up the bishop pair.`
+    if (takesBishop(reply)) return `${move.san} lets ${enemyName} break up the bishop pair with ${reply.san}.`
+  }
+  if (pairBroken(before, afterBest, enemy) && countPieces(afterPlayed, enemy).b === 2 && (takesBishop(best[0]) || (takesBishop(best[2]) && best[2].from === best[0].to)))
+    return `${move.san} passes up a chance to break up ${enemyName}'s bishop pair.`
+
+  const post = outpost(played, enemy)
+  if (post && !best.some((m) => m.to === post)) return `${move.san} lets a knight settle on ${post}.`
+
+  if (weakensKing(before, move) && !weakensKing(before, best[0])) return `${move.san} weakens the pawns in front of the king.`
+
+  const toEdge = (m: Move) => m.piece === 'n' && 'ah'.includes(m.to[0])
+  if (toEdge(move) && !move.captured && !move.san.includes('+') && !toEdge(best[0]) && !played.slice(1, 5).some((m) => m.from === move.to || m.to === move.to))
+    return `${move.san} puts the knight on the edge of the board.`
+
+  const castles = (line: Move[]) => line.some((m) => m.color === side && (m.isKingsideCastle() || m.isQueensideCastle()))
+  if (castles(best.slice(0, 3)) && !castles(played) && kingInCentre(afterPlayed, side)) return `${move.san} leaves the king in the centre.`
+
+  if (Number(fenBefore.split(' ')[5]) > OPENING_MOVES) return null
+  // A pawn push the played line never gets round to.
+  const push = best[0].piece === 'p' && !best[0].captured && CENTRE.includes(best[0].to)
+  if (push && !played.some((m) => m.color === side && m.to === best[0].to)) return `${move.san} passes up a chance to take more of the centre.`
+  const again = 'nbq'.includes(move.piece) && move.from[1] !== homeRank(side) && !move.captured && !/[+#]/.test(move.san)
+  // A piece that was attacked had to move.
+  if (again && developsPiece(best[0]) && !best[0].captured && !before.isAttacked(move.from, enemy)) return `${move.san} moves the same piece again instead of developing another.`
   return null
 }
 

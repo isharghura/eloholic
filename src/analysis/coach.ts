@@ -12,6 +12,7 @@ import {
   materialReason,
   newThreat,
   otherwise,
+  quietReason,
   sacrificed,
   sacrificePoint,
   standingShift,
@@ -22,7 +23,7 @@ import type { MoveClass, MoveReview, SecondLook } from './types'
 import { moverMate, moverWin } from './winChance'
 
 /** Raise this when the notes below change, and saved reviews get the new ones when they're opened. */
-export const NOTES_VERSION = 4
+export const NOTES_VERSION = 5
 
 export interface CoachInput {
   cls: MoveClass
@@ -187,6 +188,12 @@ export function coachText(c: CoachInput): string {
     const threat = newThreat(c.fenBefore, played, reply, c.bestUci)
     if (threat && threat.value >= (c.cls === 'inaccuracy' ? 1 : 2))
       return `${c.san} allows ${uciLineToSan(c.fenAfter, reply, 1)[0]}, which threatens ${threat.what}.${better()}`
+  }
+
+  // Bigger errors need a bigger reason than these.
+  if (c.cls === 'inaccuracy' && played && !c.bestTakesBack) {
+    const quiet = agreed(c, (l) => quietReason(c.fenBefore, [played, ...l.reply], l.best))
+    if (quiet) return `${quiet}${better()}`
   }
 
   const shift = agreed(c, ({ epBefore, epAfter }) => (epBefore !== undefined && epAfter !== undefined ? standingShift(c.color, epBefore, epAfter) : null))
