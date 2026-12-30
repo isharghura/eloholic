@@ -20,7 +20,7 @@ To deploy from your machine instead: `npm run build && npx wrangler pages deploy
 How the pieces fit:
 - `public/_headers` sets COOP/COEP, so the page is cross-origin isolated and the multi-threaded engine works.
 - `functions/api/chesscom/[[path]].ts` is the chess.com proxy.
-- Unknown paths fall back to `index.html` (SPA routing).
+- Unknown paths fall back to `index.html` (SPA routing). `/analysis` and `/puzzles` get HTML files of their own, with their own title for search engines (`src/lib/searchPages.ts`).
 - Every file is under the 25 MiB per-file limit. The largest is the 14 MB ONNX runtime for Maia.
 
 The live site (https://eloholic.com) is deployed this way: the headers are served, `crossOriginIsolated` is true, and the proxy returns archives.

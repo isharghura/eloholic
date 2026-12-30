@@ -12,6 +12,7 @@ import { PageError } from './components/PageError'
 import { notePage } from './lib/backTo'
 import { loadPage } from './lib/loadPage'
 import { useOwnScreen } from './lib/ownScreen'
+import { titleOf } from './lib/searchPages'
 import { useOpeningsView, useSection } from './lib/section'
 import { scroller } from './lib/scroll'
 import { warmLibrary } from './db/library'
@@ -201,6 +202,7 @@ function Header() {
 function Main({ children }: { children: ReactNode }) {
   const location = useLocation()
   useEffect(() => notePage(location.pathname + location.search), [location.pathname, location.search])
+  useEffect(() => void (document.title = titleOf(location.pathname)), [location.pathname])
   const box = useRef<HTMLElement>(null)
   useScrollReset(box)
   return (

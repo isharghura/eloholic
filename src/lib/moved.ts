@@ -1,6 +1,3 @@
-/** Where the app lives now. */
-export const SITE = 'https://eloholic.com'
-
 /** The site's first address. It still serves the app, with whatever people saved there. */
 const OLD_HOST = 'eloholic.pages.dev'
 
