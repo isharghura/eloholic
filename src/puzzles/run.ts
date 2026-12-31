@@ -51,7 +51,7 @@ export type Mode =
   | { kind: 'past'; id: string }
 
 export const KIND_TITLE: Record<Filter, string> = {
-  auto: 'Your puzzles',
+  auto: 'My mistakes',
   tactic: 'Missed tactics',
   drill: 'Opening slips',
   due: 'Due again today',

@@ -14,7 +14,7 @@ import { sectionIn, sectionLink, useDesktop, useSectionBack } from '../lib/secti
 import { todayEntry, usePuzzleStreak } from '../puzzles/daily'
 import { usePuzzleFinder } from '../puzzles/find'
 import { usePuzzleRating, useUpcoming } from '../puzzles/rated'
-import { inQueue, pastPuzzles, type Mode } from '../puzzles/run'
+import { inQueue, pastPuzzles, pickRun, type Mode } from '../puzzles/run'
 import { accountKey, useSettings } from '../settings'
 import { openingStats, type OpeningRow } from '../stats/compute'
 
@@ -34,7 +34,6 @@ export default function Puzzles() {
   const { mode, inApp } = (location.state ?? {}) as TrainState
   const accounts = useSettings((s) => s.accounts)
   const rating = usePuzzleRating()
-  const upcoming = useUpcoming(mode ? undefined : rating)
   const streak = usePuzzleStreak()
   const desktop = useDesktop()
   const back = useSectionBack()
@@ -52,6 +51,10 @@ export default function Puzzles() {
   // Counted on every render (cheap), so puzzles found after the page opened count as ready.
   const now = Date.now()
   const ready = (puzzles ?? []).filter((p) => inQueue(p, 'auto', now)).length
+  /** Your own mistakes come first. With none ready, the page leads with puzzles at your level. */
+  const mistake = puzzles && pickRun(puzzles, 'auto', now, 1)[0]
+  const rated = useUpcoming(mode || !puzzles || mistake ? undefined : rating)
+  const upcoming = mistake ?? rated
   const anyMine = !!puzzles?.some((p) => p.source === 'mine')
 
   // Openings to train: the most played families per colour.
@@ -75,14 +78,22 @@ export default function Puzzles() {
 
   if (mode) {
     return (
-      <PuzzleTrainer key={location.key} mode={mode} onExit={() => (inApp ? navigate(-1) : navigate('/puzzles', { replace: true, state: null }))} />
+      <PuzzleTrainer
+        key={location.key}
+        mode={mode}
+        onExit={() => (inApp ? navigate(-1) : navigate('/puzzles', { replace: true, state: null }))}
+        // In place of the finished run, so going back still leads to this page.
+        onRated={() => navigate('/puzzles', { replace: true, state: { mode: { kind: 'rated' }, inApp } satisfies TrainState })}
+      />
     )
   }
 
   const section = sectionIn(location.pathname, location.search)
   if (section === 'past') return <PastPuzzles past={past} shown={shown} onMore={() => setShown(shown + PAST_PAGE)} />
 
-  const solve = () => train({ kind: 'rated' })
+  const solveRated = () => train({ kind: 'rated' })
+  const solveMine = () => train({ kind: 'mine', filter: 'auto' })
+  const solve = mistake ? solveMine : solveRated
   const daily = todayEntry()
   const openingList = <OpeningList openings={openings.slice(0, 8)} onPick={(r) => train({ kind: 'opening', family: r.name, color: r.color })} />
   if (section === 'openings' && !desktop) {
@@ -98,7 +109,7 @@ export default function Puzzles() {
   return (
     <div className="h-full lg:h-[calc(100dvh-var(--bar))]">
       <PuzzleScreen
-        below="18rem"
+        below="18.5rem"
         tabBar
         header={
           section === 'openings' ? (
@@ -131,16 +142,23 @@ export default function Puzzles() {
             <h1 className="sr-only lg:hidden">Puzzles</h1>
             <div className="flex items-center gap-3 wide:block wide:space-y-4">
               <dl className="flex flex-1 gap-6 wide:gap-10">
-                <Figure label="Rating" value={rating ?? '–'} />
+                {mistake ? <Figure label={ready === 1 ? 'Mistake ready' : 'Mistakes ready'} value={ready} /> : <Figure label="Rating" value={(puzzles && rating) ?? '–'} />}
                 <Figure label="Streak" value={streak === undefined ? '–' : `${streak} ${streak === 1 ? 'day' : 'days'}`} />
               </dl>
               <button className="btn-primary h-12 px-8 text-lg font-semibold wide:w-full" onClick={solve}>
-                Solve<span className="max-wide:hidden"> puzzles</span>
+                {/* One item, so the button's gap doesn't widen the space between the words. */}
+                <span>
+                  Solve<span className="max-wide:hidden">{mistake ? ' my mistakes' : ' puzzles at my level'}</span>
+                </span>
               </button>
             </div>
             <ul className="grid grid-cols-2 gap-2 wide:block wide:divide-y wide:divide-black/5 dark:wide:divide-white/5">
               <Row label="Daily puzzle" value={!daily?.done ? 'Ready' : daily.solved ? 'Solved' : 'Done'} onClick={() => train({ kind: 'daily' })} />
-              <MyMistakes ready={ready} any={anyMine} hasGames={myGames.length > 0} recentIds={myGames.slice(0, 20).map((g) => g.id)} onTrain={() => train({ kind: 'mine', filter: 'auto' })} />
+              {mistake ? (
+                <Row label="At my level" value={rating === undefined ? 'Any kind' : `Rating ${rating}`} onClick={solveRated} />
+              ) : (
+                <FindMistakes any={anyMine} hasGames={myGames.length > 0} recentIds={myGames.slice(0, 20).map((g) => g.id)} />
+              )}
               {openings.length > 0 ? (
                 <Row label="My openings" value={`${Math.min(8, openings.length)} to pick from`} to={sectionLink('/puzzles', 'openings')} />
               ) : (
@@ -187,11 +205,10 @@ function Row({ label, value, to, onClick, disabled }: { label: string; value: st
   )
 }
 
-/** Puzzles from your own games. With none ready it looks for some, in your last 20 games. */
-function MyMistakes(props: { ready: number; any: boolean; hasGames: boolean; recentIds: string[]; onTrain: () => void }) {
+/** No mistakes ready to solve: looks for some in your last 20 games. */
+function FindMistakes(props: { any: boolean; hasGames: boolean; recentIds: string[] }) {
   const finder = usePuzzleFinder()
   const label = 'My mistakes'
-  if (props.ready > 0) return <Row label={label} value={`${props.ready} ready`} onClick={props.onTrain} />
   if (!props.hasGames) return <Row label={label} value="Import your games" to="/" />
   if (finder.running) return <Row label={label} value={`Checking game ${Math.min(finder.done + 1, finder.total)} of ${finder.total}`} disabled />
   const value = finder.last ? 'None ready today' : props.any ? 'Look for new ones' : 'Find some in my games'

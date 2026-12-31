@@ -10,7 +10,7 @@ import { useSettings } from '../settings'
 import { PuzzleSolver } from './PuzzleSolver'
 
 /** A run of puzzles: a fixed list from your own games, or one after another at your level or in an opening. */
-export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void }) {
+export function PuzzleTrainer({ mode, onExit, onRated }: { mode: Mode; onExit: () => void; onRated: () => void }) {
   const [puzzle, setPuzzle] = useState<PuzzleRecord | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [finished, setFinished] = useState(false)
@@ -189,11 +189,14 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
     )
   } else if (finished) {
     const missed = queue.filter((_, i) => results[i] === false)
+    /** That was every mistake there is for now: carry on with puzzles at your level. */
+    const allDone = mode.kind === 'mine' && mode.filter === 'auto' && more === 0
+    const notes = [!practice && missed.length > 0 && 'The ones you missed come back tomorrow.', allDone && 'No more mistakes ready for now.']
     body = (
       <Message
         header={header}
         title={`${solved} of ${queue.length} solved`}
-        note={practice || !missed.length ? undefined : 'The ones you missed come back tomorrow.'}
+        note={notes.filter(Boolean).join(' ')}
         results={queue.map((_, i) => results[i])}
       >
         {missed.length > 0 && (
@@ -201,8 +204,8 @@ export function PuzzleTrainer({ mode, onExit }: { mode: Mode; onExit: () => void
             Retry {missed.length} missed
           </button>
         )}
-        <button className={`${missed.length ? 'btn-ghost' : 'btn-primary'} ${big}`} onClick={more ? load : onExit}>
-          {more ? `${more} more` : 'Done'}
+        <button className={`${missed.length ? 'btn-ghost' : 'btn-primary'} ${big}`} onClick={more ? load : allDone ? onRated : onExit}>
+          {more ? `${more} more` : allDone ? 'Puzzles at my level' : 'Done'}
         </button>
       </Message>
     )
