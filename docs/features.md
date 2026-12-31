@@ -37,9 +37,9 @@
   - **Mistakes**: how many in a typical game, in which phase, your accuracy over time, and the three habits costing you most.
   - **Habits**: your playing style, your best days and hours, results against weaker and stronger players, how you lose, and time per move.
 - **Puzzles**:
-  - **Solve puzzles**: one after another at your level, picked from lichess's public-domain database. Your puzzle rating starts at the rating you play at, and moves with every puzzle.
+  - **My mistakes** come first: the positions where you went wrong in your own games, tactics and opening slips. Ones you miss come back the next day, then further and further apart.
+  - **At my level**: one after another, for when no mistakes are ready or you have no games here yet. They're picked from lichess's public-domain database. Your puzzle rating starts at the rating you play at, and moves with every puzzle.
   - **Why it works**: each solution says what it wins ("forks the king and rook") and the idea behind it.
-  - **My mistakes**: the positions where you went wrong in your own games, tactics and opening slips. Ones you miss come back the next day, then further and further apart.
   - **My openings**: puzzles from lichess in the openings you play most.
   - **Daily puzzle**, and a streak of the days you did any puzzle.
   - Past puzzles with their answers, to look back on or try again.
