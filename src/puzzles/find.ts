@@ -105,21 +105,34 @@ export async function findRecentPuzzles() {
 }
 
 /**
- * Keep puzzles coming without a button press: search your newest games after an
- * import finishes and whenever background reviews (e.g. from Stats) go idle.
+ * Keep puzzles coming without a button press: search your newest games as soon as a
+ * first import brings some, after any import finishes, and whenever background reviews
+ * (e.g. from Stats) go idle.
  */
 export function useAutoPuzzles() {
   useEffect(() => {
     // "Refresh all" runs several imports in a row: wait for the last one.
     const busy = (s: ReturnType<typeof useImport.getState>) => !!s.running || !!s.queue
+    // An import can finish while its first games are still being searched: look at the rest after.
+    let again = false
     const unsubImport = useImport.subscribe((s, prev) => {
-      if (busy(prev) && !busy(s) && !prev.running?.friend && (!s.error || (s.lastSync?.newGames ?? 0) > 0)) findRecentPuzzles()
+      const firstGames = !!s.running?.first && !!s.progress?.games && !prev.progress?.games
+      const finished = busy(prev) && !busy(s) && !prev.running?.friend && (!s.error || (s.lastSync?.newGames ?? 0) > 0)
+      if (!firstGames && !finished) return
+      if (usePuzzleFinder.getState().running) again = true
+      else findRecentPuzzles()
+    })
+    const unsubFinder = usePuzzleFinder.subscribe((s, prev) => {
+      if (!again || !prev.running || s.running) return
+      again = false
+      findRecentPuzzles()
     })
     const unsubBatch = useBatch.subscribe((s, prev) => {
       if (prev.total > 0 && s.total === 0 && !usePuzzleFinder.getState().running) findRecentPuzzles()
     })
     return () => {
       unsubImport()
+      unsubFinder()
       unsubBatch()
     }
   }, [])

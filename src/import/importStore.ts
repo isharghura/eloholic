@@ -4,6 +4,7 @@ import { db } from '../db/db'
 import { importChesscom } from './chesscom'
 import { importLichess } from './lichess'
 import { ownerKey } from './owner'
+import { isSaved } from './useIsSaved'
 import type { ImportProgress } from './types'
 import { track } from '../lib/analytics'
 
@@ -19,7 +20,8 @@ export interface SyncResult {
 }
 
 interface ImportState {
-  running: (Account & { friend?: boolean }) | null
+  /** `first` when it's the first import of an account of yours. */
+  running: (Account & { friend?: boolean; first?: boolean }) | null
   progress: ImportProgress | null
   /** Set while "Refresh all" works through your accounts. */
   queue: { index: number; total: number } | null
@@ -45,13 +47,19 @@ export const useImport = create<ImportState>((set, get) => {
   async function run(account: Account, friend: boolean): Promise<number | null> {
     get().controller?.abort()
     const controller = new AbortController()
-    set({ running: { ...account, friend }, progress: { phase: 'Starting…', games: 0 }, error: null, errorFor: null, controller })
+    const first = !friend && !isSaved(useSettings.getState().accounts, account)
+    set({ running: { ...account, friend, first }, progress: { phase: 'Starting…', games: 0 }, error: null, errorFor: null, controller })
     const opts = {
       maxGames: useSettings.getState().importLimit || undefined,
       token: useSettings.getState().lichessToken || undefined,
       friend,
       signal: controller.signal,
-      onProgress: (p: ImportProgress) => set({ progress: p }),
+      onProgress: (p: ImportProgress) => {
+        // A big first import takes minutes. Save the account with its first games, so puzzles and openings
+        // work meanwhile, and closing the tab part-way doesn't lose it: the next visit fetches the rest.
+        if (first && p.games > 0 && !controller.signal.aborted) useSettings.getState().addAccount(account)
+        set({ progress: p })
+      },
     }
     try {
       const before = await countGames(account, friend)
@@ -70,6 +78,9 @@ export const useImport = create<ImportState>((set, get) => {
             ? `Couldn't reach ${account.platform === 'chesscom' ? 'chess.com' : 'lichess'}. Check your connection and try again.`
             : err.message
         set({ error: msg, errorFor: account })
+      } else if (first && cancelled) {
+        // Perhaps the wrong username: don't keep an account they called off.
+        useSettings.getState().removeAccount(account)
       }
       return null
     } finally {

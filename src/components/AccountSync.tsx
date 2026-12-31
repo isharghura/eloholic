@@ -28,7 +28,7 @@ function resultText(r: SyncResult): string {
   return `${games}${failed}.`
 }
 
-/** "Refreshing 2 of 3: magnus (lichess), 40 games checked" while a refresh runs. */
+/** "Refreshing 2 of 3: magnus (lichess), 40 games checked" while a refresh (or the first import) runs. */
 function Progress() {
   const imp = useImport()
   const saved = useIsSaved()
@@ -36,8 +36,8 @@ function Progress() {
   return (
     <div className="flex items-center justify-between gap-3 text-sm text-muted">
       <span className="min-w-0 truncate">
-        Refreshing {imp.queue && imp.queue.total > 1 && `${imp.queue.index + 1} of ${imp.queue.total}: `}
-        {imp.running.username} ({site(imp.running)}){imp.progress && `, ${imp.progress.games} games checked`}
+        {imp.running.first ? 'Importing' : 'Refreshing'} {imp.queue && imp.queue.total > 1 && `${imp.queue.index + 1} of ${imp.queue.total}: `}
+        {imp.running.username} ({site(imp.running)}){imp.progress && `, ${imp.progress.games} games${imp.running.first ? '' : ' checked'}`}
       </span>
       <button type="button" className="shrink-0 underline" onClick={imp.cancel}>
         Cancel
