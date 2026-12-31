@@ -32,7 +32,7 @@ export function AccountForm({
     localStorage.setItem(PLATFORM_KEY, p)
   }
   const [username, setUsername] = useState('')
-  const importing = !!imp.running && !saved(imp.running)
+  const importing = !!imp.running && (!!imp.running.first || !saved(imp.running))
   const formRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
