@@ -11,18 +11,12 @@ export function PuzzleScreen(props: {
   frame?: 'win' | 'loss'
   children: ReactNode
   actions?: ReactNode
-  /** The app's tab bar is showing, so a small phone on its side has less height for the board. */
-  tabBar?: boolean
 }) {
   return (
     // The wider left side has room for the analysis's eval bar, so the board doesn't have to make any.
     <div className="mx-auto flex h-full max-w-[1220px] flex-col gap-2 wide:flex-row wide:justify-center wide:gap-5 wide:p-4 wide:pl-9">
       {/* 17.125rem: what the Puzzles page needs under the board on a phone. The others need less, but would show a bigger board. */}
-      <div
-        className={`mx-auto w-full max-w-[calc(100dvh-17.125rem)] shrink-0 px-1 wide:mx-0 wide:px-0 wide:w-[min(calc(100dvh-var(--bar)-2rem),calc(100%-21rem))] wide:max-w-none ${
-          props.tabBar ? 'max-md:wide:w-[min(calc(100dvh-var(--bar)-6rem-env(safe-area-inset-bottom)),calc(100%-21rem))]' : ''
-        }`}
-      >
+      <div className="mx-auto w-full max-w-[calc(100dvh-17.125rem)] shrink-0 px-1 wide:mx-0 wide:w-[min(calc(100dvh-var(--bar)-2rem),calc(100%-21rem))] wide:max-w-none wide:px-0">
         {/* Filled too: the board rounds down to whole squares, which would leave a gap inside the frame. */}
         <div className="transition-shadow" style={props.frame && { boxShadow: `0 0 0 4px var(--${props.frame})`, background: `var(--${props.frame})` }}>
           {props.board}

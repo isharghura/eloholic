@@ -109,7 +109,6 @@ export default function Puzzles() {
   return (
     <div className="h-full lg:h-[calc(100dvh-var(--bar))]">
       <PuzzleScreen
-        tabBar
         header={
           section === 'openings' ? (
             <div className="flex items-center gap-1">
