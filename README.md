@@ -21,7 +21,7 @@
 
 chess.com's Game Review is great, and you get one a day for free. lichess is free but only marks inaccuracies, mistakes and blunders. Eloholic gives you the full review, as often as you like:
 
-- **Every move labelled**, Brilliant to Blunder, tuned against hundreds of games labelled by chess.com. See [how close it gets](docs/labels.md).
+- **Every move labelled**, Brilliant to Blunder. See [what each label means](docs/labels.md).
 - **Stockfish 19 in your browser.** No server analyses your games, so there's nothing to pay for and nothing to rate-limit.
 - **Your games are stored on your device.** No account, no sign-up; they live in your browser.
 
