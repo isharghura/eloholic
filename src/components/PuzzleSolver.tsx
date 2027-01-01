@@ -511,21 +511,23 @@ function PuzzleAnalysis(props: {
     <PuzzleScreen
       header={props.header}
       board={
-        <div className="flex gap-[3px]">
-          <div className="flex">
+        // The bar goes around the board, which stays the size it was in the puzzle.
+        <div className="relative">
+          <div className="absolute inset-y-0 right-full mr-[3px] max-wide:hidden">
             <EvalBar score={live.lines[0]} orientation={orientation} />
           </div>
-          <div className="min-w-0 flex-1">
-            <Board
-              fen={fen}
-              orientation={orientation}
-              lastMove={lastMove}
-              check={chess.inCheck()}
-              turnColor={turnColor}
-              dests={chess.isGameOver() ? undefined : legalDests(chess)}
-              onMove={onMove}
-              shapes={shapes}
-            />
+          <Board
+            fen={fen}
+            orientation={orientation}
+            lastMove={lastMove}
+            check={chess.inCheck()}
+            turnColor={turnColor}
+            dests={chess.isGameOver() ? undefined : legalDests(chess)}
+            onMove={onMove}
+            shapes={shapes}
+          />
+          <div className="mt-[3px] h-3.5 wide:hidden">
+            <EvalBar score={live.lines[0]} orientation={orientation} flat />
           </div>
         </div>
       }
