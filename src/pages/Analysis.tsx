@@ -10,6 +10,7 @@ import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
 import type { PositionEval } from '../engine/types'
 import { Board, type Promotion } from '../components/board/Board'
+import { BoardScreen } from '../components/BoardScreen'
 import { CoachCard } from '../components/CoachCard'
 import { SHOW_BETTER } from '../components/verdicts'
 import { classBadgeSvg } from '../components/classMeta'
@@ -27,6 +28,7 @@ import { backTo } from '../lib/backTo'
 import { legalDests, moveToUci, parseUci, START_FEN } from '../lib/chess'
 import { formatEval, pct } from '../lib/format'
 import { useHoldScroll } from '../lib/holdScroll'
+import { useSideways } from '../lib/section'
 import { useSwipe } from '../lib/swipe'
 import { useSettings } from '../settings'
 import { playSound, soundForSan } from '../theme/sound'
@@ -165,7 +167,9 @@ export default function AnalysisPage() {
 
   const boardColumn = useRef<HTMLDivElement>(null)
   useSwipe(boardColumn, (dir) => step(dir === 'left' ? 1 : -1))
-  useHoldScroll(boardColumn, view)
+  /** A phone on its side: the board goes beside what's under it otherwise. */
+  const beside = useSideways() && view === 'board'
+  useHoldScroll(boardColumn, beside ? 'beside' : view)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -265,8 +269,41 @@ export default function AnalysisPage() {
     ],
   ]
 
-  return (
-    <div className="max-lg:flex max-lg:h-full max-lg:flex-col">
+  const board = (
+    <Board
+      fen={fen}
+      orientation={orientation}
+      lastMove={shownMove ? [shownMove.from, shownMove.to] : undefined}
+      check={chess.inCheck()}
+      turnColor={chess.turn() === 'w' ? 'white' : 'black'}
+      dests={dests}
+      onMove={onMove}
+      shapes={shapes}
+      highlights={highlights}
+    />
+  )
+  const phoneNotes = (
+    <>
+      {liveOn && !chess.isGameOver() && (
+        <EngineLines compact fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, LINE_MOVES))} />
+      )}
+      {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
+      {hasMoves ? (
+        <MoveStrip sans={sans} reviews={lineReviews} ply={ply} startsWithBlack={startsWithBlack} onSelect={goto} />
+      ) : (
+        <p className="mt-3 px-1 text-sm text-muted">Play moves for either side and each one gets graded.</p>
+      )}
+    </>
+  )
+  const phoneOpening = hasMoves && <OpeningName fens={openingFens} className="px-1" />
+  const phoneSteps = (
+    <>
+      <NavButton icon={ChevronLeft} title="Back (←)" onClick={() => step(-1)} repeat />
+      <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
+    </>
+  )
+
+  const topBar = (
     <PhoneTopBar
       title={view === 'board' ? 'Analysis' : view === 'moves' ? 'Moves' : 'Paste a position or a game'}
       note={view === 'board' && accuracy && accuracy.white != null && accuracy.black != null && `White ${pct(accuracy.white)}%, Black ${pct(accuracy.black)}%`}
@@ -276,6 +313,40 @@ export default function AnalysisPage() {
     >
       <MoreMenu groups={menu} />
     </PhoneTopBar>
+  )
+
+  // The divs match the ones below, so turning the phone keeps the board column and the swipes it listens for.
+  if (beside) {
+    return (
+      <div className="flex h-full flex-col">
+        {topBar}
+        <div className="min-h-0 flex-1">
+          <div ref={boardColumn} className="h-full touch-pan-y touch-pinch-zoom">
+            <BoardScreen
+              board={
+                <div className="relative">
+                  <div className="absolute inset-y-0 right-full mr-[3px]">
+                    <EvalBar score={barScore} orientation={orientation} />
+                  </div>
+                  {board}
+                </div>
+              }
+              actions={<div className="flex flex-1 gap-2 [&>button]:h-12 [&>button]:flex-1">{phoneSteps}</div>}
+            >
+              <div>{phoneNotes}</div>
+              {/* Ahead of the opening's name: the shortest screens have room for one of them. */}
+              <Verdict review={review} pending={!!pending} />
+              {phoneOpening}
+            </BoardScreen>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="max-lg:flex max-lg:h-full max-lg:flex-col">
+    {topBar}
     <div className="mx-auto grid w-full max-w-[1400px] gap-4 px-1.5 max-lg:min-h-0 max-lg:flex-1 max-lg:content-start max-lg:overflow-y-auto max-lg:pt-1.5 sm:px-3 lg:grid-cols-[min(calc(100%-416px),calc(100dvh-170px))_400px] lg:justify-center lg:p-5">
       {/* Board column */}
       <div ref={boardColumn} className={`mx-auto w-full min-w-0 max-w-3xl touch-pan-y touch-pinch-zoom lg:max-w-[calc(100dvh-170px)] ${view === 'board' ? '' : 'max-lg:hidden'}`}>
@@ -286,36 +357,14 @@ export default function AnalysisPage() {
           <div className="flex">
             <EvalBar score={barScore} orientation={orientation} />
           </div>
-          <div className="min-w-0 flex-1">
-            <Board
-              fen={fen}
-              orientation={orientation}
-              lastMove={shownMove ? [shownMove.from, shownMove.to] : undefined}
-              check={chess.inCheck()}
-              turnColor={chess.turn() === 'w' ? 'white' : 'black'}
-              dests={dests}
-              onMove={onMove}
-              shapes={shapes}
-              highlights={highlights}
-            />
-          </div>
+          <div className="min-w-0 flex-1">{board}</div>
         </div>
         <div className="max-lg:hidden">
           <SideBar color={orientation} accuracy={accuracy} />
         </div>
         <div className="lg:hidden">
-          {liveOn && !chess.isGameOver() && (
-            <EngineLines compact fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={(pv) => extend(pv.slice(0, LINE_MOVES))} />
-          )}
-          {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
-          {hasMoves ? (
-            <>
-              <MoveStrip sans={sans} reviews={lineReviews} ply={ply} startsWithBlack={startsWithBlack} onSelect={goto} />
-              <OpeningName fens={openingFens} className="px-1" />
-            </>
-          ) : (
-            <p className="mt-3 px-1 text-sm text-muted">Play moves for either side and each one gets graded.</p>
-          )}
+          {phoneNotes}
+          {phoneOpening}
         </div>
         <div className="mt-3 hidden items-center justify-center gap-1 lg:flex">
           <NavButton icon={ChevronsLeft} title="Start (↑)" onClick={() => goto(0)} />
@@ -392,10 +441,7 @@ export default function AnalysisPage() {
     </div>
     <PhoneFooter>
       {view === 'board' ? (
-        <>
-          <NavButton icon={ChevronLeft} title="Back (←)" onClick={() => step(-1)} repeat />
-          <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
-        </>
+        phoneSteps
       ) : (
         <button className="btn-ghost h-11 flex-1" onClick={() => setView('board')}>
           Back to the board
