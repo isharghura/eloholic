@@ -26,6 +26,7 @@ import { useLiveAnalysis } from '../engine/manager'
 import { backTo } from '../lib/backTo'
 import { legalDests, moveToUci, parseUci, START_FEN } from '../lib/chess'
 import { formatEval, pct } from '../lib/format'
+import { useHoldScroll } from '../lib/holdScroll'
 import { useSwipe } from '../lib/swipe'
 import { useSettings } from '../settings'
 import { playSound, soundForSan } from '../theme/sound'
@@ -164,6 +165,7 @@ export default function AnalysisPage() {
 
   const boardColumn = useRef<HTMLDivElement>(null)
   useSwipe(boardColumn, (dir) => step(dir === 'left' ? 1 : -1))
+  useHoldScroll(boardColumn, view)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -436,7 +438,8 @@ function SideBar(props: { color: 'white' | 'black'; accuracy: { white: number | 
     <div className="flex items-center gap-2 px-1 text-sm">
       <span className={`h-4 w-4 shrink-0 rounded-sm ring-1 ring-black/20 ${props.color === 'white' ? 'bg-white' : 'bg-stone-800'}`} />
       <span className="font-semibold capitalize">{props.color}</span>
-      {acc != null && <span className="chip bg-black/5 dark:bg-white/10">{pct(acc)}%</span>}
+      {/* Keeps its place while a move is being graded: the bar would get shorter without it, and the board would jump. */}
+      <span className={`chip bg-black/5 dark:bg-white/10 ${acc == null ? 'invisible' : ''}`}>{pct(acc ?? 0)}%</span>
     </div>
   )
 }

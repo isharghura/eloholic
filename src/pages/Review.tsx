@@ -43,6 +43,7 @@ import { parseClocks } from '../import/pgn'
 import { colorName, legalDests, moveToUci, parseUci, uciLineToSan } from '../lib/chess'
 import { formatEval, pct } from '../lib/format'
 import { scrollBehavior } from '../lib/motion'
+import { useHoldScroll } from '../lib/holdScroll'
 import { scroller } from '../lib/scroll'
 import { useSwipe } from '../lib/swipe'
 import { useWakeLock } from '../lib/wakeLock'
@@ -1079,6 +1080,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // Phones show one thing at a time: the summary, the board, or a sheet with the moves.
   const phoneSheet = tab !== 'review'
   const phoneSummary = !phoneSheet && !!summary && ply === 0 && !variation && !guideProps
+  useHoldScroll(boardColumn, phoneSummary)
   // The summary beside the board has both players' accuracy and rating, so the bars leave them out.
   const barSummary = tab === 'review' && ply === 0 && !variation && !guidePanel ? undefined : summary
 
