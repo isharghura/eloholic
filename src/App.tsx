@@ -103,12 +103,12 @@ function useTabs() {
   }
 }
 
-/** Phones: the main pages as a tab bar at the bottom, within thumb reach. Analysis and Settings stay up top. */
+/** Phones held upright: the main pages as a tab bar at the bottom, within thumb reach. Analysis and Settings stay up top. */
 function BottomNav() {
   const tabs = useTabs()
   if (useOwnScreen()) return null
   return (
-    <nav className="shrink-0 border-t border-black/5 bg-bar pb-[env(safe-area-inset-bottom)] md:hidden dark:border-white/5">
+    <nav className="shrink-0 border-t border-black/5 bg-bar pb-[env(safe-area-inset-bottom)] md:hidden wide:hidden dark:border-white/5">
       <div className="flex">
         {NAV.filter((n) => n.tab).map((n) => (
           <NavLink
@@ -150,7 +150,7 @@ function Header() {
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
           <span>Eloholic</span>
         </NavLink>
-        {/* Phones: just Analysis and Settings, on the right; the rest are in the bottom bar. */}
+        {/* Phones: just Analysis and Settings, on the right; the rest are in the bottom bar. Held sideways there is no height for that bar, so all of them are here. */}
         <nav className="order-last flex gap-0.5 overflow-x-auto md:order-none">
           {NAV.map((n) => (
             <NavLink
@@ -160,7 +160,7 @@ function Header() {
               aria-label={n.label}
               onClick={tabs.tap(n.to)}
               className={({ isActive }) =>
-                `${n.tab ? 'hidden md:flex' : 'flex'} h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium md:h-auto md:py-1.5 ${tabs.lit(n.to, isActive) ? 'bg-black/5 dark:bg-white/10' : 'text-muted hover:text-stone-900 dark:hover:text-stone-100'}`
+                `${n.tab ? 'hidden md:flex wide:flex' : 'flex'} h-10 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium md:h-auto md:py-1.5 ${tabs.lit(n.to, isActive) ? 'bg-black/5 dark:bg-white/10' : 'text-muted hover:text-stone-900 dark:hover:text-stone-100'}`
               }
             >
               <n.icon className="h-5 w-5 md:hidden" aria-hidden />

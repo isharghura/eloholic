@@ -3,11 +3,11 @@
 @import '@fontsource-variable/archivo/wdth.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
-/* Room for a panel beside the board: a laptop, or a phone on its side. */
-@custom-variant wide (@media ((min-width: 64rem) or ((orientation: landscape) and (min-width: 40rem))));
+/* Room for a panel beside the board: a laptop, or a phone on its side. The last part is the smallest phones, which have no height for one under it. */
+@custom-variant wide (@media ((min-width: 64rem) or ((orientation: landscape) and (min-width: 40rem)) or ((orientation: landscape) and (min-width: 30rem) and (max-height: 24rem))));
 /* A small phone with the browser's bars showing: tighter spacing, so the board can keep its size. */
 @custom-variant short (@media (max-height: 600px) and (max-width: 1023px));
-@custom-variant max-wide (@media not ((min-width: 64rem) or ((orientation: landscape) and (min-width: 40rem))));
+@custom-variant max-wide (@media not ((min-width: 64rem) or ((orientation: landscape) and (min-width: 40rem)) or ((orientation: landscape) and (min-width: 30rem) and (max-height: 24rem))));
 
 @theme inline {
   --color-accent: var(--accent);
