@@ -59,10 +59,10 @@ CI runs the same three commands on every pull request. Lint prints some warnings
 
 Move classification lives in `src/analysis/` and every tunable number is in `src/analysis/thresholds.ts`. Labels are easy to make worse by eye, so a change there should say what it does to the benchmarks:
 
-- `npm run bench:classify` compares labels with chess.com's on labelled games (it needs the label data, which is not in the repo; ask in an issue).
+- `npm run bench:classify` scores the labels on a set of labelled games (most of the data is not in the repo; ask in an issue).
 - `npm run bench:accuracy` compares accuracy and prints brilliants per game.
 
-[How Eloholic labels moves](docs/labels.md) has what each label means, how the match is measured and the scores to beat.
+[How Eloholic labels moves](docs/labels.md) has what each label means.
 
 ## Style
 

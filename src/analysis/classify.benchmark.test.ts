@@ -14,14 +14,9 @@
 // - Our own hand-copied reviews in src/analysis/benchmark-labels/*.json:
 //   { "pgn": "...", "labels": { "14": "great", ... }, "complete": true }
 // - Other people's games in .bench-cache/labels/*.json (never committed), each
-//   file an array of the same shape plus a "source" naming the set:
-//   - scripts/bench/events-labels.mjs writes the labels chess.com's events viewer
-//     shows on broadcast games. It marks only brilliant, great, mistake, miss and
-//     blunder, so those games say "covers" instead of "complete".
-//   - scripts/bench/public-labels.mjs writes fully labelled reviews that other
-//     people have published on GitHub.
-//   - scripts/bench/annotated-labels.mjs writes games saved with their review's
-//     marks (club-1200, club-1600, club-2000, by average rating; club-otb).
+//   file an array of the same shape plus a "source" naming the set. Sets that only
+//   record some labels list them in "covers" instead of saying "complete". The
+//   scripts that write these files are kept with the data, not in this repo.
 //   BENCH_ONLY=<source>,... (chessigma, own, events-titled, ...) scores those sets alone.
 //   BENCH_FEATURES=1 also writes .bench-cache/features.json: what the classifier
 //   saw for every move, with raw engine scores, for fitting thresholds offline;

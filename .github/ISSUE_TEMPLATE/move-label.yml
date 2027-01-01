@@ -34,7 +34,7 @@ body:
     id: why
     attributes:
       label: Why?
-      description: For example, what chess.com's Game Review called it, or the line you had in mind.
+      description: For example, the line you had in mind, or what the move gives up.
   - type: input
     id: engine
     attributes:
