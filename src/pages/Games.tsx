@@ -112,7 +112,7 @@ export default function Games() {
       ) : (
         <>
           <div className="flex justify-between text-sm text-muted">
-            <span>{filtered.length} games</span>
+            <span>{filtered.length} {filtered.length === 1 ? 'game' : 'games'}</span>
             <span className="flex gap-4">
               <Link to="/play" className="underline">
                 Play a bot
@@ -120,12 +120,29 @@ export default function Games() {
               {paste}
             </span>
           </div>
-          <div className="card divide-y divide-black/5 dark:divide-white/5">
-            <GameListHeader />
-            {filtered.slice(0, page * PAGE).map((g) => (
-              <GameRow key={g.id} game={g} summary={analysed?.get(g.id)} />
-            ))}
-          </div>
+          {filtered.length === 0 ? (
+            <div className="card space-y-3 p-10 text-center text-muted">
+              <p role="status">No games match your search.</p>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => narrow(() => {
+                  setQuery('')
+                  setTimeClass('all')
+                  setResult('all')
+                })}
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <div className="card divide-y divide-black/5 dark:divide-white/5">
+              <GameListHeader />
+              {filtered.slice(0, page * PAGE).map((g) => (
+                <GameRow key={g.id} game={g} summary={analysed?.get(g.id)} />
+              ))}
+            </div>
+          )}
           {filtered.length > page * PAGE && (
             <button className="btn-ghost w-full" onClick={() => setPage(page + 1)}>
               Show more
