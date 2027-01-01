@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 /**
  * A board with a panel, for the Puzzles page, the puzzles themselves and their analysis: exactly one
  * window tall, so nothing scrolls, and the board keeps its place and size from one to the next. On
  * phones the board is on top with the rest under it; on a wide screen the rest goes in a panel beside it.
- * The analysis board and bot games use it too, but only on a phone held sideways (`useSideways`).
+ * The analysis board, bot games and reviews use it too, but only on a phone held sideways (`useSideways`).
  */
 export function BoardScreen(props: {
   /** Only shown on desktop: phones have a bar at the top. */
@@ -13,6 +13,8 @@ export function BoardScreen(props: {
   frame?: 'win' | 'loss'
   children: ReactNode
   actions?: ReactNode
+  /** The part of the panel that scrolls. */
+  panelRef?: Ref<HTMLDivElement>
 }) {
   return (
     // The wider left side has room for the analysis's eval bar, so the board doesn't have to make any.
@@ -27,7 +29,7 @@ export function BoardScreen(props: {
       {/* min-w-0: a long engine line is cut off, rather than widening the panel and pushing the board aside. */}
       <div className="wide:card flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] wide:max-w-sm wide:p-4">
         {props.header && <div className="hidden lg:block">{props.header}</div>}
-        <div className="no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto pt-1 wide:space-y-3 wide:pt-0">{props.children}</div>
+        <div ref={props.panelRef} className="no-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto pt-1 wide:space-y-3 wide:pt-0">{props.children}</div>
         {props.actions && <div className="flex shrink-0 gap-2 [&>*]:min-h-12 [&>button]:px-2 [&>*]:whitespace-nowrap [&>*]:text-base">{props.actions}</div>}
       </div>
     </div>

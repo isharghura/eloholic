@@ -12,6 +12,7 @@ import { AUTOPLAY_MS, DRILL_CLASSES, LINE_MOVES, LINE_WAIT_MS, RETRY_STOP_CLASSE
 import { formatGameRating, playedLike } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
+import { BoardScreen } from '../components/BoardScreen'
 import { ClassIcon } from '../components/ClassIcon'
 import { classBadgeSvg } from '../components/classMeta'
 import { EngineLines } from '../components/EngineLines'
@@ -45,6 +46,7 @@ import { formatEval, pct } from '../lib/format'
 import { scrollBehavior } from '../lib/motion'
 import { useHoldScroll } from '../lib/holdScroll'
 import { scroller } from '../lib/scroll'
+import { useSideways } from '../lib/section'
 import { useSwipe } from '../lib/swipe'
 import { useWakeLock } from '../lib/wakeLock'
 import { backTo } from '../lib/backTo'
@@ -983,7 +985,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     </>
   )
   const arrows = (
-    <div className="flex w-24 shrink-0 gap-1">
+    <div className="flex w-24 shrink-0 gap-1 [&>button]:flex-1">
       <NavButton icon={ChevronLeft} title="Back (←)" onClick={() => step(-1)} repeat />
       <NavButton icon={ChevronRight} title="Forward (→)" onClick={() => step(1)} repeat />
     </div>
@@ -1080,7 +1082,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // Phones show one thing at a time: the summary, the board, or a sheet with the moves.
   const phoneSheet = tab !== 'review'
   const phoneSummary = !phoneSheet && !!summary && ply === 0 && !variation && !guideProps
-  useHoldScroll(boardColumn, phoneSummary)
+  /** A phone on its side: the board goes beside what's under it otherwise, and beside the summary too. */
+  const beside = useSideways() && !phoneSheet
+  useHoldScroll(boardColumn, beside ? 'beside' : phoneSummary)
+  // There the text scrolls in its panel: what's said about the next move is read from its first line.
+  const panel = useRef<HTMLDivElement>(null)
+  const guideKind = guideView?.kind
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.scrollTop = 0
+  }, [fen, guideKind, phoneSummary])
   // The summary beside the board has both players' accuracy and rating, so the bars leave them out.
   const barSummary = tab === 'review' && ply === 0 && !variation && !guidePanel ? undefined : summary
 
@@ -1093,8 +1103,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const topPlayer = orientation === 'white' ? 'b' : 'w'
   const bottomPlayer = orientation === 'white' ? 'w' : 'b'
 
-  return (
-    <>
+  // The same pieces under the board on an upright phone and beside it on one held sideways.
+  const topBar = (
     <PhoneTopBar
       title={opponentLabel(game)}
       note={guideProps && guideTitle}
@@ -1104,6 +1114,136 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     >
       {reviewMenu}
     </PhoneTopBar>
+  )
+  const board = (
+    <Board
+      fen={fen}
+      orientation={orientation}
+      lastMove={lastMove}
+      check={chess.inCheck()}
+      turnColor={turnColor}
+      dests={dests}
+      onMove={applyUserMove}
+      shapes={shapes}
+      highlights={highlights}
+    />
+  )
+  // Retry mistakes on a phone is just the board, the puzzle and the footer.
+  // Off the game, your line takes the strip's place; the footer has undo and redo unless the guide needs it.
+  const phoneMoves =
+    variation && (!retry || lineOnBoard) ? (
+      <div className="flex items-center gap-1">
+        <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto" data-no-swipe>
+          {lineMoves}
+        </div>
+        {guideProps && (
+          <>
+            <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo">
+              <Undo2 className="h-6 w-6" aria-hidden />
+            </button>
+            <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo">
+              <Redo2 className="h-6 w-6" aria-hidden />
+            </button>
+          </>
+        )}
+      </div>
+    ) : (
+      !drill && <MoveStrip sans={sans} reviews={reviews} ply={ply} startsWithBlack={startsWithBlack} onSelect={goto} />
+    )
+  // What the review says about the move; its buttons are in the footer.
+  const phoneNote = guideProps ? (
+    (guideProps.view.kind !== 'playing' && guideProps.view.kind !== 'paused') || guideProps.view.review ? (
+      <div className={['ask', 'grading', 'shown', 'done'].includes(guideProps.view.kind) ? 'rounded-lg bg-black/5 p-3 dark:bg-white/5' : ''}>
+        <GuidedBody view={guideProps.view} />
+      </div>
+    ) : null
+  ) : (
+    cardReview && <CoachCard review={cardReview} {...(cardReview && review === mainReview ? cardReply : {})} />
+  )
+  // A first review says that it's running here, where its comments on the moves will be.
+  const phoneWait = reviewing && waiting && (
+    <div className="rounded-lg bg-black/5 p-3 dark:bg-white/5">
+      <ReviewWait {...waiting} />
+    </div>
+  )
+  // Off the game a phone gets the engine's best line; the Moves sheet has them all.
+  const phoneEngine = offGame && !drill && tab === 'review' && liveOn && !chess.isGameOver() && (
+    <EngineLines compact fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={playLine} />
+  )
+  const errorBox = error && (
+    <div className="rounded-md bg-red-500/10 p-3 text-sm text-[var(--ink-blunder)]">
+      {error}{' '}
+      <button className="underline" onClick={() => startReview()}>
+        Retry
+      </button>
+    </div>
+  )
+  const summaryCard = summary && (
+    <ReviewSummary
+      game={game}
+      summary={summary}
+      moves={savedAnalysis?.moves ?? []}
+      onKeyMoment={(p) => {
+        goto(p)
+        showBoard()
+      }}
+    />
+  )
+
+  // The divs match the ones below, so turning the phone keeps the board column and the swipes it listens for.
+  if (beside) {
+    return (
+      <>
+        {topBar}
+        <div className="h-[calc(100%-var(--bar))]">
+          <div ref={boardColumn} className="h-full touch-pan-y touch-pinch-zoom">
+            <BoardScreen
+              panelRef={panel}
+              board={
+                <div className="relative">
+                  <div className="absolute inset-y-0 right-full mr-[3px]">
+                    <EvalBar score={barScore} orientation={orientation} />
+                  </div>
+                  {board}
+                </div>
+              }
+              actions={
+                <div className="min-w-0 flex-1">
+                  {/* Less padding, so the longest buttons fit the narrowest panel. */}
+                  <div className="flex min-h-12 items-center gap-2 whitespace-normal [&_button.flex-1]:px-1.5">{footer}</div>
+                </div>
+              }
+            >
+              {phoneSummary ? (
+                <div className="space-y-3" data-no-swipe>
+                  {errorBox}
+                  {summaryCard}
+                </div>
+              ) : (
+                // The comment goes first, as the shortest screens have room for little else. What's under it
+                // stays at the bottom, so it doesn't move with the length of each comment.
+                <div className="flex min-h-full flex-col gap-2">
+                  {phoneNote}
+                  {phoneWait}
+                  {error && !summary && <div className="text-sm text-[var(--ink-blunder)]">{error}</div>}
+                  <div className="mt-auto space-y-1.5">
+                    {phoneMoves}
+                    {phoneEngine}
+                    <PlayerBar narrow game={game} color={topPlayer} clock={clockAt(topPlayer)} summary={barSummary} />
+                    <PlayerBar narrow game={game} color={bottomPlayer} clock={clockAt(bottomPlayer)} summary={barSummary} />
+                  </div>
+                </div>
+              )}
+            </BoardScreen>
+          </div>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <>
+    {topBar}
     <div className="mx-auto grid max-w-[1400px] gap-4 px-1.5 pt-1.5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-3 lg:grid-cols-[min(calc(100%-416px),calc(100dvh-190px))_400px] lg:justify-center lg:p-5 lg:pb-3">
       {/* Board column */}
       {/* Phones leave room under the board for the move's comment above the footer; a short screen gets a smaller board.
@@ -1117,44 +1257,10 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           <div className="flex">
             <EvalBar score={barScore} orientation={orientation} />
           </div>
-          <div className="min-w-0 flex-1">
-            <Board
-              fen={fen}
-              orientation={orientation}
-              lastMove={lastMove}
-              check={chess.inCheck()}
-              turnColor={turnColor}
-              dests={dests}
-              onMove={applyUserMove}
-              shapes={shapes}
-              highlights={highlights}
-            />
-          </div>
+          <div className="min-w-0 flex-1">{board}</div>
         </div>
         <PlayerBar game={game} color={bottomPlayer} clock={clockAt(bottomPlayer)} summary={barSummary} />
-        {/* Retry mistakes on a phone is just the board, the puzzle and the footer. */}
-        {/* Off the game, your line takes the strip's place; the footer has undo and redo unless the guide needs it. */}
-        <div className="mt-1 lg:hidden">
-          {variation && (!retry || lineOnBoard) ? (
-            <div className="flex items-center gap-1">
-              <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto" data-no-swipe>
-                {lineMoves}
-              </div>
-              {guideProps && (
-                <>
-                  <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo">
-                    <Undo2 className="h-6 w-6" aria-hidden />
-                  </button>
-                  <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo">
-                    <Redo2 className="h-6 w-6" aria-hidden />
-                  </button>
-                </>
-              )}
-            </div>
-          ) : (
-            !drill && <MoveStrip sans={sans} reviews={reviews} ply={ply} startsWithBlack={startsWithBlack} onSelect={goto} />
-          )}
-        </div>
+        <div className="mt-1 lg:hidden">{phoneMoves}</div>
         {/* Phones have these in the footer, or swipe the board; the rest is in the ⋯ menu. */}
         <div className="mt-3 hidden items-center justify-center gap-2 lg:flex">
           {variation ? (
@@ -1166,35 +1272,10 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
             </>
           )}
         </div>
-        {/* Phones: what the review says about the move sits under the board; its buttons are in the footer. */}
-        {guideProps ? (
-          (guideProps.view.kind !== 'playing' && guideProps.view.kind !== 'paused') || guideProps.view.review ? (
-            <div
-              className={`mt-1.5 short:mt-0.5 lg:hidden ${['ask', 'grading', 'shown', 'done'].includes(guideProps.view.kind) ? 'rounded-lg bg-black/5 p-3 dark:bg-white/5' : ''}`}
-            >
-              <GuidedBody view={guideProps.view} />
-            </div>
-          ) : null
-        ) : (
-          cardReview && (
-            <div className="mt-1.5 lg:hidden">
-              <CoachCard review={cardReview} {...(cardReview && review === mainReview ? cardReply : {})} />
-            </div>
-          )
-        )}
-        {/* Phones: a first review says that it's running here, where its comments on the moves will be. */}
-        {reviewing && waiting && (
-          <div className="mt-1.5 rounded-lg bg-black/5 p-3 short:mt-0.5 lg:hidden dark:bg-white/5">
-            <ReviewWait {...waiting} />
-          </div>
-        )}
+        {phoneNote && <div className={`mt-1.5 lg:hidden ${guideProps ? 'short:mt-0.5' : ''}`}>{phoneNote}</div>}
+        {phoneWait && <div className="mt-1.5 short:mt-0.5 lg:hidden">{phoneWait}</div>}
         {error && !summary && <div className="mt-2 text-sm text-[var(--ink-blunder)] lg:hidden">{error}</div>}
-        {/* Off the game a phone gets the engine's best line; the Moves sheet has them all. */}
-        {offGame && !drill && tab === 'review' && liveOn && !chess.isGameOver() && (
-          <div className="mt-2 px-1 lg:hidden">
-            <EngineLines compact fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={playLine} />
-          </div>
-        )}
+        {phoneEngine && <div className="mt-2 px-1 lg:hidden">{phoneEngine}</div>}
       </div>
 
       {/* Side panel */}
@@ -1246,14 +1327,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
               </div>
             </div>
           )}
-          {error && (
-            <div className="rounded-md bg-red-500/10 p-3 text-sm text-[var(--ink-blunder)]">
-              {error}{' '}
-              <button className="underline" onClick={() => startReview()}>
-                Retry
-              </button>
-            </div>
-          )}
+          {errorBox}
 
           {/* A phone's summary goes without it, to fit one screen; it's in the Moves sheet. */}
           {whiteWins.length > 1 && (
@@ -1269,17 +1343,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                   <CoachCard review={cardReview} {...(cardReview && review === mainReview ? cardReply : {})} />
                 </div>
               )}
-              {tab === 'review' && summary && ply === 0 && !variation && (
-                <ReviewSummary
-                  game={game}
-                  summary={summary}
-                  moves={savedAnalysis?.moves ?? []}
-                  onKeyMoment={(p) => {
-                    goto(p)
-                    showBoard()
-                  }}
-                />
-              )}
+              {tab === 'review' && ply === 0 && !variation && summaryCard}
             </>
           )}
 
@@ -1398,7 +1462,8 @@ function formatClock(s: number) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}${tenths}`
 }
 
-function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | null; summary?: Summary }) {
+/** `narrow`: beside the board on a sideways phone, with no room for the game rating. */
+function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | null; summary?: Summary; narrow?: boolean }) {
   const side = colorName(props.color)
   const p = props.game[side]
   const isUser = props.game.userColor === side
@@ -1414,7 +1479,7 @@ function PlayerBar(props: { game: GameRecord; color: 'w' | 'b'; clock: number | 
         <PlayerFlag profile={profile} className="h-3.5 w-[21px]" />
         {p.rating && <span className="text-muted">({p.rating})</span>}
         {accuracy != null && <span className="chip bg-black/5 dark:bg-white/10">{pct(accuracy)}%</span>}
-        {rating && (
+        {rating && !props.narrow && (
           <span className="chip hidden bg-black/5 sm:inline-flex dark:bg-white/10" title="Game rating: the rating this game was played like">
             plays {formatGameRating(rating)}
           </span>
