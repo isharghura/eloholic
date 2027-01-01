@@ -109,7 +109,6 @@ export default function Puzzles() {
   return (
     <div className="h-full lg:h-[calc(100dvh-var(--bar))]">
       <PuzzleScreen
-        below="18.5rem"
         tabBar
         header={
           section === 'openings' ? (
@@ -152,7 +151,7 @@ export default function Puzzles() {
                 </span>
               </button>
             </div>
-            <ul className="grid grid-cols-2 gap-2 wide:block wide:divide-y wide:divide-black/5 dark:wide:divide-white/5">
+            <ul className="grid grid-cols-2 gap-1.5 wide:block wide:divide-y wide:divide-black/5 dark:wide:divide-white/5">
               <Row label="Daily puzzle" value={!daily?.done ? 'Ready' : daily.solved ? 'Solved' : 'Done'} onClick={() => train({ kind: 'daily' })} />
               {mistake ? (
                 <Row label="At my level" value={rating === undefined ? 'Any kind' : `Rating ${rating}`} onClick={solveRated} />
@@ -183,7 +182,7 @@ const Figure = ({ label, value }: { label: string; value: string | number }) => 
 /** One kind of puzzles: a tile on a phone, a row beside the board on a wide screen. */
 function Row({ label, value, to, onClick, disabled }: { label: string; value: string; to?: string; onClick?: () => void; disabled?: boolean }) {
   const cls =
-    'flex h-13 w-full flex-col justify-center rounded-md bg-black/5 px-3 text-left enabled:hover:bg-black/10 wide:h-12 wide:flex-row wide:items-center wide:justify-between wide:gap-3 wide:rounded-none wide:bg-transparent wide:px-1 wide:hover:bg-black/5 dark:bg-white/5 dark:wide:bg-transparent dark:wide:hover:bg-white/5'
+    'flex h-11 w-full flex-col justify-center rounded-md bg-black/5 px-3 text-left enabled:hover:bg-black/10 wide:h-12 wide:flex-row wide:items-center wide:justify-between wide:gap-3 wide:rounded-none wide:bg-transparent wide:px-1 wide:hover:bg-black/5 dark:bg-white/5 dark:wide:bg-transparent dark:wide:hover:bg-white/5'
   const inner = (
     <>
       <span className="truncate font-medium">{label}</span>
