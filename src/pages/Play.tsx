@@ -4,10 +4,12 @@ import { ArrowLeft, Bot, Flag, Loader2, Play as PlayIcon, Repeat, RotateCcw, Sea
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Board, type Promotion } from '../components/board/Board'
+import { BoardScreen } from '../components/BoardScreen'
 import { db } from '../db/db'
 import { useHeldGames } from '../db/library'
 import { PhoneFooter, PhoneTopBar } from '../components/PhoneBars'
 import { useGameScreen } from '../lib/ownScreen'
+import { useSideways } from '../lib/section'
 import { isFriendGame } from '../import/owner'
 import { legalDests } from '../lib/chess'
 import { useHoldScroll } from '../lib/holdScroll'
@@ -339,7 +341,9 @@ function PlayGame({ from }: { from: FromReview | null }) {
   // Phones: a game is a screen of its own, with these at the bottom. They're in the panel on desktop.
   useGameScreen(!!game)
   const boardColumn = useRef<HTMLDivElement>(null)
-  useHoldScroll(boardColumn, !!game)
+  /** A phone on its side: the board goes beside what's under it otherwise. */
+  const beside = useSideways() && !!game
+  useHoldScroll(boardColumn, beside ? 'beside' : !!game)
   const result = game?.outcome && <ResultCard game={game} onReview={game.sans.length >= 2 ? review : undefined} />
   const buttons =
     game &&
@@ -378,31 +382,62 @@ function PlayGame({ from }: { from: FromReview | null }) {
       </>
     ))
 
+  const topBar = game && (
+    <PhoneTopBar
+      title="Bot game"
+      note={`${TIME_CONTROLS.find((t) => t.id === game.tc)?.label}, you play ${game.userColor}`}
+      onBack={leave}
+      backLabel={from ? 'Back to the review' : undefined}
+    />
+  )
+  const board = (
+    <Board fen={fen} orientation={orientation} lastMove={game?.lastMove} check={chess.inCheck()} turnColor={turn === 'w' ? 'white' : 'black'} dests={dests} onMove={onMove} />
+  )
+  const botBar = (
+    <Bar
+      icon={<Bot size={16} />}
+      name={`Maia bot`}
+      rating={game?.botRating ?? setup.botRating}
+      clock={left(botSide)}
+      active={!!game && !game.outcome && turn === botSide}
+      note={thinking ? 'thinking…' : undefined}
+    />
+  )
+  const userBar = (
+    <Bar name={settings.accounts[0]?.username ?? 'You'} rating={from?.rating ?? myRating} clock={left(userSide)} active={!!game && !game.outcome && turn === userSide} />
+  )
+
+  if (beside) {
+    return (
+      <div className="flex h-full flex-col">
+        {topBar}
+        <div className="min-h-0 flex-1">
+          <div ref={boardColumn} className="h-full">
+            <BoardScreen board={board} actions={buttons}>
+              {result}
+              {/* Together at the top, so both clocks are always in sight. */}
+              <div>
+                {botBar}
+                {userBar}
+              </div>
+              {!result && <MoveLine sans={game.sans} blackFirst={blackFirst} />}
+              {status}
+            </BoardScreen>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={game ? 'max-lg:flex max-lg:h-full max-lg:flex-col' : ''}>
-    {game && (
-      <PhoneTopBar
-        title="Bot game"
-        note={`${TIME_CONTROLS.find((t) => t.id === game.tc)?.label}, you play ${game.userColor}`}
-        onBack={leave}
-        backLabel={from ? 'Back to the review' : undefined}
-      />
-    )}
+    {topBar}
     <div className={`mx-auto grid w-full max-w-[1400px] gap-4 px-1.5 sm:px-3 lg:grid-cols-[min(calc(100%-396px),calc(100dvh-166px))_380px] lg:justify-center lg:p-5 lg:pb-3 ${game ? 'max-lg:min-h-0 max-lg:flex-1 max-lg:content-start max-lg:overflow-y-auto max-lg:pt-1' : 'py-3'}`}>
       {/* Phones: before a game there's only the setup, not an empty board under it. */}
       <div ref={boardColumn} className={`mx-auto w-full max-w-[calc(100dvh-166px)] max-lg:max-w-[max(15rem,100dvh-17.5rem)] ${game ? '' : 'max-lg:hidden'}`}>
-        <Bar
-          icon={<Bot size={16} />}
-          name={`Maia bot`}
-          rating={game?.botRating ?? setup.botRating}
-          clock={left(botSide)}
-          active={!!game && !game.outcome && turn === botSide}
-          note={thinking ? 'thinking…' : undefined}
-        />
-        <div className="my-1.5">
-          <Board fen={fen} orientation={orientation} lastMove={game?.lastMove} check={chess.inCheck()} turnColor={turn === 'w' ? 'white' : 'black'} dests={dests} onMove={onMove} />
-        </div>
-        <Bar name={settings.accounts[0]?.username ?? 'You'} rating={from?.rating ?? myRating} clock={left(userSide)} active={!!game && !game.outcome && turn === userSide} />
+        {botBar}
+        <div className="my-1.5">{board}</div>
+        {userBar}
         {game && (
           <div className="mt-1 space-y-2 lg:hidden">
             {result ?? <MoveLine sans={game.sans} blackFirst={blackFirst} />}

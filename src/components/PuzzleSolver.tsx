@@ -12,11 +12,11 @@ import { puzzleReason } from '../puzzles/reason'
 import { useSettings } from '../settings'
 import { playSound, soundForSan } from '../theme/sound'
 import { Board, type Promotion } from './board/Board'
+import { BoardScreen } from './BoardScreen'
 import { resultBadgeSvg } from './classMeta'
 import { EngineLines } from './EngineLines'
 import { EvalBar } from './EvalBar'
 import { NavButton } from './NavButton'
-import { PuzzleScreen } from './PuzzleScreen'
 
 type Status = 'intro' | 'play' | 'wrong' | 'solved' | 'shown'
 
@@ -307,7 +307,7 @@ export function PuzzleSolver(props: {
   )
 
   return (
-    <PuzzleScreen
+    <BoardScreen
       header={props.header}
       frame={status === 'solved' ? 'win' : status === 'wrong' ? 'loss' : undefined}
       board={
@@ -404,7 +404,7 @@ export function PuzzleSolver(props: {
       )}
       {reason && <p>{reason}</p>}
       {finished && <SourceLink puzzle={puzzle} />}
-    </PuzzleScreen>
+    </BoardScreen>
   )
 }
 
@@ -508,7 +508,7 @@ function PuzzleAnalysis(props: {
   const moveCls = (on: boolean) => `shrink-0 rounded px-1.5 py-1 font-medium ${on ? 'bg-accent text-accent-ink' : 'hover:bg-black/5 dark:hover:bg-white/5'}`
 
   return (
-    <PuzzleScreen
+    <BoardScreen
       header={props.header}
       board={
         // The bar goes around the board, which stays the size it was in the puzzle.
@@ -575,6 +575,6 @@ function PuzzleAnalysis(props: {
         </div>
       )}
       {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
-    </PuzzleScreen>
+    </BoardScreen>
   )
 }

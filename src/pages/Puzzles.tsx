@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Board } from '../components/board/Board'
+import { BoardScreen } from '../components/BoardScreen'
 import { PAST_PAGE, PastPuzzles } from '../components/PastPuzzles'
 import { PhoneTopBar } from '../components/PhoneBars'
-import { PuzzleScreen } from '../components/PuzzleScreen'
 import { PuzzleTrainer } from '../components/PuzzleTrainer'
 import { db } from '../db/db'
 import { useGames } from '../db/library'
@@ -108,7 +108,7 @@ export default function Puzzles() {
   const toMove = upcoming?.fen.split(' ')[1] === 'b' ? 'black' : 'white'
   return (
     <div className="h-full lg:h-[calc(100dvh-var(--bar))]">
-      <PuzzleScreen
+      <BoardScreen
         header={
           section === 'openings' ? (
             <div className="flex items-center gap-1">
@@ -166,7 +166,7 @@ export default function Puzzles() {
             </ul>
           </>
         )}
-      </PuzzleScreen>
+      </BoardScreen>
     </div>
   )
 }

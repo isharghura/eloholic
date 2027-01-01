@@ -18,18 +18,25 @@ export function sectionIn(pathname: string, search: string, hash = ''): string |
 
 export const sectionLink = (pathname: string, id: string) => `${pathname}?${SECTIONS[pathname].param}=${id}`
 
-const query = () => window.matchMedia('(min-width: 1024px)')
+const media = (query: string) => {
+  const subscribe = (changed: () => void) => {
+    const q = window.matchMedia(query)
+    q.addEventListener('change', changed)
+    return () => q.removeEventListener('change', changed)
+  }
+  return () => useSyncExternalStore(subscribe, () => window.matchMedia(query).matches)
+}
 
 /** Whether there's room for the desktop layout (Tailwind's `lg`). */
-export function useDesktop() {
-  return useSyncExternalStore(
-    (changed) => {
-      const q = query()
-      q.addEventListener('change', changed)
-      return () => q.removeEventListener('change', changed)
-    },
-    () => query().matches,
-  )
+export const useDesktop = media('(min-width: 1024px)')
+
+/** The same windows as the `wide` variant in index.css, desktop aside. */
+const useLandscape = media('(orientation: landscape) and (min-width: 40rem), (orientation: landscape) and (min-width: 30rem) and (max-height: 24rem)')
+
+/** Below desktop, a phone held sideways: too short for anything under the board, so it goes beside it. */
+export function useSideways() {
+  const desktop = useDesktop()
+  return useLandscape() && !desktop
 }
 
 /** Below desktop: the open section, or null on the list. Always null on desktop, which shows them together. */
