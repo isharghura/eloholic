@@ -26,11 +26,12 @@ export default function Games() {
   const analysed = useDigests()
   useAutoSync()
 
+  /** Yours only: a friend's games, imported to compare, are never listed here. */
+  const own = useMemo(() => games?.filter((g) => !isFriendGame(g)), [games])
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return (games ?? []).filter(
+    return (own ?? []).filter(
       (g) =>
-        !isFriendGame(g) &&
         (timeClass === 'all' || g.timeClass === timeClass) &&
         (result === 'all' || g.userResult === result) &&
         (!q ||
@@ -38,7 +39,7 @@ export default function Games() {
           g.black.name.toLowerCase().includes(q) ||
           (g.opening ?? '').toLowerCase().includes(q)),
     )
-  }, [games, timeClass, result, query])
+  }, [own, timeClass, result, query])
 
   const paste = (
     <button type="button" className="underline" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
@@ -54,7 +55,7 @@ export default function Games() {
   }
   const place = `flex-1 sm:flex-none ${filtering ? '' : 'max-sm:hidden'}`
 
-  if (!games) return <div className="p-8 text-muted">Loading…</div>
+  if (!own) return <div className="p-8 text-muted">Loading…</div>
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
@@ -97,7 +98,7 @@ export default function Games() {
       </div>
       <SyncStatus />
       {pasting && <PgnForm autoFocus />}
-      {games.length === 0 ? (
+      {own.length === 0 ? (
         <div className="card p-10 text-center text-muted">
           No games yet.{' '}
           <Link to="/" className="text-accent underline">
