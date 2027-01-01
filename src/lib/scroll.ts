@@ -10,7 +10,8 @@ export function scroller(content: HTMLElement | null = document.getElementById('
  * every time the move list follows the current move.
  */
 export function scrollWithin(el: HTMLElement | null, block: 'nearest' | 'end' = 'nearest') {
-  if (!el) return
+  // A hidden list (a phone showing the board) has no place on the screen: it reads as 0, and the board would get scrolled instead.
+  if (!el?.getClientRects().length) return
   let box = el.parentElement
   while (box && box !== document.body && box.id !== 'content') {
     const { overflowY } = getComputedStyle(box)

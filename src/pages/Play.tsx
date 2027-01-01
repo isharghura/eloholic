@@ -10,6 +10,7 @@ import { PhoneFooter, PhoneTopBar } from '../components/PhoneBars'
 import { useGameScreen } from '../lib/ownScreen'
 import { isFriendGame } from '../import/owner'
 import { legalDests } from '../lib/chess'
+import { useHoldScroll } from '../lib/holdScroll'
 import { scrollWithin } from '../lib/scroll'
 import { useWakeLock } from '../lib/wakeLock'
 import { loadMaia, predictMaia, useMaiaStatus } from '../maia/client'
@@ -337,6 +338,8 @@ function PlayGame({ from }: { from: FromReview | null }) {
 
   // Phones: a game is a screen of its own, with these at the bottom. They're in the panel on desktop.
   useGameScreen(!!game)
+  const boardColumn = useRef<HTMLDivElement>(null)
+  useHoldScroll(boardColumn, !!game)
   const result = game?.outcome && <ResultCard game={game} onReview={game.sans.length >= 2 ? review : undefined} />
   const buttons =
     game &&
@@ -385,9 +388,9 @@ function PlayGame({ from }: { from: FromReview | null }) {
         backLabel={from ? 'Back to the review' : undefined}
       />
     )}
-    <div className={`mx-auto grid w-full max-w-[1400px] gap-4 px-1.5 sm:px-3 lg:grid-cols-[min(calc(100%-396px),calc(100dvh-160px))_380px] lg:justify-center lg:p-5 lg:pb-3 ${game ? 'max-lg:min-h-0 max-lg:flex-1 max-lg:content-start max-lg:overflow-y-auto max-lg:pt-1' : 'py-3'}`}>
+    <div className={`mx-auto grid w-full max-w-[1400px] gap-4 px-1.5 sm:px-3 lg:grid-cols-[min(calc(100%-396px),calc(100dvh-166px))_380px] lg:justify-center lg:p-5 lg:pb-3 ${game ? 'max-lg:min-h-0 max-lg:flex-1 max-lg:content-start max-lg:overflow-y-auto max-lg:pt-1' : 'py-3'}`}>
       {/* Phones: before a game there's only the setup, not an empty board under it. */}
-      <div className={`mx-auto w-full max-w-[calc(100dvh-160px)] max-lg:max-w-[max(15rem,100dvh-17.5rem)] ${game ? '' : 'max-lg:hidden'}`}>
+      <div ref={boardColumn} className={`mx-auto w-full max-w-[calc(100dvh-166px)] max-lg:max-w-[max(15rem,100dvh-17.5rem)] ${game ? '' : 'max-lg:hidden'}`}>
         <Bar
           icon={<Bot size={16} />}
           name={`Maia bot`}
@@ -619,7 +622,8 @@ function Bar(props: { name: string; rating?: number; clock: number | null; activ
     return s < 20 ? `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s * 10) % 10)}` : `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`
   }
   return (
-    <div className="flex items-center justify-between gap-2 py-1">
+    // On desktop the board is there before the game: a fixed height keeps it in place when one with a clock starts.
+    <div className="flex items-center justify-between gap-2 py-1 lg:h-9 lg:py-0">
       <div className="flex min-w-0 items-center gap-2 text-sm">
         {props.icon && <span className="text-muted">{props.icon}</span>}
         <span className="truncate font-semibold">{props.name}</span>
