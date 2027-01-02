@@ -53,7 +53,8 @@ export function MoreMenu(props: { groups: MenuItem[][]; status?: ReactNode; onOp
         {props.status ?? <Ellipsis className="h-5 w-5" aria-hidden />}
       </button>
       {open && (
-        <div role="menu" className={`${MENU_SHEET} w-64 overflow-hidden py-1`}>
+        // A phone held sideways can be shorter than the menu: then it scrolls by itself, and not the page with the board.
+        <div role="menu" className={`${MENU_SHEET} w-64 overflow-x-hidden overflow-y-auto overscroll-contain py-1 max-lg:max-h-[calc(100dvh-var(--bar)-0.75rem)]`}>
           {props.groups
             .filter((g) => g.length > 0)
             .map((group, i) => (
