@@ -4,16 +4,16 @@ import type { PuzzleRecord } from '../db/db'
 import { track } from '../lib/analytics'
 import { dailyPuzzle, todayEntry, usePuzzleStreak, type DailyEntry } from '../puzzles/daily'
 import { MiniBoard } from './statsVisuals'
-import { MIN_GAMES } from '../stats/workOn'
-import { useWorkOn } from './WorkOn'
+import { CAUSES, MIN_LOSSES } from '../stats/losses'
+import { reviewedLosses, useWhyLost } from './WhyLost'
 
-/** Home, after your games: today's puzzle and the one habit most worth fixing. */
+/** Home, after your games: today's puzzle and what costs you the most games. */
 export function NextUp() {
   return (
     // With only one of the two to show, it gets the whole row.
     <section className="card divide-y divide-black/5 empty:hidden lg:grid lg:grid-cols-2 lg:divide-x lg:divide-y-0 lg:[&>:only-child]:col-span-2 dark:divide-white/5">
       <DailyPuzzle />
-      <TopHabit />
+      <TopReason />
     </section>
   )
 }
@@ -71,38 +71,31 @@ function DailyPuzzle() {
   )
 }
 
-function TopHabit() {
-  const work = useWorkOn()
+/** What costs you the most games, one tap from the games themselves. */
+function TopReason() {
+  const w = useWhyLost()
   // Holds its place while the reviews are read, so the puzzle beside it doesn't change width.
-  if (!work) return <div className="short:hidden" aria-hidden />
-  const top = work.items[0]
-  if (!top) {
-    const left = MIN_GAMES - work.games
-    if (left <= 0) return null
-    return (
-      <Tile className="short:hidden">
-        <div className="min-w-0 flex-1 pl-1">
-          <h2 className="text-base">Your habits</h2>
-          <p className="text-sm text-muted">
-            Review {left} more {left === 1 ? 'game' : 'games'} to see what costs you the most.
-          </p>
-        </div>
-      </Tile>
-    )
-  }
+  if (w === undefined) return <div className="short:hidden" aria-hidden />
+  if (!w || w.games < MIN_LOSSES) return null
+  const done = reviewedLosses(w)
+  const top = done >= MIN_LOSSES ? w.causes[0] : undefined
   return (
     // A small phone keeps the room for your games.
     <Tile className="short:hidden">
       <div className="min-w-0 flex-1 pl-1">
-        <h2 className="text-base">{top.title}</h2>
-        <p className="line-clamp-2 text-sm text-muted">{top.evidence}</p>
+        <h2 className="text-base">Why you lost</h2>
+        <p className="line-clamp-2 text-sm text-muted">
+          {top
+            ? `${CAUSES[top.cause].title}: ${top.losses.length} of your last ${done} ${w.timeClass} losses.`
+            : `See what decided your last ${w.games} ${w.timeClass} losses.`}
+        </p>
       </div>
       <Link
-        to={top.practice?.to ?? '/stats?tab=work'}
+        to="/stats?tab=losses"
         className="btn-ghost shrink-0"
-        onClick={() => track('work_on_opened', { theme: top.theme, to: top.practice ? 'practice' : 'stats' })}
+        onClick={() => track('loss_cause_opened', { cause: top?.cause, from: 'home' })}
       >
-        {top.practice ? 'Practise' : 'Look'}
+        Look
       </Link>
     </Tile>
   )

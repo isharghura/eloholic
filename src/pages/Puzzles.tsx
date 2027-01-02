@@ -60,7 +60,7 @@ export default function Puzzles() {
   // Openings to train: the most played families per colour.
   const openings = useMemo(() => openingStats(myGames.slice(0, 500), new Map()).filter((r) => r.name !== 'Unknown'), [myGames])
 
-  // Deep links: ?opening=Sicilian%20Defense (Stats), ?train=tactic or drill (Things to work on),
+  // Deep links: ?opening=Sicilian%20Defense (Stats), ?train=tactic or drill (Why you lost),
   // ?train=daily (Home), ?puzzle=<id> (a repeated opening slip)
   useEffect(() => {
     const family = params.get('opening')

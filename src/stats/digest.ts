@@ -1,4 +1,4 @@
-import type { MoveClass, ReviewSummary } from '../analysis/types'
+import type { MoveClass, MoveReview, ReviewSummary } from '../analysis/types'
 import { offersAtLeast } from '../analysis/sacrifice'
 import { winPercent } from '../analysis/winChance'
 import type { AnalysisRecord } from '../db/db'
@@ -31,6 +31,8 @@ export interface ReviewDigest {
   moveAccuracy: Float64Array
   /** Plies that gave up material and kept the evaluation. */
   sacrifices: number[]
+  /** What the coach note says about each error, when it names a reason: "hangs the knight on f6". */
+  told: { ply: number; note: string }[]
   /** Brilliant and great moves, with what it takes to draw them. */
   best: { ply: number; fenBefore: string; uci: string }[]
   /** Black moved first: a game pasted from a set-up position. */
@@ -40,13 +42,14 @@ export interface ReviewDigest {
 }
 
 /** Raise this when a rule below changes, and saved digests are rebuilt. */
-export const DIGEST_VERSION = 1
+export const DIGEST_VERSION = 2
 /** Far enough for the opening report's check after move 12. */
 const OPENING_PLIES = 24
 
 const CLASSES: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']
 const PHASES: Phase[] = ['opening', 'middlegame', 'endgame']
-const THEMES: (ErrorTheme | null)[] = [null, 'hanging', 'tactics', 'mateThreats', 'missedMate']
+const THEMES: (ErrorTheme | null)[] = [null, 'hung', 'threat', 'chance']
+const ERRORS = new Set<MoveClass>(['inaccuracy', 'mistake', 'miss', 'blunder'])
 const letter = (i: number) => String.fromCharCode(97 + i)
 const at = (s: string, i: number) => s.charCodeAt(i) - 97
 
@@ -71,12 +74,19 @@ export function digestOf(a: AnalysisRecord): ReviewDigest {
     sacrifices: moves
       .filter((m) => !m.san.includes('x') && m.epBefore - m.epAfter < 0.05 && offersAtLeast(2, m.fenBefore, m.fenAfter))
       .map((m) => m.ply),
+    told: toldOf(moves),
     best: moves
       .filter((m) => m.cls === 'brilliant' || m.cls === 'great')
       .map((m) => ({ ply: m.ply, fenBefore: m.fenBefore, uci: m.uci })),
     blackFirst: moves.length > 0 && (moves[0].color === 'b') === (moves[0].ply % 2 === 1),
     opening: Float64Array.from(top, (l) => (l ? winPercent(l) : NaN)),
   }
+}
+
+/** The first sentence of a note, without the move it starts with: "hangs the knight on f6". */
+export function noteGist(m: Pick<MoveReview, 'coach' | 'san'>): string {
+  const first = m.coach.split(/\.(?: |$)/)[0]
+  return first.startsWith(`${m.san} `) ? first.slice(m.san.length + 1) : first
 }
 
 export interface DigestMove {
@@ -89,6 +99,17 @@ export interface DigestMove {
   epAfter: number
   accuracy: number
 }
+
+/** One side's moves straight from a review, as {@link movesOf} has them, and what their notes say. */
+export function movesFrom(moves: MoveReview[], color: 'w' | 'b'): { moves: DigestMove[]; told: ReviewDigest['told'] } {
+  const own = moves.filter((m) => m.color === color)
+  return { moves: own.map((m) => ({ ...m, phase: phaseOf(m.ply, m.fenBefore), theme: errorTheme(m) })), told: toldOf(own) }
+}
+
+/** A miss with nothing more to say than that it was one. */
+const SAYS_LITTLE = / lets (White|Black) off\.| misses the chance to punish /
+const toldOf = (moves: MoveReview[]) =>
+  moves.filter((m) => ERRORS.has(m.cls) && errorTheme(m) && !SAYS_LITTLE.test(m.coach)).map((m) => ({ ply: m.ply, note: noteGist(m) }))
 
 /** One side's moves in a reviewed game. */
 export function movesOf(d: ReviewDigest, color: 'white' | 'black'): DigestMove[] {

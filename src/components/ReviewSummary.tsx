@@ -9,7 +9,8 @@ import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
 import { playerPlatform, usePlayerProfile } from '../import/useProfile'
 import { PlayerAvatar } from './PlayerAvatar'
-import { WorkOnInGame } from './WorkOn'
+import { movesFrom } from '../stats/digest'
+import { CAUSES, lossOf } from '../stats/losses'
 
 /** White's figure, what it counts, black's: the columns line up under the two players. */
 const COLS = 'grid grid-cols-[1fr_9rem_1fr] items-center'
@@ -32,16 +33,21 @@ export function ReviewSummary(props: {
 
   const used = CLASS_ORDER.filter((c) => (summary.counts.white[c] ?? 0) + (summary.counts.black[c] ?? 0) > 0)
   const myColor = game.userColor === 'white' ? 'w' : game.userColor === 'black' ? 'b' : null
-  // Your moments before the opponent's, then in the order they were played.
-  const moments = summary.keyMoments
+  const loss = useMemo(() => {
+    if (!myColor || game.userResult !== 'loss') return null
+    const own = movesFrom(moves, myColor)
+    return lossOf(game, own.moves, own.told)
+  }, [game, moves, myColor])
+  // What lost you the game first, then your moments before the opponent's, in the order they were played.
+  const moments = [...new Set([...(loss ? [loss.ply] : []), ...summary.keyMoments])]
     .map((p) => moves[p - 1])
     .filter((m): m is MoveReview => !!m)
-    .sort((a, b) => Number(b.color === myColor) - Number(a.color === myColor) || a.ply - b.ply)
+    .sort((a, b) => Number(b.ply === loss?.ply) - Number(a.ply === loss?.ply) || Number(b.color === myColor) - Number(a.color === myColor) || a.ply - b.ply)
 
   const countRow = (c: MoveClass) => (
     <CountRow key={c} cls={c} white={summary.counts.white[c] ?? 0} black={summary.counts.black[c] ?? 0} />
   )
-  const momentRow = (m: MoveReview) => <Moment key={m.ply} move={m} myColor={myColor} onClick={() => props.onKeyMoment(m.ply)} />
+  const momentRow = (m: MoveReview) => <Moment key={m.ply} move={m} detail={m.ply === loss?.ply ? `Why you lost: ${CAUSES[loss.cause].title.toLowerCase()}` : momentDetail(m, myColor)} onClick={() => props.onKeyMoment(m.ply)} />
 
   return (
     <div className="space-y-3">
@@ -93,7 +99,6 @@ export function ReviewSummary(props: {
               </div>
             ))}
           </section>
-          <WorkOnInGame game={game} onJump={props.onKeyMoment} />
           <div className="text-center text-xs text-muted">
             <div>{summary.opening ? `${summary.opening.eco} ${summary.opening.name}` : 'Unknown opening'}</div>
             <div>
@@ -126,7 +131,7 @@ function CountRow({ cls, white, black }: { cls: MoveClass; white: number; black:
   )
 }
 
-function Moment({ move: m, myColor, onClick }: { move: MoveReview; myColor: 'w' | 'b' | null; onClick: () => void }) {
+function Moment({ move: m, detail, onClick }: { move: MoveReview; detail: string; onClick: () => void }) {
   return (
     <li>
       <button className="flex h-12 w-full items-center gap-3 rounded-md px-1 text-left hover:bg-black/5 dark:hover:bg-white/5" onClick={onClick}>
@@ -138,7 +143,7 @@ function Moment({ move: m, myColor, onClick }: { move: MoveReview; myColor: 'w' 
               {CLASS_PHRASE[m.cls]}
             </span>
           </span>
-          <span className="block truncate text-xs text-muted">{momentDetail(m, myColor)}</span>
+          <span className="block truncate text-xs text-muted">{detail}</span>
         </span>
         <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden />
       </button>
