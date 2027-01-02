@@ -709,17 +709,19 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   // The card's text follows the arrows: no "Best was Nf3." while they're hidden.
   const cardReview = review && !spoilers ? { ...review, coach: withoutAnswer(review.coach, review.bestSan) } : review
   // A bad move of yours in the game names the reply that shows what was wrong with it and what it
-  // cost, as the card for a retry does: no such card says the label alone.
-  const cardReplyUci = !retry ? replyToBadMove(mainReview, positions[ply], myColor) : undefined
-  const scoreBefore = positions[ply - 1]?.lines[0]
-  const scoreAfter = positions[ply]?.lines[0]
-  const cardReply: CardReply =
-    mainReview && cardReplyUci
-      ? {
-          reply: uciLineToSan(mainReview.fenAfter, [cardReplyUci])[0],
-          evals: scoreBefore && scoreAfter ? [formatEval(scoreBefore), formatEval(scoreAfter)] : undefined,
-        }
-      : {}
+  // cost, as the card for a retry does: no such card says the label alone. It goes by the move the
+  // card is about, not the one on the board: "Retry mistakes" opens a move early, and a reply that
+  // came with the mistake would push the buttons down as you reach for them.
+  const replyFor = (move: MoveReview | undefined): CardReply => {
+    const uci = move && replyToBadMove(move, positions[move.ply], myColor)
+    if (!uci) return {}
+    const [before, after] = [positions[move.ply - 1]?.lines[0], positions[move.ply]?.lines[0]]
+    return {
+      reply: uciLineToSan(move.fenAfter, [uci])[0],
+      evals: before && after ? [formatEval(before), formatEval(after)] : undefined,
+    }
+  }
+  const cardReply = retry ? {} : replyFor(mainReview)
   if (review && shownMove) {
     shapes.push({ orig: shownMove.to as Key, customSvg: { html: classBadgeSvg(review.cls), center: 'orig' } })
     highlights.set(shownMove.from, `cls-${review.cls}`)
@@ -826,13 +828,13 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     }
   } else if (drill && stopPly) {
     const atStop = reviews?.[stopPly - 1]
-    if (atStop) guideView = { kind: 'stop', review: { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) }, showingWhy: false, ...(atStop === mainReview ? cardReply : {}) }
+    if (atStop) guideView = { kind: 'stop', review: { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) }, showingWhy: false, ...replyFor(atStop) }
   } else if (walk) {
     const atStop = walk.stop !== null ? reviews?.[walk.stop - 1] : undefined
     if (walk.playing) guideView = { kind: 'playing', review: mainReview && cardReview }
     else if (atStop) {
       const hide = RETRY_STOP_CLASSES.has(atStop.cls)
-      guideView = { kind: 'stop', review: hide ? { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) } : atStop, showingWhy: !!variation, ...(atStop === mainReview ? cardReply : {}) }
+      guideView = { kind: 'stop', review: hide ? { ...atStop, coach: withoutAnswer(atStop.coach, atStop.bestSan) } : atStop, showingWhy: !!variation, ...replyFor(atStop) }
     }
     else if (walk.done && ply === n) {
       const side = (c: 'w' | 'b') => {

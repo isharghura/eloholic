@@ -196,8 +196,8 @@ function Header() {
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
           <span>Eloholic</span>
         </NavLink>
-        {/* Phones: just Analysis and Settings, on the right; the rest are in the bottom bar. Held sideways there is no height for that bar, so all of them are here. */}
-        <nav className="order-last flex gap-0.5 overflow-x-auto md:order-none">
+        {/* Phones: just Analysis and Settings, on the right; the rest are in the bottom bar. Held sideways there is no height for that bar, so all of them are here. They keep their width: what the app is busy with gets shortened instead. */}
+        <nav className="order-last flex shrink-0 gap-0.5 md:order-none">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
