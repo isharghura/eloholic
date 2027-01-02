@@ -49,7 +49,8 @@ const OPENING_PLIES = 24
 const CLASSES: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder']
 const PHASES: Phase[] = ['opening', 'middlegame', 'endgame']
 const THEMES: (ErrorTheme | null)[] = [null, 'hung', 'threat', 'chance']
-const ERRORS = new Set<MoveClass>(['inaccuracy', 'mistake', 'miss', 'blunder'])
+/** The labels that fault a move. */
+export const ERRORS = new Set<MoveClass>(['inaccuracy', 'mistake', 'miss', 'blunder'])
 const letter = (i: number) => String.fromCharCode(97 + i)
 const at = (s: string, i: number) => s.charCodeAt(i) - 97
 

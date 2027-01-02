@@ -36,6 +36,17 @@ describe('the move that decided a loss', () => {
     expect(decidingMove(moves([0.5, 0.2, 0.05, 0.02]))?.san).toBe('m1')
   })
 
+  it("isn't one made when the game was already lost", () => {
+    expect(decidingMove(moves([0.5, 0.45, 0.37, 0.3, 0.22, 0.02]))).toBeNull()
+    // Not even when the score bounced back a little first.
+    expect(decidingMove(moves([0.5, 0.35, 0.2, 0.28, 0.02]))?.san).toBe('m1')
+  })
+
+  it('is one the review faults, not the best move in a lost position', () => {
+    expect(decidingMove(moves([0.5, 0.35, 0.3, 0], { 2: { cls: 'best' } }))?.san).toBe('m1')
+    expect(decidingMove(moves([0.5, 0.45, 0.16, 0], { 1: { cls: 'excellent' }, 2: { cls: 'best' } }))).toBeNull()
+  })
+
   it('is missing when the position went bad a little at a time', () => {
     expect(decidingMove(moves([0.5, 0.45, 0.38, 0.3, 0.22, 0.14, 0.06]))).toBeNull()
     expect(cause([0.5, 0.45, 0.38, 0.3, 0.22, 0.14, 0.06])).toMatchObject({ cause: 'misjudged', san: 'm2' })
