@@ -1,6 +1,6 @@
 import type { GameRecord, TimeClass } from '../db/db'
 import { parseClocks } from '../import/pgn'
-import { movesOf, type DigestMove, type ReviewDigest } from './digest'
+import { ERRORS, movesOf, type DigestMove, type ReviewDigest } from './digest'
 
 /**
  * "Why you lost": the move that decided each of your recent losses, and the one reason for it.
@@ -84,16 +84,22 @@ const ORDER = Object.keys(CAUSES) as LossCause[]
 const STILL_IN_IT = 0.4
 /** A move that costs this much can decide a game: what a mistake costs. */
 const DECISIVE = 0.1
-const WINNING = 0.85
+/** What the review's notes call winning and losing (STANDING in analysis/reasons.ts): about 3 pawns. */
+const WINNING = 0.75
+const LOSING = 0.25
 
 /**
- * The move that lost the game: the costliest one from the last time you were still in it.
- * Null when the position went bad a little at a time.
+ * The move that lost the game: the costliest error between the last time you were still in it and
+ * the game being lost. Null when the position went bad a little at a time. Only a move the review
+ * faults counts, and none after the game was lost: there the score can fall, or bounce, whatever you play.
  */
 export function decidingMove(moves: DigestMove[]): DigestMove | null {
   const from = Math.max(0, moves.findLastIndex((m) => m.epBefore >= STILL_IN_IT))
   let worst: DigestMove | null = null
-  for (const m of moves.slice(from)) if (!worst || cost(m) > cost(worst)) worst = m
+  for (const m of moves.slice(from)) {
+    if (ERRORS.has(m.cls) && (!worst || cost(m) > cost(worst))) worst = m
+    if (m.epAfter < LOSING) break
+  }
   return worst && cost(worst) >= DECISIVE ? worst : null
 }
 const cost = (m: DigestMove) => m.epBefore - m.epAfter
@@ -119,7 +125,7 @@ const rushed = (c: { left: number; spent: number; base: number; inc: number }) =
 
 const seconds = (s: number) => (s < 1.5 ? '1 second' : `${Math.round(s)} seconds`)
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-const standing = (ep: number) => (ep >= 0.75 ? 'winning' : ep >= 0.6 ? 'better' : ep >= STILL_IN_IT ? 'even' : ep >= 0.25 ? 'worse' : 'losing')
+const standing = (ep: number) => (ep >= WINNING ? 'winning' : ep >= 0.6 ? 'better' : ep >= STILL_IN_IT ? 'even' : ep >= LOSING ? 'worse' : 'losing')
 
 /** Why this game was lost, from your own moves in it. Null without any. */
 export function lossOf(g: GameRecord, moves: DigestMove[], told: ReviewDigest['told']): Omit<Loss, 'gameId' | 'date' | 'opponent'> | null {
