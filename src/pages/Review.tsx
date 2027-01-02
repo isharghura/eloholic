@@ -6,9 +6,9 @@ import { parseGame, reviewFraction, reviewGame, secondLook, terminalEval, type R
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
 import type { MoveReview } from '../analysis/types'
-import { freshNotes } from '../analysis/coach'
+import { freshNotes, pointArrows } from '../analysis/coach'
 import { redoDepth } from '../analysis/fixStaleReview'
-import { AUTOPLAY_MS, DRILL_CLASSES, LINE_MOVES, LINE_WAIT_MS, RETRY_STOP_CLASSES, isStop, leftGame, mendLine, replyToBadMove, retryVerdict, withoutAnswer } from '../analysis/guided'
+import { DRILL_CLASSES, LINE_MOVES, LINE_WAIT_MS, RETRY_STOP_CLASSES, isStop, isBadMoveOfYours, leftGame, mendLine, moveMs, replyToBadMove, retryVerdict, withoutAnswer } from '../analysis/guided'
 import { playedLike } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
@@ -56,7 +56,7 @@ import { track } from '../lib/analytics'
 import { useSeen } from '../lib/seen'
 import { useBatch } from '../analysis/batch'
 import { isFriendGame } from '../import/owner'
-import { useSettings } from '../settings'
+import { usePace, useSettings } from '../settings'
 import { playSound, soundForSan } from '../theme/sound'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
@@ -150,6 +150,9 @@ function mistakesIn(moves: MoveReview[], color: 'w' | 'b' | null): number[] {
 
 function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: AnalysisRecord | null }) {
   const settings = useSettings()
+  const pace = usePace()
+  const gameMs = moveMs(pace, settings.animationMs)
+  const unseenMs = moveMs(pace, settings.animationMs, true)
   const navigate = useNavigate()
   const parsed = useMemo(() => parseGame(game.pgn), [game.pgn])
   const clocks = useMemo(() => parseClocks(game.pgn), [game.pgn])
@@ -517,9 +520,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       setPly(next)
       playSound(soundForSan(parsed.moves[next - 1].san))
       if (isStop(reviews, next, myColor)) setWalk({ playing: false, stop: next, done: false })
-    }, AUTOPLAY_MS)
+    }, gameMs)
     return () => clearTimeout(t)
-  }, [walk, ply, n, reviews, parsed.moves, myColor])
+  }, [walk, ply, n, reviews, parsed.moves, myColor, gameMs])
 
   /** Put a finished full review in place of the quick one, before going through its moves. Returns the moves to go through. */
   const takeRefined = () => {
@@ -595,9 +598,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       setPly(mistakeIn)
       playSound(soundForSan(parsed.moves[mistakeIn - 1].san))
       setMistakeIn(null)
-    }, AUTOPLAY_MS)
+    }, unseenMs)
     return () => clearTimeout(t)
-  }, [mistakeIn, ply, variation, retry, parsed.moves])
+  }, [mistakeIn, ply, variation, retry, parsed.moves, unseenMs])
   const startDrill = () => {
     const moves = takeRefined() ?? []
     const queue = mistakesIn(moves, myColor)
@@ -644,7 +647,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const mended = mendLine(variation.moves.map((m) => m.uci), varReviews, Math.max(from, variation.idx), max)
     if (mended) setVariation({ ...variation, moves: playOut(parsed.fens[variation.basePly], mended) })
   }, [variation, varReviews, parsed])
-  // The line plays on at the guided review's pace, and stops at its end or when you step yourself.
+  // The line plays on by itself, and stops at its end or when you step yourself.
   // An engine's line waits a little for its next move to be rated, so a move that gets mended
   // isn't played first.
   const nextRated = !variation?.engine || !savedAnalysis || !!varReviews[variation.idx]
@@ -654,9 +657,9 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       setVariation({ ...variation, idx: variation.idx + 1 })
       if (variation.idx + 1 >= variation.moves.length) setLinePlaying(false)
       playSound(soundForSan(variation.moves[variation.idx].san))
-    }, nextRated ? AUTOPLAY_MS : LINE_WAIT_MS)
+    }, nextRated ? unseenMs : LINE_WAIT_MS)
     return () => clearTimeout(t)
-  }, [linePlaying, variation, nextRated])
+  }, [linePlaying, variation, nextRated, unseenMs])
   const lineAtEnd = !!variation && variation.idx >= variation.moves.length
   const lineState = variation && variation.moves.length > 1 ? { playing: linePlaying && !lineAtEnd, atEnd: lineAtEnd } : undefined
   const toggleLine = () => {
@@ -755,6 +758,16 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     const r = parseUci(punishing)
     shapes.push({ orig: r.from as Key, dest: r.to as Key, brush: 'reply' })
   }
+  // What the game's own move threatens, protects or looks at. Your bad moves have the reply's arrow
+  // instead. Not in a retry, where the opponent's threat would be a hint, and not while the review
+  // rushes through the game: an arrow would be gone before it's read.
+  const point = useMemo(() => {
+    const [before, after] = [positions[ply - 1], positions[ply]]
+    return mainReview && before && after ? pointArrows(mainReview, before, after, reviews?.[ply - 2]) : []
+  }, [mainReview, positions, reviews, ply])
+  const rushing = !!walk?.playing && pace === 'fast'
+  if (settings.showPointArrow && !retry && mistakeIn === null && !rushing && !isBadMoveOfYours(mainReview, myColor))
+    for (const [from, to] of point) shapes.push({ orig: from, dest: to, brush: 'point' })
   // The live engine draws the best move; before it has one, the eval the line's last move was graded with.
   const arrowSource = live.lines[0]?.pv?.[0] ? live.lines : (lineEval?.lines ?? [])
   // A try being graded waits for its verdict, which has an arrow of its own if it falls short.

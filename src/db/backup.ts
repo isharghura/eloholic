@@ -10,7 +10,7 @@ import { exportData, importData, type BackupData } from './db'
  */
 
 /** Settings that stay behind: the lichess token is a secret, the rest fit one device or one address. */
-const LEFT_OUT = ['lichessToken', 'threads', 'hash', 'reminders'] as const
+const LEFT_OUT = ['lichessToken', 'threads', 'hash', 'pace', 'reminders'] as const
 type Carried = Omit<Settings, (typeof LEFT_OUT)[number]>
 
 /** Backups made before they said which version their settings are from. */

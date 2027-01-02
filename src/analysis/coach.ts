@@ -3,10 +3,13 @@ import type { PositionEval } from '../engine/types'
 import { PIECE_NAME, PIECE_VALUE, moveToUci, parseUci, standardCastling, uciLineToSan } from '../lib/chess'
 import { openingName } from '../openings/book'
 import {
+  type Arrow,
   captureDoes,
   describeSwap,
+  forkIdea,
   forkInLine,
   hangingPiece,
+  type Idea,
   type LineOutcome,
   ideaOf,
   materialReason,
@@ -75,23 +78,30 @@ function bestWas(c: CoachInput, wins?: string): string {
   // Both may take back: then that isn't what sets the best move apart, and nothing is won by it.
   if (c.bestTakesBack) return ` Best was ${c.bestSan}${c.takesBack ? '' : `, which takes back the ${c.bestTakesBack}`}.`
   const played = c.bestUci && !wins ? moveOf(c) : null
-  const idea = wins ? `wins ${wins}` : played ? ideaOf(c.fenBefore, c.bestUci!, played, c.bestPv, c.replyPv) : null
+  const idea = wins ? `wins ${wins}` : played ? ideaOf(c.fenBefore, c.bestUci!, played, c.bestPv, c.replyPv)?.says : null
   return ` Best was ${c.bestSan}${idea ? `, which ${idea}` : ''}.`
 }
 
-/** What a good move does: "Nf3 develops the knight." Null when nothing simple stands out. */
-function whatItDoes(c: CoachInput): string | null {
+/** What a played move does: "develops the knight". Null when nothing simple stands out. */
+function whatItDoes(c: CoachInput): Idea | null {
   const played = c.replyPv ? moveOf(c) : null
   if (!played) return null
-  const does =
-    agreed(c, ({ reply }) => captureDoes(c.fenBefore, [played, ...reply], !!c.takesBack)) ??
-    agreed(c, ({ reply }) => {
-      const line = [played, ...reply]
-      const fork = winsInLine(c.fenBefore, line, c.color) ? forkInLine(c.fenBefore, line) : null
-      return fork && `forks ${fork}`
-    }) ??
-    ideaOf(c.fenBefore, played, null, [played, ...c.replyPv!])
-  return does ? `${c.san} ${does}.` : null
+  // What a capture does is on its own square: nothing to draw.
+  const takes = agreed(c, ({ reply }) => captureDoes(c.fenBefore, [played, ...reply], !!c.takesBack))
+  if (takes) return { says: takes, arrows: [] }
+  const forks = (reply: string[]) => {
+    const line = [played, ...reply]
+    return winsInLine(c.fenBefore, line, c.color) ? forkIdea(c.fenBefore, line) : null
+  }
+  const fork = agreed(c, ({ reply }) => forks(reply)?.says ?? null)
+  if (fork) return { says: `forks ${fork}`, arrows: forks(c.replyPv!)!.arrows }
+  return ideaOf(c.fenBefore, played, null, [played, ...c.replyPv!])
+}
+
+/** The same as a note: "Nf3 develops the knight." */
+function doesNote(c: CoachInput): string | null {
+  const does = whatItDoes(c)
+  return does && `${c.san} ${does.says}.`
 }
 
 /**
@@ -122,9 +132,9 @@ export function coachText(c: CoachInput): string {
     }
     case 'best':
       if (c.mateAfter && c.mateAfter > 0) return `${c.san} is best: mate in ${c.mateAfter}.`
-      return whatItDoes(c) ?? `${c.san} is the best move.`
+      return doesNote(c) ?? `${c.san} is the best move.`
     case 'excellent':
-      return whatItDoes(c) ?? `${c.san} is excellent.`
+      return doesNote(c) ?? `${c.san} is excellent.`
     case 'good':
       if (c.mateBefore !== undefined && c.mateBefore > 0)
         return `${c.san} is good, but there was mate in ${c.mateBefore}.${better()}`
@@ -214,6 +224,15 @@ const NOTHING: SecondLook = { best: [], reply: [] }
  */
 export function noteFor(m: MoveReview, before: PositionEval, after: PositionEval, prev?: MoveReview): string {
   return coachText({ ...inputFor(m, before, after, prev), look: m.look ?? NOTHING })
+}
+
+/**
+ * Arrows for the point of a move that was played: what it threatens, forks, protects or looks at.
+ * They come from the findings the notes are written from, so the board never claims more than a
+ * note would.
+ */
+export function pointArrows(m: MoveReview, before: PositionEval, after: PositionEval, prev?: MoveReview): Arrow[] {
+  return whatItDoes({ ...inputFor(m, before, after, prev), look: m.look ?? NOTHING })?.arrows ?? []
 }
 
 /** Whether a second look could let the note say more than it does. */

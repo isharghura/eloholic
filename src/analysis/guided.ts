@@ -1,4 +1,5 @@
 import type { PositionEval } from '../engine/types'
+import type { Pace } from '../settings'
 import type { MoveClass, MoveReview } from './types'
 
 /** Moves the guided review stops on. */
@@ -9,7 +10,18 @@ export const RETRY_STOP_CLASSES = new Set<MoveClass>(['inaccuracy', 'mistake', '
 export const DRILL_CLASSES = new Set<MoveClass>(['mistake', 'miss', 'blunder'])
 
 /** Time each move stays on the board while the guided review plays the game. */
-export const AUTOPLAY_MS = 600
+const PACE_MS: Record<Pace, number> = { slow: 1000, normal: 600, fast: 300 }
+/** The time a piece rests before the next one moves, however slow its slide is set to be. */
+const REST_MS = 100
+
+/**
+ * How long each move stays on the board. Moves you haven't seen, an engine's line or a mistake
+ * before its retry, are never rushed: Fast is for skipping through what you already played.
+ */
+export function moveMs(pace: Pace, animationMs: number, unseen = false): number {
+  return Math.max(PACE_MS[pace], unseen ? PACE_MS.normal : 0, animationMs + REST_MS)
+}
+
 /** The longest a line being played waits for its next move to be rated. */
 export const LINE_WAIT_MS = 3000
 /** How many moves of an engine's line go on the board. */
@@ -30,12 +42,17 @@ export function nextStop(reviews: readonly MoveReview[], ply: number, color: 'w'
   return null
 }
 
+/** An inaccuracy or worse of the user's, or of either side when we don't know which was the user. */
+export function isBadMoveOfYours(review: MoveReview | undefined, color: 'w' | 'b' | null): boolean {
+  return !!review && RETRY_STOP_CLASSES.has(review.cls) && (color === null || review.color === color)
+}
+
 /**
  * The opponent's best reply to a bad move (UCI), which shows what was wrong with it. Only for the
  * user's own moves: after the opponent's, the reply is the user's next move, still theirs to find.
  */
 export function replyToBadMove(review: MoveReview | undefined, after: PositionEval | undefined, color: 'w' | 'b' | null): string | undefined {
-  if (!review || !RETRY_STOP_CLASSES.has(review.cls) || (color !== null && review.color !== color)) return undefined
+  if (!isBadMoveOfYours(review, color)) return undefined
   // The engine has no move to give once the game is over.
   return after?.lines[0]?.move || undefined
 }

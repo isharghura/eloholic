@@ -4,6 +4,7 @@ import { useBatch } from '../analysis/batch'
 import { db, type AnalysisRecord, type GameRecord } from '../db/db'
 import { getPool } from '../engine/pool'
 import { useImport } from '../import/importStore'
+import { isHandheld } from '../lib/device'
 import { accountKey, useSettings } from '../settings'
 import { generatePuzzles } from './generate'
 
@@ -97,7 +98,7 @@ async function recentGameIds(limit: number): Promise<string[]> {
 }
 
 /** Phones review only your 5 newest games in the background, to spare the battery. */
-const recentLimit = () => (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 5 : 20)
+const recentLimit = () => (isHandheld() ? 5 : 20)
 
 /** Look for puzzles in your newest games now (20, or 5 on phones), reviewing any that need it first. */
 export async function findRecentPuzzles() {

@@ -4,14 +4,14 @@ import { mergeSettings, settingsToCarry } from './backup'
 
 const me = { platform: 'chesscom', username: 'me' } as const
 const friend = { platform: 'lichess', username: 'friend' } as const
-const old: Settings = { ...DEFAULT_SETTINGS, accounts: [me], friends: [friend], uiTheme: 'light', boardTheme: 'green', puzzleRating: 1730, lichessToken: 'lip_secret', threads: 3, reminders: true }
+const old: Settings = { ...DEFAULT_SETTINGS, accounts: [me], friends: [friend], uiTheme: 'light', boardTheme: 'green', puzzleRating: 1730, lichessToken: 'lip_secret', threads: 3, pace: 'slow', reminders: true }
 
 describe('settings in a backup', () => {
   it('leave out the lichess token and what fits one device', () => {
     const carried = settingsToCarry(old) as Record<string, unknown>
     expect(carried.accounts).toEqual([me])
     expect(carried.puzzleRating).toBe(1730)
-    for (const key of ['lichessToken', 'threads', 'hash', 'reminders']) expect(carried).not.toHaveProperty(key)
+    for (const key of ['lichessToken', 'threads', 'hash', 'pace', 'reminders']) expect(carried).not.toHaveProperty(key)
     expect(JSON.stringify(carried)).not.toContain('lip_secret')
   })
 
