@@ -3,11 +3,15 @@ import { persist } from 'zustand/middleware'
 import type { EngineFlavor } from './engine/types'
 import type { Platform } from './db/db'
 import type { MaiaModel } from './maia/models'
+import { isHandheld } from './lib/device'
 
 export interface Account {
   platform: Exclude<Platform, 'pgn'>
   username: string
 }
+
+/** How fast a review plays through the game. */
+export type Pace = 'slow' | 'normal' | 'fast'
 
 export interface Settings {
   accounts: Account[]
@@ -29,6 +33,8 @@ export interface Settings {
   pieceSet: string
   coordinates: boolean
   animationMs: number
+  /** Null until one is chosen: then it goes by the device (see usePace). */
+  pace: Pace | null
   uiTheme: 'dark' | 'light'
   /** Move and game sounds. */
   sound: boolean
@@ -41,6 +47,8 @@ export interface Settings {
   showBestArrow: boolean
   /** In a review, a red arrow for the opponent's best reply to a bad move of yours. */
   showReplyArrow: boolean
+  /** In a review, an orange arrow for what a move of the game threatens, protects or looks at. */
+  showPointArrow: boolean
   importLimit: number
   /** Optional lichess personal API token (no scopes needed), kept in this browser only. */
   lichessToken: string
@@ -82,11 +90,13 @@ export const DEFAULT_SETTINGS: Settings = {
   pieceSet: 'cburnett',
   coordinates: true,
   animationMs: 200,
+  pace: null,
   uiTheme: 'dark',
   sound: true,
   volume: 0.7,
   showBestArrow: true,
   showReplyArrow: true,
+  showPointArrow: true,
   importLimit: 2000,
   lichessToken: '',
   puzzleRating: 1500,
@@ -164,6 +174,9 @@ export const useSettings = create<SettingsStore>()(
     },
   ),
 )
+
+/** The chosen speed, or the device's own: a phone plays a review quickly, a computer leaves time to read the board. */
+export const usePace = (): Pace => useSettings((s) => s.pace) ?? (isHandheld() ? 'fast' : 'normal')
 
 export const accountKey = (a: Account) => `${a.platform}:${a.username}`
 

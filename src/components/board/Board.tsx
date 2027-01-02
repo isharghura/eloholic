@@ -30,9 +30,10 @@ export interface BoardProps {
 const BRUSHES = {
   best: { key: 'best', color: '#4a9fd8', opacity: 0.8, lineWidth: 12 },
   alt: { key: 'alt', color: '#4a9fd8', opacity: 0.45, lineWidth: 9 },
-  played: { key: 'played', color: '#e6912c', opacity: 0.7, lineWidth: 10 },
   good: { key: 'good', color: '#76a03a', opacity: 0.8, lineWidth: 12 },
   human: { key: 'human', color: '#9b6fd6', opacity: 0.85, lineWidth: 11 },
+  /** What the move just played threatens or looks at. */
+  point: { key: 'point', color: '#f58a07', opacity: 1, lineWidth: 12 },
   /** The reply that punishes a bad move. */
   reply: { key: 'reply', color: '#d64541', opacity: 0.9, lineWidth: 11 },
 }

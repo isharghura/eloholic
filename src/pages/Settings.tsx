@@ -9,7 +9,7 @@ import { useImport } from '../import/importStore'
 import { playSound } from '../theme/sound'
 import { ownerKey } from '../import/owner'
 import { BOARD_THEMES, PIECE_SETS, boardSvg } from '../theme/boards'
-import { DEFAULT_DEPTH, DEFAULT_SETTINGS, LIVE_EXTRA_DEPTH, accountKey, otherPlatform, siteName, useSettings, type Account } from '../settings'
+import { DEFAULT_DEPTH, DEFAULT_SETTINGS, LIVE_EXTRA_DEPTH, accountKey, otherPlatform, siteName, usePace, useSettings, type Account, type Pace } from '../settings'
 import { AccountForm } from '../components/AccountForm'
 import { PhoneTopBar } from '../components/PhoneBars'
 import { Select } from '../components/Select'
@@ -18,7 +18,7 @@ import { SupportLine } from '../components/SupportLine'
 import { useSection, useSectionBack } from '../lib/section'
 import { USAGE_COUNTS, setUsageCountsOff, track, usageCountsOff } from '../lib/analytics'
 import { disableReminders, enableReminders, remindersSupported } from '../lib/reminders'
-import { Plus } from 'lucide-react'
+import { Footprints, Plus, Rabbit, Turtle } from 'lucide-react'
 import { deleteMaiaModels, isMaiaCached, useMaiaStatus } from '../maia/client'
 import { MAIA_MODELS, type MaiaModel } from '../maia/models'
 
@@ -27,6 +27,12 @@ const DEPTHS = [
   { depth: 16, label: 'Balanced', note: 'Recommended' },
   { depth: 20, label: 'Deep', note: 'Reviews take about 4× as long' },
   { depth: 24, label: 'Max', note: 'Reviews take over 10× as long; best with the full engine' },
+]
+
+const PACES: { pace: Pace; label: string; icon: typeof Turtle }[] = [
+  { pace: 'slow', label: 'Slow', icon: Turtle },
+  { pace: 'normal', label: 'Normal', icon: Footprints },
+  { pace: 'fast', label: 'Fast', icon: Rabbit },
 ]
 
 const LABELS = { accounts: 'Accounts', review: 'Review', look: 'Look and sound', reminders: 'Reminders', data: 'Data', advanced: 'Advanced' }
@@ -87,6 +93,7 @@ function Choice(props: { name: string; on: boolean; onClick: () => void; childre
 
 export default function SettingsPage() {
   const s = useSettings()
+  const pace = usePace()
   const section = useSection() as SectionId | null
   const back = useSectionBack()
   const { hash } = useLocation()
@@ -142,6 +149,20 @@ export default function SettingsPage() {
             ))}
           </div>
         </Row>
+        <Row label="Playback speed" note="How fast a review plays through your game. Until you choose, it's fast on a phone and normal on a computer.">
+          <div className="flex flex-wrap items-center gap-1">
+            {PACES.map(({ pace: p, label, icon: Icon }) => (
+              <button
+                key={p}
+                onClick={() => s.set({ pace: p })}
+                aria-pressed={pace === p}
+                className={`btn px-2.5 ${pace === p ? 'bg-accent text-accent-ink' : 'bg-black/5 dark:bg-white/5'}`}
+              >
+                <Icon size={18} aria-hidden /> {label}
+              </button>
+            ))}
+          </div>
+        </Row>
         <Row label="Human moves (Maia)" note="Show what players of a given rating would play here, under the engine lines">
           <input type="checkbox" checked={s.humanMoves} onChange={(e) => s.set({ humanMoves: e.target.checked })} />
         </Row>
@@ -185,6 +206,9 @@ export default function SettingsPage() {
         </Row>
         <Row label="Reply arrows" note="In a review, a red arrow shows the best reply to your bad moves.">
           <input type="checkbox" checked={s.showReplyArrow} onChange={(e) => s.set({ showReplyArrow: e.target.checked })} />
+        </Row>
+        <Row label="Idea arrows" note="In a review, an orange arrow shows what a move threatens, protects or looks at.">
+          <input type="checkbox" checked={s.showPointArrow} onChange={(e) => s.set({ showPointArrow: e.target.checked })} />
         </Row>
         <Row label="Animation speed">
           <Select value={s.animationMs} onChange={(e) => s.set({ animationMs: Number(e.target.value) })}>

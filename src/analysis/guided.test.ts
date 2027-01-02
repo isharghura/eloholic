@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isStop, leftGame, mendLine, nextStop, replyToBadMove, retryVerdict, whyBest, withoutAnswer } from './guided'
+import { isStop, leftGame, mendLine, moveMs, nextStop, replyToBadMove, retryVerdict, whyBest, withoutAnswer } from './guided'
 import type { MoveClass, MoveReview } from './types'
 
 const moves = (classes: MoveClass[]): MoveReview[] =>
@@ -28,6 +28,23 @@ describe('guided review stops', () => {
     expect(isStop(game, 3, 'w')).toBe(false)
     expect(isStop(game, 0, 'w')).toBe(false)
     expect(isStop(game, 99, 'w')).toBe(false)
+  })
+})
+
+describe('how long a move stays on the board', () => {
+  it('goes by the speed chosen', () => {
+    expect(moveMs('slow', 200)).toBe(1000)
+    expect(moveMs('normal', 200)).toBe(600)
+    expect(moveMs('fast', 200)).toBe(300)
+  })
+
+  it('is never rushed for a move you haven’t seen', () => {
+    expect(moveMs('fast', 200, true)).toBe(600)
+    expect(moveMs('slow', 200, true)).toBe(1000)
+  })
+
+  it('leaves a slow slide time to finish', () => {
+    expect(moveMs('fast', 320)).toBe(420)
   })
 })
 

@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { PositionEval } from '../engine/types'
 import { errorTheme } from '../stats/errorTheme'
-import { NOTES_VERSION, coachText, freshNotes, lookFrom, noteFor, wantsLook, type CoachInput } from './coach'
+import { NOTES_VERSION, coachText, freshNotes, lookFrom, noteFor, pointArrows, wantsLook, type CoachInput } from './coach'
 import { withoutAnswer } from './guided'
 import type { MoveClass, MoveReview, SecondLook } from './types'
 
@@ -373,5 +373,60 @@ describe('notes in a saved review', () => {
     )
     const positions = [evalOf(['e4d5', 'c6d5', 'c3d5'], 90), evalOf(['c6d5', 'c3d5'], 90), evalOf(['c3d5'], 90)]
     expect(freshNotes({ positions, moves }).moves[1].coach).toBe('cxd5 takes back the pawn.')
+  })
+})
+
+describe('arrows for the point of a move', () => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+  /** The arrows for a move of a game, from the line the engine gives after it, as "g7a1". */
+  const arrows = (fen: string, played: string, cls: MoveClass = 'best', look = true) => {
+    const chess = new Chess(fen)
+    const m = chess.move(played.split(' ')[0])
+    const pv = line(fen, played)
+    const ev = (lines: string[]): PositionEval => ({ depth: 16, source: 'engine', lines: [{ move: lines[0] ?? '', pv: lines, cp: 0 }] })
+    const review = {
+      ply: 1, san: m.san, uci: pv[0], color: m.color, fenBefore: fen, fenAfter: chess.fen(), cls, epBefore: 0.5, epAfter: 0.5, accuracy: 100, coach: '', bestUci: pv[0],
+      look: look ? { best: pv, reply: pv.slice(1) } : undefined,
+    } as MoveReview
+    return pointArrows(review, ev(pv), ev(pv.slice(1))).map((a) => a.join(''))
+  }
+
+  it('point at what it threatens', () => {
+    expect(arrows('6k1/5ppp/8/2n5/8/8/3P1PPP/6K1 w - - 0 30', 'd4 Nd7 h3 h6')).toEqual(['d4c5'])
+    // The knight steps out of the way: it's the rook behind it that hits the queen.
+    expect(arrows('6k1/5ppp/3q4/8/3N4/8/5PPP/3R2K1 w - - 0 30', 'Nb3 Qe7 h3 h6')).toEqual(['d1d6'])
+  })
+
+  it('point at the mate it threatens', () => {
+    expect(arrows('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 30', 'Re1 h6 h3 Kh7')).toEqual(['e1e8'])
+  })
+
+  it('leave out a threat the engine shows to be empty', () => {
+    const fen = '6k1/5ppp/8/2n5/8/8/3P1PPP/6K1 w - - 0 30'
+    expect(arrows(fen, 'd4 h6 h3 g6')).toEqual([])
+    expect(arrows(fen, 'd4 h6 dxc5 g6')).toEqual(['d4c5'])
+  })
+
+  it('point at both pieces of a fork, once a second search agrees', () => {
+    const fen = 'r3k3/ppp2ppp/8/3N4/8/8/5PPP/6K1 w q - 0 20'
+    expect(arrows(fen, 'Nxc7+ Kd7 Nxa8 h6')).toEqual([]) // it also takes a pawn, and that comes first
+    const free = 'r3k3/pp3ppp/8/3N4/8/8/5PPP/6K1 w q - 0 20'
+    expect(arrows(free, 'Nc7+ Kd7 Nxa8 h6').sort()).toEqual(['c7a8', 'c7e8'])
+    expect(arrows(free, 'Nc7+ Kd7 Nxa8 h6', 'best', false)).toEqual([])
+  })
+
+  it('point at a piece it protects', () => {
+    expect(arrows('rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2', 'Nc6 Bb5 a6 Ba4')).toEqual(['c6e5'])
+  })
+
+  it('point where a bishop or knight looks when it comes out, book moves included', () => {
+    expect(arrows('rnbqkbnr/pppppp1p/6p1/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2', 'Bg7 Nc3 d6 Nf3', 'book')).toEqual(['g7a1'])
+    expect(arrows(START, 'Nf3 d5 d4 Nf6', 'book')).toEqual(['f3e5'])
+    expect(arrows('rnbqkb1r/pppp1ppp/4pn2/8/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4', 'Bg5 h6 Bh4 Be7')).toEqual(['g5f6'])
+  })
+
+  it('are missing when a move has no simple point', () => {
+    expect(arrows('6k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 30', 'h3 h6 g3 g6')).toEqual([])
+    expect(arrows('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 4 5', 'O-O a6 h3 h6')).toEqual([])
   })
 })
