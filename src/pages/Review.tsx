@@ -5,11 +5,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { parseGame, reviewFraction, reviewGame, secondLook, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
 import { whiteWin } from '../analysis/winChance'
-import type { MoveReview, ReviewSummary as Summary } from '../analysis/types'
+import type { MoveReview } from '../analysis/types'
 import { freshNotes } from '../analysis/coach'
 import { redoDepth } from '../analysis/fixStaleReview'
 import { AUTOPLAY_MS, DRILL_CLASSES, LINE_MOVES, LINE_WAIT_MS, RETRY_STOP_CLASSES, isStop, leftGame, mendLine, replyToBadMove, retryVerdict, withoutAnswer } from '../analysis/guided'
-import { formatGameRating, playedLike } from '../analysis/accuracy'
+import { playedLike } from '../analysis/accuracy'
 import { GuidedActions, GuidedBody, GuidedPanel, type GuideView } from '../components/GuidedPanel'
 import { Board, type Promotion } from '../components/board/Board'
 import { BoardScreen } from '../components/BoardScreen'
@@ -43,7 +43,7 @@ import { getFullPool, getPool, releaseFullPool } from '../engine/pool'
 import type { PositionEval } from '../engine/types'
 import { parseClocks } from '../import/pgn'
 import { capturedPieces, colorName, legalDests, materialBalance, moveToUci, parseUci, uciLineToSan } from '../lib/chess'
-import { formatEval, pct } from '../lib/format'
+import { formatEval } from '../lib/format'
 import { scrollBehavior } from '../lib/motion'
 import { useHoldScroll } from '../lib/holdScroll'
 import { scroller } from '../lib/scroll'
@@ -1100,8 +1100,6 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     // The engine's lines stay where they are, to follow one from move to move.
     if (panel.current && !phoneSheet) panel.current.scrollTop = 0
   }, [fen, guideKind, phoneSummary, phoneSheet])
-  // The summary beside the board has both players' accuracy and rating, so the bars leave them out.
-  const barSummary = tab === 'review' && ply === 0 && !variation && !guidePanel ? undefined : summary
 
   const whiteWins = useMemo(() => positions.map(whiteWin), [positions])
   // The positions up to the shown one, side line included: for the opening it's in and the pieces captured.
@@ -1346,8 +1344,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                   <div className="mt-auto space-y-1.5">
                     {phoneMoves}
                     {phoneEngine}
-                    <PlayerBar narrow game={game} color={topPlayer} {...materialOf(topPlayer)} clock={clockAt(topPlayer)} summary={barSummary} />
-                    <PlayerBar narrow game={game} color={bottomPlayer} {...materialOf(bottomPlayer)} clock={clockAt(bottomPlayer)} summary={barSummary} />
+                    <PlayerBar narrow game={game} color={topPlayer} {...materialOf(topPlayer)} clock={clockAt(topPlayer)} />
+                    <PlayerBar narrow game={game} color={bottomPlayer} {...materialOf(bottomPlayer)} clock={clockAt(bottomPlayer)} />
                   </div>
                 </div>
               )}
@@ -1369,14 +1367,14 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         ref={boardColumn}
         className={`mx-auto w-full min-w-0 max-w-3xl touch-pan-y touch-pinch-zoom lg:max-w-none ${phoneSummary ? 'max-lg:hidden' : ''}`}
       >
-        <PlayerBar game={game} color={topPlayer} {...materialOf(topPlayer)} clock={clockAt(topPlayer)} summary={barSummary} />
+        <PlayerBar game={game} color={topPlayer} {...materialOf(topPlayer)} clock={clockAt(topPlayer)} />
         <div className="mx-auto my-1.5 flex max-w-(--phone-board) gap-[3px] sm:gap-2 lg:max-w-none">
           <div className="flex">
             <EvalBar score={barScore} orientation={orientation} />
           </div>
           <div className="min-w-0 flex-1">{board}</div>
         </div>
-        <PlayerBar game={game} color={bottomPlayer} {...materialOf(bottomPlayer)} clock={clockAt(bottomPlayer)} summary={barSummary} />
+        <PlayerBar game={game} color={bottomPlayer} {...materialOf(bottomPlayer)} clock={clockAt(bottomPlayer)} />
         <div className="mt-1 lg:hidden">{phoneMoves}</div>
         {/* Phones have these in the footer, or swipe the board; the rest is in the ⋯ menu. */}
         <div className="mt-3 hidden items-center justify-center gap-2 lg:flex">
@@ -1524,7 +1522,7 @@ function formatClock(s: number) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}${tenths}`
 }
 
-/** `narrow`: beside the board on a sideways phone, with no room for the game rating. */
+/** `narrow`: beside the board on a sideways phone, where the captured pieces stay under the name. */
 function PlayerBar(props: {
   game: GameRecord
   color: 'w' | 'b'
@@ -1532,15 +1530,11 @@ function PlayerBar(props: {
   captured: PieceSymbol[]
   lead: number
   clock: number | null
-  summary?: Summary
   narrow?: boolean
 }) {
   const side = colorName(props.color)
   const p = props.game[side]
   const isUser = props.game.userColor === side
-  const accuracy = props.summary?.accuracy[side]
-  // Only with a listed rating: without one it's a range too wide for this bar (the summary has it).
-  const rating = props.summary && p.rating ? playedLike(props.summary, side, p.rating) : null
   const profile = usePlayerProfile(playerPlatform(props.game, side), p.name)
   const inline = !props.narrow
   return (
@@ -1553,12 +1547,6 @@ function PlayerBar(props: {
             <span className={`truncate font-semibold ${isUser ? 'text-accent' : ''}`}>{p.name}</span>
             <PlayerFlag profile={profile} className="h-3.5 w-[21px]" />
             {p.rating && <span className="text-muted">({p.rating})</span>}
-            {accuracy != null && <span className={`chip shrink-0 bg-black/5 dark:bg-white/10 ${inline ? 'max-sm:py-0 max-sm:leading-3.5' : 'py-0 leading-3.5'}`}>{pct(accuracy)}%</span>}
-            {rating && !props.narrow && (
-              <span className="chip hidden shrink-0 bg-black/5 whitespace-nowrap sm:inline-flex dark:bg-white/10" title="Game rating: the rating this game was played like">
-                plays {formatGameRating(rating)}
-              </span>
-            )}
           </div>
           <CapturedPieces pieces={props.captured} lead={props.lead} className={`h-3 ${inline ? 'sm:h-4' : ''}`} />
         </div>
