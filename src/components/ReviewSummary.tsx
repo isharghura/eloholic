@@ -3,6 +3,7 @@ import { formatGameRating, phaseAccuracy, phaseGrade, playedLike } from '../anal
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { CLASS_ORDER, type MoveClass, type MoveReview, type ReviewSummary as Summary } from '../analysis/types'
 import type { GameRecord, Player } from '../db/db'
+import type { PositionEval } from '../engine/types'
 import { PHASES, type Phase } from '../lib/chess'
 import { formatDate, formatTime } from '../lib/format'
 import { ClassIcon } from './ClassIcon'
@@ -23,11 +24,13 @@ export function ReviewSummary(props: {
   game: GameRecord
   summary: Summary
   moves: MoveReview[]
+  /** The evaluation of every position, for the accuracy in each phase. */
+  positions: PositionEval[]
   onKeyMoment: (ply: number) => void
 }) {
-  const { summary, game, moves } = props
+  const { summary, game, moves, positions } = props
   const [open, setOpen] = useState(false)
-  const phases = useMemo(() => ({ w: phaseAccuracy(moves, 'w'), b: phaseAccuracy(moves, 'b') }), [moves])
+  const phases = useMemo(() => ({ w: phaseAccuracy(positions, moves, 'w'), b: phaseAccuracy(positions, moves, 'b') }), [positions, moves])
 
   const myColor = game.userColor === 'white' ? 'w' : game.userColor === 'black' ? 'b' : null
   const loss = useMemo(() => {

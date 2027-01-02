@@ -1,4 +1,5 @@
 import type { MoveClass, MoveReview, ReviewSummary } from '../analysis/types'
+import { moveScores } from '../analysis/accuracy'
 import { offersAtLeast } from '../analysis/sacrifice'
 import { winPercent } from '../analysis/winChance'
 import type { AnalysisRecord } from '../db/db'
@@ -29,6 +30,11 @@ export interface ReviewDigest {
   epBefore: Float64Array
   epAfter: Float64Array
   moveAccuracy: Float64Array
+  /**
+   * What each move adds to the game's accuracy (moveScores), NaN when it doesn't count. Missing
+   * from a digest that a tab still on an older version saved.
+   */
+  moveScore?: Float64Array
   /** Plies that gave up material and kept the evaluation. */
   sacrifices: number[]
   /** What the coach note says about each error, when it names a reason: "hangs the knight on f6". */
@@ -42,7 +48,7 @@ export interface ReviewDigest {
 }
 
 /** Raise this when a rule below changes, and saved digests are rebuilt. */
-export const DIGEST_VERSION = 2
+export const DIGEST_VERSION = 3
 /** Far enough for the opening report's check after move 12. */
 const OPENING_PLIES = 24
 
@@ -71,6 +77,7 @@ export function digestOf(a: AnalysisRecord): ReviewDigest {
     epBefore: Float64Array.from(moves, (m) => m.epBefore),
     epAfter: Float64Array.from(moves, (m) => m.epAfter),
     moveAccuracy: Float64Array.from(moves, (m) => m.accuracy),
+    moveScore: Float64Array.from(moveScores(a.positions, moves), (s) => s ?? NaN),
     // Only non-captures that kept the evaluation: cheap to check, and what a sacrifice means here.
     sacrifices: moves
       .filter((m) => !m.san.includes('x') && m.epBefore - m.epAfter < 0.05 && offersAtLeast(2, m.fenBefore, m.fenAfter))
@@ -99,6 +106,8 @@ export interface DigestMove {
   epBefore: number
   epAfter: number
   accuracy: number
+  /** What the move adds to the game's accuracy. Missing when it doesn't count, and in {@link movesFrom}. */
+  score?: number
 }
 
 /** One side's moves straight from a review, as {@link movesOf} has them, and what their notes say. */
@@ -128,6 +137,7 @@ export function movesOf(d: ReviewDigest, color: 'white' | 'black'): DigestMove[]
       epBefore: d.epBefore[i],
       epAfter: d.epAfter[i],
       accuracy: d.moveAccuracy[i],
+      score: d.moveScore && !Number.isNaN(d.moveScore[i]) ? d.moveScore[i] : undefined,
     })
   }
   return out

@@ -1230,6 +1230,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       game={game}
       summary={summary}
       moves={savedAnalysis?.moves ?? []}
+      positions={positions}
       onKeyMoment={(p) => {
         goto(p)
         showBoard()
