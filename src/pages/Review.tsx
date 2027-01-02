@@ -1224,9 +1224,10 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
 
   const evalGraph = <EvalGraph whiteWin={whiteWins} moves={reviews ?? NO_REVIEWS} ply={variation ? variation.basePly : ply} onSelect={pickMove} />
   const moveList = (
-    // The key: a phone has the list ready but hidden, where it can't scroll. Opened, it starts over, at the current move.
+    // The key starts the list over, at the current move: a phone has it ready but hidden, where it can't scroll,
+    // and beside the board your own line takes some of its height.
     <MoveList
-      key={tab}
+      key={beside && lineShown ? 'line' : tab}
       sans={sans}
       reviews={reviews}
       ply={variation ? variation.basePly : ply}
