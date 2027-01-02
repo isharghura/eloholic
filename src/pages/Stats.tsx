@@ -9,7 +9,7 @@ import { SectionList } from '../components/SectionList'
 import { Select } from '../components/Select'
 import { TimeSelect } from '../components/TimeIcon'
 import { StatsOverview, WorthKnowing } from '../components/StatsOverview'
-import { WorkOnList } from '../components/WorkOn'
+import { WhyLost } from '../components/WhyLost'
 import { YourWeek } from '../components/YourWeek'
 import type { GameRecord, TimeClass } from '../db/db'
 import { useDigests, useGames } from '../db/library'
@@ -24,6 +24,7 @@ import { openingRange, RANGES, rangeStart, TIME_CLASSES } from '../stats/filters
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'losses', label: 'Why you lost' },
   { id: 'openings', label: 'Openings' },
   { id: 'mistakes', label: 'Mistakes' },
   { id: 'habits', label: 'Habits' },
@@ -31,11 +32,11 @@ const TABS = [
 
 /** Phones open on the overview, with the rest behind a list. */
 const SECTIONS = [
+  { id: 'losses', label: 'Why you lost' },
   { id: 'openings', label: 'Openings' },
   { id: 'mistakes', label: 'Mistakes' },
   { id: 'habits', label: 'Habits' },
   { id: 'week', label: 'Your week' },
-  { id: 'work', label: 'Things to work on' },
 ]
 
 const VIEWS = { opening: 'Opening', all: 'All openings', slips: 'Slips you repeat', moves: 'Your moves' }
@@ -76,8 +77,8 @@ export default function Stats() {
   const back = useSectionBack()
   const view = useOpeningsView()
   const desktop = useDesktop()
-  // On desktop the things to work on are under Mistakes, and your week is in the overview.
-  const asked = params.get('tab') === 'work' ? 'mistakes' : params.get('tab')
+  // On desktop your week is in the overview.
+  const asked = params.get('tab')
   const tab = section ?? TABS.find((t) => t.id === asked)?.id ?? 'overview'
   function selectTab(id: (typeof TABS)[number]['id']) {
     setParams(id === 'overview' ? {} : { tab: id }, { replace: true })
@@ -109,6 +110,7 @@ export default function Stats() {
       </div>
     )
 
+  const filters = tab !== 'losses'
   // What's being shown, on the button itself.
   const active = [
     account !== 'all' && accounts.find((a) => accountKey(a) === account)?.username,
@@ -121,11 +123,8 @@ export default function Stats() {
     // These two always look at your latest games, whatever the filters.
     tab === 'week' ? (
       <YourWeek alone />
-    ) : tab === 'work' ? (
-      <div className="space-y-5">
-        <WorkOnList alone />
-        <WorthKnowing games={games} o={o} mistakes={mistakes} />
-      </div>
+    ) : tab === 'losses' ? (
+      <WhyLost />
     ) : games.length === 0 ? (
       <div className="flex-1 py-10 text-center text-muted">No games match these filters.</div>
     ) : tab === 'overview' ? (
@@ -137,7 +136,11 @@ export default function Stats() {
     ) : tab === 'mistakes' ? (
       <StatsMistakes games={games} analyses={analyses} mistakes={mistakes} />
     ) : (
-      <StatsHabits games={games} analyses={analyses} o={o} />
+      <div className="space-y-5">
+        <StatsHabits games={games} analyses={analyses} o={o} />
+        {/* On desktop this is in the overview. */}
+        {!desktop && <WorthKnowing games={games} o={o} mistakes={mistakes} />}
+      </div>
     )
 
   if (section)
@@ -145,7 +148,7 @@ export default function Stats() {
       <div className="flex min-h-full flex-col">
         <PhoneTopBar
           title={view ? (view.name ?? VIEWS[view.kind]) : SECTIONS.find((s) => s.id === section)?.label}
-          note={section !== 'week' && section !== 'work' && [view && `As ${capital(view.color)}`, ...active].filter(Boolean).join(', ')}
+          note={section !== 'week' && section !== 'losses' && [view && `As ${capital(view.color)}`, ...active].filter(Boolean).join(', ')}
           onBack={back}
         />
         {/* A section can fill the rest of the screen. */}
@@ -157,12 +160,13 @@ export default function Stats() {
     <div className="mx-auto max-w-5xl px-4 py-3 max-lg:flex max-lg:min-h-full max-lg:flex-col max-lg:gap-3 short:gap-2 short:py-2 lg:space-y-4 lg:pt-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl">Stats</h1>
-        <button className="btn-ghost min-w-0" onClick={() => setFiltering(!filtering)} aria-expanded={filtering}>
+        {/* Why you lost picks its own games; the button keeps its room, so the tabs don't move. */}
+        <button className={`btn-ghost min-w-0 ${filters ? '' : 'invisible'}`} onClick={() => setFiltering(!filtering)} aria-expanded={filtering}>
           <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden />
           <span className="truncate">{active.length ? active.join(', ') : 'All games'}</span>
         </button>
       </div>
-      {filtering && (
+      {filtering && filters && (
         <div className="card flex flex-wrap items-center gap-2 p-3">
           {accounts.length > 1 && (
             <Select aria-label="Account" value={account} onChange={(e) => setAccount(e.target.value)}>

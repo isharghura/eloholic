@@ -22,7 +22,7 @@ To run a copy you've changed in Chrome, open `chrome://extensions`, turn on **De
 
 ## What it does with your data
 
-Nothing until you click. The button reads the page's address and, on chess.com, the two usernames next to the board. Clicking opens `eloholic.com/open#site=<site>&id=<game id>&players=<names>` in a new tab. Everything after the `#` stays in your browser: a browser doesn't send that part of an address when it asks for a page. Eloholic then fetches that one game from chess.com's or lichess's public API, in your browser. The game counts as yours (in your stats and Things to work on) only when one of its players is an account you've added to Eloholic.
+Nothing until you click. The button reads the page's address and, on chess.com, the two usernames next to the board. Clicking opens `eloholic.com/open#site=<site>&id=<game id>&players=<names>` in a new tab. Everything after the `#` stays in your browser: a browser doesn't send that part of an address when it asks for a page. Eloholic then fetches that one game from chess.com's or lichess's public API, in your browser. The game counts as yours (in your stats and Why you lost) only when one of its players is an account you've added to Eloholic.
 
 chess.com's API leaves out games against its bots. For those the button reads the moves from the board and puts them after the `#` too.
 

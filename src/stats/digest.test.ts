@@ -6,7 +6,7 @@ import type { AnalysisRecord } from '../db/db'
 import type { PositionEval } from '../engine/types'
 import { remember } from '../lib/remember'
 import { phaseOf } from '../lib/chess'
-import { digestOf, movesOf } from './digest'
+import { digestOf, movesFrom, movesOf, noteGist } from './digest'
 import { errorTheme } from './errorTheme'
 
 const PGN = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 Bc5 5. Bxf7+ Ke7 6. Bd5 Qe8 7. d3 Nxd5 8. exd5 Nd4 9. c3 Nf5 10. O-O h6 1-0'
@@ -41,6 +41,10 @@ describe('review digests', () => {
             accuracy: m.accuracy,
           })),
         )
+        // The review page reads the same things without a digest.
+        const direct = movesFrom(a.moves, color[0] as 'w' | 'b')
+        expect(direct.moves).toMatchObject(movesOf(d, color))
+        expect(direct.told).toEqual(d.told.filter((t) => own.some((m) => m.ply === t.ply)))
       }
       expect(d.accuracy).toEqual(a.summary.accuracy)
       expect([...d.opening]).toEqual(a.positions.slice(0, 25).map((p) => winPercent(p.lines[0])))
@@ -48,6 +52,14 @@ describe('review digests', () => {
         a.moves.filter((m) => !m.san.includes('x') && m.epBefore - m.epAfter < 0.05 && sacrificeValue(m.fenBefore, m.fenAfter) >= 2).map((m) => m.ply),
       )
     })
+})
+
+describe('the gist of a note', () => {
+  it('is its first sentence, without the move', () => {
+    expect(noteGist({ san: 'Nd4', coach: 'Nd4 hangs the knight on d4. Best was h3.' })).toBe('hangs the knight on d4')
+    expect(noteGist({ san: 'h3', coach: 'h3 misses a chance to win a rook with Bxd4.' })).toBe('misses a chance to win a rook with Bxd4')
+    expect(noteGist({ san: 'h3', coach: 'White goes from better to about equal. Best was O-O.' })).toBe('White goes from better to about equal')
+  })
 })
 
 describe('remember', () => {

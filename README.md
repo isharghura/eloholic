@@ -32,6 +32,7 @@ chess.com's Game Review is great, and you get one a day for free. lichess is fre
 - **Accuracy and an estimated game rating** for both sides, an eval graph and key moments.
 - **Human moves (Maia)**: what players at your rating actually play in each position, so you can tell a hard-to-find move from a careless one.
 - **Puzzles** from your own mistakes, with spaced repetition, and more at your level when you run out.
+- **Why you lost**: the move that decided each of your recent losses, sorted by reason, with the one that costs you the most games first.
 - **Stats**: openings, time management, where your mistakes happen, and your week at a glance.
 - **Play on from any position** in a review against a human-like bot at your level. It makes the mistakes real players make.
 - **Talk it over with any AI chat**: one tap copies the game and its review, ready to paste.

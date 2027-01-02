@@ -96,7 +96,7 @@ function whatItDoes(c: CoachInput): string | null {
 
 /**
  * Short, rule-based explanation of a move. errorTheme() in stats/errorTheme.ts sorts errors by
- * these sentences: keep the two in step (workOn.test.ts checks them).
+ * these sentences: keep the two in step (coach.test.ts checks them).
  */
 export function coachText(c: CoachInput): string {
   const better = () => bestWas(c)

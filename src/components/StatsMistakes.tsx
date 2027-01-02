@@ -8,8 +8,8 @@ import { useDesktop } from '../lib/section'
 import { dateTick, formatDate, niceTicks } from '../lib/format'
 import type { MistakeProfile } from '../stats/compute'
 import { ClassIcon } from './ClassIcon'
+import { ReviewMore } from './ReviewMore'
 import { ChartTip, Empty } from './statsUi'
-import { WorkOnList } from './WorkOn'
 
 /** Games one press reviews. */
 const REVIEW_NEXT = 20
@@ -17,7 +17,7 @@ const PLURAL = { inaccuracy: 'Inaccuracies', mistake: 'Mistakes', miss: 'Misses'
 
 /** How often you go wrong, in which part of the game, and whether it's getting better. */
 export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRecord[]; analyses: Map<string, ReviewDigest>; mistakes: MistakeProfile }) {
-  const batch = useBatch()
+  const error = useBatch((s) => s.error)
   const desktop = useDesktop()
   const unreviewed = useMemo(() => games.filter((g) => !analyses.has(g.id)).sort((a, b) => b.date - a.date), [games, analyses])
   const phases = m.byPhase.map((p) => ({
@@ -38,24 +38,6 @@ export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRec
   )
   const ticks = niceTicks(Math.min(...trend.map((t) => t.accuracy)), Math.max(...trend.map((t) => t.accuracy)))
 
-  const reviewMore =
-    batch.total > 0 ? (
-      <div className="flex items-center gap-3 text-sm text-muted" role="status">
-        <span className="tabular-nums">
-          Reviewing {batch.done} of {batch.total}
-        </span>
-        <button className="underline" onClick={batch.cancel}>
-          Stop
-        </button>
-      </div>
-    ) : (
-      unreviewed.length > 0 && (
-        <button className="btn-ghost" onClick={() => batch.enqueue(unreviewed.slice(0, REVIEW_NEXT).map((g) => g.id))}>
-          Review {Math.min(REVIEW_NEXT, unreviewed.length)} more
-        </button>
-      )
-    )
-
   return (
     // Phones: one screen, with the chart filling what the rest leaves.
     <div className="max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:gap-4 short:gap-2.5 lg:space-y-6">
@@ -65,9 +47,9 @@ export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRec
             ? `From ${m.analysed.toLocaleString()} reviewed ${m.analysed === 1 ? 'game' : 'games'} of ${games.length.toLocaleString()}`
             : `${m.analysed.toLocaleString()} of ${games.length.toLocaleString()} reviewed`}
         </p>
-        {reviewMore}
+        <ReviewMore ids={unreviewed.slice(0, REVIEW_NEXT).map((g) => g.id)} label={`Review ${Math.min(REVIEW_NEXT, unreviewed.length)} more`} />
       </div>
-      {batch.error && <div className="text-sm text-[var(--ink-blunder)]">{batch.error}</div>}
+      {error && <div className="text-sm text-[var(--ink-blunder)]">{error}</div>}
       {m.analysed === 0 ? (
         <Empty>Review some games to see where you lose points.</Empty>
       ) : (
@@ -157,8 +139,6 @@ export function StatsMistakes({ games, analyses, mistakes: m }: { games: GameRec
               </div>
             </section>
           </div>
-          {/* A screen of its own on phones. */}
-          {desktop && <WorkOnList />}
         </>
       )}
     </div>
