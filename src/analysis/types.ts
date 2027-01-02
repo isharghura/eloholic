@@ -14,10 +14,10 @@ export type MoveClass =
 export const CLASS_ORDER: MoveClass[] = [
   'brilliant',
   'great',
+  'book',
   'best',
   'excellent',
   'good',
-  'book',
   'inaccuracy',
   'mistake',
   'miss',

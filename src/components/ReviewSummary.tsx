@@ -15,8 +15,6 @@ import { CAUSES, lossOf } from '../stats/losses'
 /** White's figure, what it counts, black's: the columns line up under the two players. */
 const COLS = 'grid grid-cols-[1fr_9rem_1fr] items-center'
 
-/** The labels worth a look at a glance; the everyday ones are under "More detail". */
-const NOTABLE = new Set<MoveClass>(['brilliant', 'great', 'best', 'inaccuracy', 'mistake', 'miss', 'blunder'])
 const TOP_MOMENTS = 3
 
 const PHASE_LABEL: Record<Phase, string> = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' }
@@ -31,7 +29,6 @@ export function ReviewSummary(props: {
   const [open, setOpen] = useState(false)
   const phases = useMemo(() => ({ w: phaseAccuracy(moves, 'w'), b: phaseAccuracy(moves, 'b') }), [moves])
 
-  const used = CLASS_ORDER.filter((c) => (summary.counts.white[c] ?? 0) + (summary.counts.black[c] ?? 0) > 0)
   const myColor = game.userColor === 'white' ? 'w' : game.userColor === 'black' ? 'b' : null
   const loss = useMemo(() => {
     if (!myColor || game.userResult !== 'loss') return null
@@ -44,9 +41,6 @@ export function ReviewSummary(props: {
     .filter((m): m is MoveReview => !!m)
     .sort((a, b) => Number(b.ply === loss?.ply) - Number(a.ply === loss?.ply) || Number(b.color === myColor) - Number(a.color === myColor) || a.ply - b.ply)
 
-  const countRow = (c: MoveClass) => (
-    <CountRow key={c} cls={c} white={summary.counts.white[c] ?? 0} black={summary.counts.black[c] ?? 0} />
-  )
   const momentRow = (m: MoveReview) => <Moment key={m.ply} move={m} detail={m.ply === loss?.ply ? `Why you lost: ${CAUSES[loss.cause].title.toLowerCase()}` : momentDetail(m, myColor)} onClick={() => props.onKeyMoment(m.ply)} />
 
   return (
@@ -56,7 +50,12 @@ export function ReviewSummary(props: {
         <PlayerTile game={game} side="b" summary={summary} />
       </div>
 
-      <div>{used.filter((c) => NOTABLE.has(c)).map(countRow)}</div>
+      {/* Every label, also the ones nobody got, so each is in the same place in every game. */}
+      <div>
+        {CLASS_ORDER.map((c) => (
+          <CountRow key={c} cls={c} white={summary.counts.white[c] ?? 0} black={summary.counts.black[c] ?? 0} />
+        ))}
+      </div>
 
       {moments.length > 0 && (
         <section className={RULE}>
@@ -85,10 +84,6 @@ export function ReviewSummary(props: {
               <ul className="divide-y divide-black/5 dark:divide-white/5">{moments.slice(TOP_MOMENTS).map(momentRow)}</ul>
             </section>
           )}
-          <section className={RULE}>
-            <h3 className="mb-1 text-base">Other moves</h3>
-            {used.filter((c) => !NOTABLE.has(c)).map(countRow)}
-          </section>
           <section className={RULE}>
             <h3 className="mb-1 text-base">By phase</h3>
             {PHASES.map((p) => (
@@ -120,7 +115,7 @@ function CountRow({ cls, white, black }: { cls: MoveClass; white: number; black:
     </span>
   )
   return (
-    <div className={`${COLS} h-7 text-sm`}>
+    <div className={`${COLS} h-6.5 text-sm`}>
       {figure(white)}
       <span className="flex items-center gap-2 pl-4">
         <ClassIcon cls={cls} size={20} />
@@ -200,13 +195,13 @@ function PlayerTile({ game, side, summary }: { game: GameRecord; side: 'w' | 'b'
         side === 'w' ? 'bg-white text-stone-900 ring-black/15' : 'bg-[var(--black-side)] text-white ring-black/15 dark:ring-white/20'
       }`}
     >
-      <div className="flex min-w-0 items-center justify-center gap-1.5 text-sm font-semibold">
-        <PlayerAvatar src={profile.avatar} name={player.name} side={side} initial className="h-5 w-5 rounded text-xs" />
-        <span className="truncate" title={player.name}>
-          {you ? 'You' : player.name}
-        </span>
+      <div className="truncate text-sm font-semibold" title={player.name}>
+        {you ? 'You' : player.name}
       </div>
-      <div className="font-display text-3xl tabular-nums">{accuracy === null ? '–' : accuracy.toFixed(1)}</div>
+      <div className="my-1 flex items-center justify-center gap-2.5">
+        <PlayerAvatar src={profile.avatar} name={player.name} side={side} initial className="h-14 w-14 rounded-md text-2xl" />
+        <span className="font-display text-3xl tabular-nums">{accuracy === null ? '–' : accuracy.toFixed(1)}</span>
+      </div>
       <div
         className={`truncate text-xs ${quiet}`}
         title="Accuracy, and the rating this game was played like: a rough guide, not an official rating"
