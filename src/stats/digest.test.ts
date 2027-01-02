@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { moveScores, phaseAccuracy } from '../analysis/accuracy'
 import { buildReview, parseGame } from '../analysis/reviewGame'
 import { sacrificeValue } from '../analysis/sacrifice'
 import { winPercent } from '../analysis/winChance'
-import type { AnalysisRecord } from '../db/db'
+import type { AnalysisRecord, GameRecord } from '../db/db'
 import type { PositionEval } from '../engine/types'
 import { remember } from '../lib/remember'
 import { phaseOf } from '../lib/chess'
+import { mistakeProfile } from './compute'
 import { digestOf, movesFrom, movesOf, noteGist } from './digest'
 import { errorTheme } from './errorTheme'
 
@@ -26,6 +28,7 @@ describe('review digests', () => {
     it(`keep what the stats read, for ${name}`, () => {
       const a = review(pgn)
       const d = digestOf(a)
+      const scores = moveScores(a.positions, a.moves)
       for (const color of ['white', 'black'] as const) {
         const own = a.moves.filter((m) => m.color === color[0])
         expect(own.length).toBeGreaterThan(1)
@@ -39,11 +42,12 @@ describe('review digests', () => {
             epBefore: m.epBefore,
             epAfter: m.epAfter,
             accuracy: m.accuracy,
+            score: scores[a.moves.indexOf(m)] ?? undefined,
           })),
         )
         // The review page reads the same things without a digest.
         const direct = movesFrom(a.moves, color[0] as 'w' | 'b')
-        expect(direct.moves).toMatchObject(movesOf(d, color))
+        expect(direct.moves).toMatchObject(movesOf(d, color).map(({ score: _, ...m }) => m))
         expect(direct.told).toEqual(d.told.filter((t) => own.some((m) => m.ply === t.ply)))
       }
       expect(d.accuracy).toEqual(a.summary.accuracy)
@@ -52,6 +56,20 @@ describe('review digests', () => {
         a.moves.filter((m) => !m.san.includes('x') && m.epBefore - m.epAfter < 0.05 && sacrificeValue(m.fenBefore, m.fenAfter) >= 2).map((m) => m.ply),
       )
     })
+})
+
+describe('accuracy by phase in the stats', () => {
+  const a = review(PGN)
+  const game = { id: 'g', userColor: 'white', pgn: PGN, date: 1 } as GameRecord
+  it("is the review's, and the game's accuracy when it has one phase", () => {
+    const { phaseAccuracy: stats } = mistakeProfile([game], new Map([['g', digestOf(a)]]))
+    expect(stats).toEqual(phaseAccuracy(a.positions, a.moves, 'w'))
+    expect(stats.opening).toBeCloseTo(a.summary.accuracy.white!, 5)
+  })
+  it('leaves out a digest from before moves had scores', () => {
+    const { moveScore: _, ...old } = digestOf(a)
+    expect(mistakeProfile([game], new Map([['g', old]])).phaseAccuracy).toEqual({ opening: null, middlegame: null, endgame: null })
+  })
 })
 
 describe('the gist of a note', () => {

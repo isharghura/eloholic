@@ -1,3 +1,4 @@
+import { averageScore } from '../analysis/accuracy'
 import type { GameRecord, TimeClass } from '../db/db'
 import { parseClocks, sanTokens } from '../import/pgn'
 import type { Phase } from '../lib/chess'
@@ -249,7 +250,7 @@ export interface MistakeProfile {
   byPhase: { phase: string; blunders: number; mistakes: number; moves: number }[]
   lowClockBlunders: number
   accuracyTrend: { date: number; accuracy: number }[]
-  /** Your average move accuracy in each phase, over reviewed games. */
+  /** Your accuracy in each phase, over the moves of reviewed games. They count as in a game's accuracy. */
   phaseAccuracy: Record<Phase, number | null>
 }
 
@@ -260,8 +261,7 @@ const PHASE_LABEL = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'En
 export function mistakeProfile(games: GameRecord[], analyses: Map<string, ReviewDigest>): MistakeProfile {
   const perGame = { inaccuracy: 0, mistake: 0, miss: 0, blunder: 0 }
   const phases = { Opening: { b: 0, m: 0, n: 0 }, Middlegame: { b: 0, m: 0, n: 0 }, Endgame: { b: 0, m: 0, n: 0 } }
-  const accSum: Record<Phase, number> = { opening: 0, middlegame: 0, endgame: 0 }
-  const accN: Record<Phase, number> = { opening: 0, middlegame: 0, endgame: 0 }
+  const scores: Record<Phase, number[]> = { opening: [], middlegame: [], endgame: [] }
   let analysed = 0
   let lowClockBlunders = 0
   const trend: { date: number; accuracy: number }[] = []
@@ -274,8 +274,7 @@ export function mistakeProfile(games: GameRecord[], analyses: Map<string, Review
     const clocks = parseClocks(g.pgn)
     for (const m of movesOf(a, g.userColor)) {
       const ph = m.phase
-      accSum[ph] += m.accuracy
-      accN[ph]++
+      if (m.score !== undefined) scores[ph].push(m.score)
       const p = phases[PHASE_LABEL[ph]]
       p.n++
       const { cls } = m
@@ -301,9 +300,9 @@ export function mistakeProfile(games: GameRecord[], analyses: Map<string, Review
     lowClockBlunders,
     accuracyTrend: trend.sort((a, b) => a.date - b.date),
     phaseAccuracy: {
-      opening: accN.opening ? accSum.opening / accN.opening : null,
-      middlegame: accN.middlegame ? accSum.middlegame / accN.middlegame : null,
-      endgame: accN.endgame ? accSum.endgame / accN.endgame : null,
+      opening: averageScore(scores.opening),
+      middlegame: averageScore(scores.middlegame),
+      endgame: averageScore(scores.endgame),
     },
   }
 }

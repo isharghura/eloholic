@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { OPERA, QF5_GAME } from './fixtures'
-import { formatGameRating, gameAccuracies, gameAccuracy, gameRating, moveAccuracy, phaseAccuracy, phaseGrade, playedLike } from './accuracy'
+import { formatGameRating, gameAccuracies, gameAccuracy, gameRating, moveAccuracy, moveScores, phaseAccuracy, phaseGrade, playedLike } from './accuracy'
 import type { PositionEval } from '../engine/types'
 import { phaseOf, START_FEN } from '../lib/chess'
 import { classifyMove, lossBand } from './classify'
@@ -548,20 +548,33 @@ describe('phases', () => {
     expect(phaseOf(40, START_FEN)).toBe('middlegame')
     expect(phaseOf(80, endgameFen)).toBe('endgame')
   })
-  it('averages move accuracy per phase for one side', () => {
-    const moves = [
-      { ply: 1, color: 'w' as const, fenBefore: START_FEN, accuracy: 100 },
-      { ply: 2, color: 'b' as const, fenBefore: START_FEN, accuracy: 10 },
-      { ply: 3, color: 'w' as const, fenBefore: START_FEN, accuracy: 80 },
-      { ply: 81, color: 'w' as const, fenBefore: endgameFen, accuracy: 50 },
-    ]
-    expect(phaseAccuracy(moves, 'w')).toEqual({ opening: 90, middlegame: null, endgame: 50 })
-    expect(phaseAccuracy(moves, 'b')).toEqual({ opening: 10, middlegame: null, endgame: null })
+  it("scores each phase as the game's accuracy does", () => {
+    // White gives away 75 centipawns in the opening and 900 in the endgame; Black nothing.
+    const scores = [0, -75, -75, -75, -75, -975]
+    const positions = scores.map((cp): PositionEval => ({ depth: 16, source: 'engine', lines: [{ move: 'a1a2', pv: ['a1a2'], cp }] }))
+    const moves = [1, 2, 3, 80, 81].map((ply, i) => ({
+      ply,
+      color: i % 2 ? ('b' as const) : ('w' as const),
+      fenBefore: ply > 24 ? endgameFen : START_FEN,
+      cls: 'good' as MoveClass,
+      uci: 'e2e4',
+    }))
+    const white = phaseAccuracy(positions, moves, 'w')
+    expect(white.opening).toBeGreaterThan(75)
+    expect(white.opening).toBeLessThan(85)
+    expect(white.middlegame).toBeNull()
+    // The blunder scores below zero, and a phase never does.
+    expect(white.endgame).toBe(0)
+    const scored = moveScores(positions, moves)
+    expect(scored[4]).toBeLessThan(-60)
+    expect(gameAccuracy(positions, moves).white).toBeCloseTo((2 * white.opening! + scored[4]!) / 3, 5)
+    expect(phaseAccuracy(positions, moves, 'b')).toEqual({ opening: 100, middlegame: null, endgame: 100 })
+    // Forced moves don't count, and a review saved without its evaluations has nothing to go on.
+    expect(phaseAccuracy(positions, moves.map((m) => ({ ...m, cls: m.ply === 81 ? 'forced' : m.cls })), 'w').endgame).toBeNull()
+    expect(phaseAccuracy([], moves, 'w')).toEqual({ opening: null, middlegame: null, endgame: null })
   })
   it('grades phases with move classes', () => {
-    expect(phaseGrade(95)).toBe('best')
-    expect(phaseGrade(72)).toBe('good')
-    expect(phaseGrade(30)).toBe('mistake')
+    expect([97, 90, 80, 70, 30].map(phaseGrade)).toEqual(['best', 'excellent', 'good', 'inaccuracy', 'mistake'])
   })
 })
 
