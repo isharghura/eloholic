@@ -76,11 +76,35 @@ export function uciLineToSan(fen: string, line: string[], max = line.length): st
   return out
 }
 
+/** Points of material White is ahead by on the board (behind, when negative). */
 export function materialBalance(chess: Chess): number {
   let total = 0
   for (const row of chess.board())
     for (const sq of row) if (sq) total += (sq.color === 'w' ? 1 : -1) * PIECE_VALUE[sq.type]
   return total
+}
+
+/** The order captured pieces are shown in. */
+const CAPTURED_ORDER: PieceSymbol[] = ['p', 'n', 'b', 'r', 'q']
+
+/**
+ * The pieces each side has captured over a run of positions, one move apart, cheapest first.
+ * Read off the moves rather than the last position, where a promoted pawn would look captured.
+ */
+export function capturedPieces(fens: readonly string[]): Record<'w' | 'b', PieceSymbol[]> {
+  const taken: Record<'w' | 'b', PieceSymbol[]> = { w: [], b: [] }
+  const count = (fen: string, letter: string) => fen.split(' ', 1)[0].split(letter).length - 1
+  for (let i = 1; i < fens.length; i++) {
+    const mover = fens[i - 1].split(' ')[1] as 'w' | 'b'
+    // A move only ever takes a piece of the other side's off the board.
+    const lost = CAPTURED_ORDER.find((t) => {
+      const letter = mover === 'w' ? t : t.toUpperCase()
+      return count(fens[i], letter) < count(fens[i - 1], letter)
+    })
+    if (lost) taken[mover].push(lost)
+  }
+  for (const side of [taken.w, taken.b]) side.sort((a, b) => CAPTURED_ORDER.indexOf(a) - CAPTURED_ORDER.indexOf(b))
+  return taken
 }
 
 /** Legal destinations in chessground's format. */
