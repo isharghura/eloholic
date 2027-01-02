@@ -1,8 +1,10 @@
 import { ChartColumn, House, ListChecks, Microscope, Puzzle, Settings as SettingsIcon } from 'lucide-react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { lazy, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { useBatch } from './analysis/batch'
+import { useOpeningCheck } from './analysis/openingCheck'
 import { useImport } from './import/importStore'
+import { useMaiaStatus } from './maia/client'
 import { useAutoPuzzles, usePuzzleFinder } from './puzzles/find'
 import Home from './pages/Home'
 import { useSettings } from './settings'
@@ -15,6 +17,7 @@ import { useOwnScreen } from './lib/ownScreen'
 import { titleOf } from './lib/searchPages'
 import { useOpeningsView, useSection } from './lib/section'
 import { scroller } from './lib/scroll'
+import { lookForUpdate, moveToUpdate } from './lib/update'
 import { warmLibrary } from './db/library'
 
 /** The pages behind the tabs: fetched in the background once the app is up, so a tab opens at once. */
@@ -67,6 +70,49 @@ function useWarmUp() {
       clearTimeout(timer)
     }
   }, [])
+}
+
+/** Look for a new version of the site when you come back to the tab, and every few minutes while it's in view. */
+function useUpdates() {
+  useEffect(() => {
+    if (!import.meta.env.PROD) return
+    const look = () => {
+      if (document.visibilityState === 'visible') void lookForUpdate()
+    }
+    const timer = setInterval(look, 5 * 60_000)
+    window.addEventListener('focus', look)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', look)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [])
+}
+
+/** Work that carries on from page to page, and that a reload would cut short. */
+function working() {
+  const imp = useImport.getState()
+  const importing = !!imp.running || !!imp.queue
+  const reviewing = useBatch.getState().total > 0 || usePuzzleFinder.getState().running || useOpeningCheck.getState().running
+  return importing || reviewing || ['downloading', 'loading'].includes(useMaiaStatus.getState().status)
+}
+
+/**
+ * Moving to another page is when a tab switches to a new version of the site: nothing on the old
+ * page is needed any more. It stays on screen until the reload. Going back doesn't count, as
+ * that returns to where you were on the page, which a reload forgets.
+ */
+function Pages({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const back = useNavigationType() === 'POP'
+  const [shown, setShown] = useState(pathname)
+  if (pathname !== shown) {
+    const update = moveToUpdate(!back && !working())
+    if (update) use(update)
+    setShown(pathname)
+  }
+  return children
 }
 
 const NAV = [
@@ -254,6 +300,7 @@ export default function App() {
 
   useAutoPuzzles()
   useWarmUp()
+  useUpdates()
   useEffect(() => applyBoardStyle(boardTheme, pieceSet), [boardTheme, pieceSet])
   useEffect(() => {
     document.documentElement.classList.toggle('dark', uiTheme === 'dark')
@@ -274,20 +321,22 @@ export default function App() {
       <Header />
       <Main>
       <Suspense fallback={<div className="p-8 text-muted">Loading…</div>}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/games" element={<Games />} />
-          <Route path="/review/:id" element={<Review />} />
-          <Route path="/stats" element={<Stats />} />
-          <Route path="/puzzles" element={<Puzzles />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/s" element={<Shared />} />
-          <Route path="/compare" element={<Compare />} />
-          <Route path="/open" element={<Open />} />
-          <Route path="/open/:site/:id" element={<Open />} />
-          <Route path="/play" element={<Play />} />
-          <Route path="/analysis" element={<Analysis />} />
-        </Routes>
+        <Pages>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/games" element={<Games />} />
+            <Route path="/review/:id" element={<Review />} />
+            <Route path="/stats" element={<Stats />} />
+            <Route path="/puzzles" element={<Puzzles />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/s" element={<Shared />} />
+            <Route path="/compare" element={<Compare />} />
+            <Route path="/open" element={<Open />} />
+            <Route path="/open/:site/:id" element={<Open />} />
+            <Route path="/play" element={<Play />} />
+            <Route path="/analysis" element={<Analysis />} />
+          </Routes>
+        </Pages>
       </Suspense>
       </Main>
       <BottomNav />
