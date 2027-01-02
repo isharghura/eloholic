@@ -23,7 +23,7 @@ const whyOf = remember((games: GameRecord[], digests: Map<string, ReviewDigest>,
 )
 const classesOf = remember((games: GameRecord[], accounts: Account[]) => lostTimeClasses(mineOf(games, accounts)))
 
-/** For Home: your losses in the time control you play most. Undefined while loading, null with no losses. */
+/** For Home: your rated losses in the time control you play most. Undefined while loading, null with no losses. */
 export function useWhyLost(): Why | null | undefined {
   const accounts = useSettings((s) => s.accounts)
   const games = useHeldGames()
@@ -33,7 +33,7 @@ export function useWhyLost(): Why | null | undefined {
 
 export const reviewedLosses = (w: Why) => w.games - w.unreviewed.length
 
-/** Stats: what decided each of your recent losses, the most common reason first and open. */
+/** Stats: what decided each of your recent rated losses, the most common reason first and open. */
 export function WhyLost() {
   const accounts = useSettings((s) => s.accounts)
   const games = useGames()
@@ -45,7 +45,7 @@ export function WhyLost() {
   const [picked, setPicked] = useState<LossCause | null>()
   if (!games || !digests) return <Empty>Reading your reviews…</Empty>
   const w = whyOf(games, digests, accounts, timeClass)
-  if (!w) return <Empty>No losses to look at yet.</Empty>
+  if (!w) return <Empty>No rated losses to look at yet.</Empty>
 
   const done = reviewedLosses(w)
   const open = picked === null && !desktop ? undefined : (w.causes.find((c) => c.cause === picked) ?? w.causes[0])
@@ -84,9 +84,9 @@ export function WhyLost() {
           {picker}
         </div>
         {w.games < MIN_LOSSES ? (
-          <p className="text-sm text-muted">It takes {MIN_LOSSES} losses to see a pattern. You have {w.games} here.</p>
+          <p className="text-sm text-muted">It takes {MIN_LOSSES} rated losses to see a pattern. You have {w.games} here.</p>
         ) : (
-          <ReviewMore ids={w.unreviewed} label={`Review my last ${w.games} losses`} primary />
+          <ReviewMore ids={w.unreviewed} label={`Review my last ${w.games} rated losses`} primary />
         )}
         {problem}
       </div>
@@ -95,7 +95,7 @@ export function WhyLost() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <p>{w.unreviewed.length ? `What decided ${done} of your last ${w.games} losses` : `What decided your last ${done} losses`}</p>
+        <p>{w.unreviewed.length ? `${done} of your last ${w.games} rated losses` : `Your last ${done} rated losses`}</p>
         {picker}
       </div>
       <div className="lg:grid lg:grid-cols-2 lg:gap-12">

@@ -33,7 +33,7 @@
   - Or paste a PGN, from the Games page.
 - **Stats**, in five tabs. A phone opens on your rating and results, with Why you lost, Openings, Mistakes, Habits and Your week each a screen of its own:
   - **Overview**: rating history, results as each colour, the two findings most worth knowing, and your week against the last one (with a picture to share).
-  - **Why you lost**: the move that decided each of your last 20 losses in one time control, sorted by reason: hung a piece, missed their threat, missed your chance, moved too fast, ran low on time, and so on. Each reason has one tip and the games it cost you, opening at the move. A lost game's review marks the same move in its key moments.
+  - **Why you lost**: the move that decided each of your last 20 rated losses in one time control, sorted by reason: hung a piece, missed their threat, missed your chance, moved too fast, ran low on time, and so on. Each reason has one tip and the games it cost you, opening at the move. A lost game's review marks the same move in its key moments.
   - **Openings**: every opening you play in one list, with your score and which to keep or fix, judged from the ratings and where you stand after move 12. Open one for its variations, a puzzle or an explorer of your own moves. Beside it, the slips you repeat, each with a game to look at and a puzzle to practise.
   - **Mistakes**: how many in a typical game, in which phase, and your accuracy over time.
   - **Habits**: your playing style, your best days and hours, results against weaker and stronger players, how you lose, and time per move.

@@ -23,7 +23,7 @@ export interface Loss {
 
 export interface WhyLost {
   timeClass: TimeClass
-  /** Your newest losses in that time control, up to {@link RECENT}, and the ones not reviewed yet. */
+  /** Your newest rated losses in that time control, up to {@link RECENT}, and the ones not reviewed yet. */
   games: number
   unreviewed: string[]
   /** Each reason with its losses, newest first; the most common reason first. */
@@ -155,17 +155,18 @@ export function lossOf(g: GameRecord, moves: DigestMove[], told: ReviewDigest['t
   return { cause: m.phase === 'middlegame' ? 'misjudged' : m.phase, ...at(m), what: shift }
 }
 
-const lost = (g: GameRecord) => g.userResult === 'loss' && !!g.userColor && g.plies >= 4
+/** Rated games only: casual ones are often played for fun, or to try something. A pasted game doesn't say, so it's left out. */
+const lost = (g: GameRecord) => g.rated === true && g.userResult === 'loss' && !!g.userColor && g.plies >= 4
 
-/** The time controls you've lost games in, most played lately first. */
+/** The time controls you've lost rated games in, most played lately first. */
 export function lostTimeClasses(games: GameRecord[]): TimeClass[] {
-  const lately = [...games].sort((a, b) => b.date - a.date).slice(0, 30)
+  const lately = games.filter((g) => g.rated).sort((a, b) => b.date - a.date).slice(0, 30)
   const played = (t: TimeClass) => lately.filter((g) => g.timeClass === t).length
   const classes = [...new Set(games.filter(lost).map((g) => g.timeClass))].filter((t) => t !== 'unknown')
   return classes.sort((a, b) => played(b) - played(a))
 }
 
-/** Why you lost your newest games in one time control (the one you play most, unless you pick). Null with no losses. */
+/** Why you lost your newest rated games in one time control (the one you play most, unless you pick). Null with no losses. */
 export function whyLost(games: GameRecord[], digests: Map<string, ReviewDigest>, pick?: TimeClass): WhyLost | null {
   const classes = lostTimeClasses(games)
   const timeClass = pick && classes.includes(pick) ? pick : classes[0]

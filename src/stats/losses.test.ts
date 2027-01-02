@@ -20,7 +20,7 @@ const clocked = (times: Record<number, number>, plies = 40, fill = 300) =>
 const game = (over: Partial<GameRecord> = {}): GameRecord =>
   ({
     id: 'g', owner: 'lichess:me', platform: 'lichess', date: 1, userColor: 'white', userResult: 'loss', result: '0-1', termination: 'resignation',
-    white: { name: 'me' }, black: { name: 'Bob' }, timeClass: 'rapid', timeControl: '600', plies: 40, pgn: '', ...over,
+    white: { name: 'me' }, black: { name: 'Bob' }, timeClass: 'rapid', timeControl: '600', rated: true, plies: 40, pgn: '', ...over,
   }) as GameRecord
 
 const cause = (ep: number[], over: Record<number, Partial<DigestMove>> = {}, g: Partial<GameRecord> = {}) => lossOf(game(g), moves(ep, over), [])
@@ -116,6 +116,17 @@ describe('your recent losses', () => {
     expect(w.causes.map((c) => [c.cause, c.losses.length])).toEqual([['threat', 8], ['hung', 4]])
     expect(w.causes[1].losses.map((l) => l.gameId)).toEqual(['g0', 'g3', 'g6', 'g9'])
     expect(w.causes[1].losses[0].opponent).toBe('Bob')
+  })
+
+  it('counts rated games only', () => {
+    // The newest are casual, and a pasted game doesn't say.
+    const games = [...many(4, (i) => ({ id: `c${i}`, date: 2000 + i, rated: false })), ...many(2, (i) => ({ id: `p${i}`, date: 3000 + i, rated: undefined })), ...many(6)]
+    const w = whyLost(games, new Map(games.map((g) => digest(g, [0.5, 0.1]))))!
+    expect(w.games).toBe(6)
+    expect(w.causes.flatMap((c) => c.losses.map((l) => l.gameId))).toEqual(['g0', 'g1', 'g2', 'g3', 'g4', 'g5'])
+    // Casual games don't pick the time control either.
+    expect(lostTimeClasses([...many(9, () => ({ timeClass: 'blitz', rated: false })), ...many(2)])).toEqual(['rapid'])
+    expect(whyLost(many(9, () => ({ rated: false })), new Map())).toBeNull()
   })
 
   it('keeps to losses in one time control: the one you play most lately, unless you pick', () => {

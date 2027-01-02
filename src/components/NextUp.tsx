@@ -86,8 +86,8 @@ function TopReason() {
         <h2 className="text-base">Why you lost</h2>
         <p className="line-clamp-2 text-sm text-muted">
           {top
-            ? `${CAUSES[top.cause].title}: ${top.losses.length} of your last ${done} ${w.timeClass} losses.`
-            : `See what decided your last ${w.games} ${w.timeClass} losses.`}
+            ? `${CAUSES[top.cause].title}: ${top.losses.length} of your last ${done} rated ${w.timeClass} losses.`
+            : `See what decided your last ${w.games} rated ${w.timeClass} losses.`}
         </p>
       </div>
       <Link
