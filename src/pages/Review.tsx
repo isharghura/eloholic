@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { parseGame, reviewFraction, reviewGame, secondLook, terminalEval, type ReviewProgress } from '../analysis/reviewGame'
 import { useVariationReview } from '../analysis/variationReview'
@@ -184,6 +184,8 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const [liveOn, setLiveOn] = useState(true)
   const [humanPick, setHumanPick] = useState<{ fen: string; uci: string } | null>(null)
   const [tab, setTab] = useState<'review' | 'moves'>('review')
+  /** Beside the board on a sideways phone there's room for the moves or the engine's lines, not both. */
+  const [listed, setListed] = useState<'moves' | 'engine'>('moves')
   /** The guided review: playing the game, or stopped at one of your moves (`stop`), or finished. */
   const [walk, setWalk] = useState<{ playing: boolean; stop: number | null; done: boolean } | null>(null)
   /** "Retry your mistakes": the plies to retry, and which one is up. */
@@ -905,10 +907,12 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   })
 
   // ---- Phones: a top bar with the way back, and the review's buttons in a footer ----
-  /** The phone's sheet covers the board, so picking a move or line in it closes it. */
+  /** A phone on its side: everything else goes beside the board, rather than under or over it. */
+  const beside = useSideways()
+  /** An upright phone's sheet covers the board, so picking a move or line in it closes it. */
   const closeSheet = useCallback(() => {
-    if (!window.matchMedia('(min-width: 1024px)').matches) setTab('review')
-  }, [])
+    if (!beside && !window.matchMedia('(min-width: 1024px)').matches) setTab('review')
+  }, [beside])
   const pickMove = useCallback(
     (p: number) => {
       goto(p)
@@ -942,11 +946,15 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       fen,
       variation: variation ? { basePly: variation.basePly, sans: variation.moves.map((m) => m.san), idx: variation.idx } : null,
     })
+  const openMoves = () => {
+    setListed('moves')
+    setTab('moves')
+  }
   const menu: MenuItem[] = [
     { label: 'Flip board', icon: ArrowUpDown, onClick: () => setOrientation((o) => (o === 'white' ? 'black' : 'white')) },
     ...(chess.isGameOver() ? [] : [{ label: 'Play from here vs a bot', icon: Bot, onClick: playOn }]),
     ...(nextGame ? [{ label: `Next game: ${opponentLabel(nextGame)}`, icon: StepForward, onClick: goNext }] : []),
-    { label: 'Moves and engine lines', icon: List, onClick: () => setTab('moves'), phoneOnly: true },
+    { label: 'Moves and engine lines', icon: List, onClick: openMoves, phoneOnly: true },
   ]
   const reviewMenu = <ReviewMenu items={menu} game={game} analysis={savedAnalysis} ply={variation ? variation.basePly : ply} orientation={orientation} aiPrompt={aiPrompt} />
   const finishingTitle = refining
@@ -1079,18 +1087,18 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
       ))}
     </div>
   )
-  // Phones show one thing at a time: the summary, the board, or a sheet with the moves.
+  // Phones show one thing at a time: the summary, the board, or a sheet with the moves. On its side, a
+  // phone keeps the board and shows the summary, what's said about the move, or the moves beside it.
   const phoneSheet = tab !== 'review'
   const phoneSummary = !phoneSheet && !!summary && ply === 0 && !variation && !guideProps
-  /** A phone on its side: the board goes beside what's under it otherwise, and beside the summary too. */
-  const beside = useSideways() && !phoneSheet
   useHoldScroll(boardColumn, beside ? 'beside' : phoneSummary)
   // There the text scrolls in its panel: what's said about the next move is read from its first line.
   const panel = useRef<HTMLDivElement>(null)
   const guideKind = guideView?.kind
   useLayoutEffect(() => {
-    if (panel.current) panel.current.scrollTop = 0
-  }, [fen, guideKind, phoneSummary])
+    // The engine's lines stay where they are, to follow one from move to move.
+    if (panel.current && !phoneSheet) panel.current.scrollTop = 0
+  }, [fen, guideKind, phoneSummary, phoneSheet])
   // The summary beside the board has both players' accuracy and rating, so the bars leave them out.
   const barSummary = tab === 'review' && ply === 0 && !variation && !guidePanel ? undefined : summary
 
@@ -1104,17 +1112,41 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   const bottomPlayer = orientation === 'white' ? 'w' : 'b'
 
   // The same pieces under the board on an upright phone and beside it on one held sideways.
-  const topBar = (
-    <PhoneTopBar
-      title={opponentLabel(game)}
-      note={guideProps && guideTitle}
-      onBack={guideProps ? guideProps.onExit : () => navigate(backTo())}
-      close={!!guideProps}
-      backLabel={!guideProps ? undefined : drill ? 'Back to summary' : 'Exit the review'}
-    >
-      {reviewMenu}
-    </PhoneTopBar>
-  )
+  const topBar =
+    beside && phoneSheet ? (
+      // The switch goes up here, so the moves get the panel's whole height.
+      <PhoneTopBar
+        title={
+          <div className="flex w-fit rounded-md bg-black/5 p-1 dark:bg-white/5">
+            {(['moves', 'engine'] as const).map((l) => (
+              <button
+                key={l}
+                onClick={() => setListed(l)}
+                aria-pressed={listed === l}
+                className={`h-8 rounded px-4 capitalize ${listed === l ? 'bg-white shadow-sm dark:bg-white/15' : 'text-muted'}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        }
+        onBack={() => setTab('review')}
+        close
+        backLabel="Close"
+      >
+        {reviewMenu}
+      </PhoneTopBar>
+    ) : (
+      <PhoneTopBar
+        title={opponentLabel(game)}
+        note={guideProps && guideTitle}
+        onBack={guideProps ? guideProps.onExit : () => navigate(backTo())}
+        close={!!guideProps}
+        backLabel={!guideProps ? undefined : drill ? 'Back to summary' : 'Exit the review'}
+      >
+        {reviewMenu}
+      </PhoneTopBar>
+    )
   const board = (
     <Board
       fen={fen}
@@ -1130,26 +1162,26 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
   )
   // Retry mistakes on a phone is just the board, the puzzle and the footer.
   // Off the game, your line takes the strip's place; the footer has undo and redo unless the guide needs it.
-  const phoneMoves =
-    variation && (!retry || lineOnBoard) ? (
-      <div className="flex items-center gap-1">
-        <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto" data-no-swipe>
-          {lineMoves}
-        </div>
-        {guideProps && (
-          <>
-            <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo">
-              <Undo2 className="h-6 w-6" aria-hidden />
-            </button>
-            <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo">
-              <Redo2 className="h-6 w-6" aria-hidden />
-            </button>
-          </>
-        )}
+  const lineShown = !!variation && (!retry || lineOnBoard)
+  const phoneMoves = lineShown ? (
+    <div className="flex items-center gap-1">
+      <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto" data-no-swipe>
+        {lineMoves}
       </div>
-    ) : (
-      !drill && <MoveStrip sans={sans} reviews={reviews} ply={ply} startsWithBlack={startsWithBlack} onSelect={goto} />
-    )
+      {guideProps && (
+        <>
+          <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo">
+            <Undo2 className="h-6 w-6" aria-hidden />
+          </button>
+          <button className="btn-ghost h-12 w-14 shrink-0 px-0 short:h-11" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo">
+            <Redo2 className="h-6 w-6" aria-hidden />
+          </button>
+        </>
+      )}
+    </div>
+  ) : (
+    !drill && <MoveStrip sans={sans} reviews={reviews} ply={ply} startsWithBlack={startsWithBlack} onSelect={goto} />
+  )
   // What the review says about the move; its buttons are in the footer.
   const phoneNote = guideProps ? (
     (guideProps.view.kind !== 'playing' && guideProps.view.kind !== 'paused') || guideProps.view.review ? (
@@ -1190,6 +1222,75 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
     />
   )
 
+  const evalGraph = <EvalGraph whiteWin={whiteWins} moves={reviews ?? NO_REVIEWS} ply={variation ? variation.basePly : ply} onSelect={pickMove} />
+  const moveList = (
+    // The key starts the list over, at the current move: a phone has it ready but hidden, where it can't scroll,
+    // and beside the board your own line takes some of its height.
+    <MoveList
+      key={beside && lineShown ? 'line' : tab}
+      sans={sans}
+      reviews={reviews}
+      ply={variation ? variation.basePly : ply}
+      startsWithBlack={startsWithBlack}
+      onSelect={pickMove}
+    />
+  )
+  const engineBox = (
+    <>
+      <div className="mb-1 flex items-center justify-between">
+        <label className="flex items-center gap-2 text-xs font-medium">
+          <input type="checkbox" checked={liveOn} onChange={(e) => setLiveOn(e.target.checked)} />
+          Live engine
+        </label>
+        {storedEval && !live.lines.length && (
+          <span className="text-xs text-muted">
+            review eval {formatEval(storedEval.lines[0])} ({storedEval.source})
+          </span>
+        )}
+      </div>
+      {liveOn && !reviewing && (retry === null || offGame) && (
+        // Phones keep the lines' space: what's under them (the list, scrolled to the current move, or the graph) stays put as they come in.
+        <div className="max-lg:min-h-(--lines)" style={{ '--lines': `${1.1375 + settings.liveLines * 1.6375}rem` } as CSSProperties}>
+          <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={pickLine} />
+        </div>
+      )}
+      {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
+      {reviewing && <div className="text-xs text-muted">Live engine pauses while the review runs.</div>}
+      {tab === 'moves' && (
+        <>
+          <label className="mt-2 flex items-center gap-2 text-xs font-medium" title="Maia-3 predicts what players of a given rating would play">
+            <input type="checkbox" checked={settings.humanMoves} onChange={(e) => settings.set({ humanMoves: e.target.checked })} />
+            Human moves (Maia)
+          </label>
+          {showHuman && (
+            <div className="mt-1">
+              <HumanMoves
+                fen={fen}
+                ratings={{ w: game.white.rating, b: game.black.rating }}
+                engineBest={(!variation ? positions[ply]?.lines[0]?.move : undefined) || live.lines[0]?.pv[0]}
+                nextPlayed={!variation && parsed.moves[ply] ? moveToUci(parsed.moves[ply]) : undefined}
+                last={
+                  mainMove
+                    ? {
+                        fenBefore: mainMove.before,
+                        uci: moveToUci(mainMove),
+                        san: mainMove.san,
+                        cls: review?.cls,
+                        bestUci: review?.bestUci,
+                        bestSan: review?.bestSan,
+                      }
+                    : undefined
+                }
+                selected={hoverHuman}
+                onHover={(uci) => setHumanPick(uci ? { fen, uci } : null)}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
+
   // The divs match the ones below, so turning the phone keeps the board column and the swipes it listens for.
   if (beside) {
     return (
@@ -1214,7 +1315,19 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
                 </div>
               }
             >
-              {phoneSummary ? (
+              {phoneSheet ? (
+                <div className="flex h-full flex-col gap-2">
+                  {lineShown && phoneMoves}
+                  {listed === 'moves' ? (
+                    <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">{moveList}</div>
+                  ) : (
+                    <>
+                      <div>{engineBox}</div>
+                      {whiteWins.length > 1 && <div className="mt-auto shrink-0">{evalGraph}</div>}
+                    </>
+                  )}
+                </div>
+              ) : phoneSummary ? (
                 <div className="space-y-3" data-no-swipe>
                   {errorBox}
                   {summaryCard}
@@ -1332,7 +1445,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           {/* A phone's summary goes without it, to fit one screen; it's in the Moves sheet. */}
           {whiteWins.length > 1 && (
             <div className={phoneSummary ? 'max-lg:hidden' : ''}>
-              <EvalGraph whiteWin={whiteWins} moves={reviews ?? NO_REVIEWS} ply={variation ? variation.basePly : ply} onSelect={pickMove} />
+              {evalGraph}
             </div>
           )}
 
@@ -1350,15 +1463,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
           {variation && <div className="hidden rounded-md bg-black/5 p-2 lg:block dark:bg-white/5">{lineMoves}</div>}
 
           {(tab === 'moves' || (summary && (ply > 0 || variation))) && <OpeningName fens={openingFens} className="hidden lg:block" />}
-          {(tab === 'moves' || (summary && (ply > 0 || variation))) && (
-            <MoveList
-              sans={sans}
-              reviews={reviews}
-              ply={variation ? variation.basePly : ply}
-              startsWithBlack={startsWithBlack}
-              onSelect={pickMove}
-            />
-          )}
+          {(tab === 'moves' || (summary && (ply > 0 || variation))) && moveList}
           {tab === 'review' && !summary && !reviewing && !error && (
             <button className="btn-primary hidden w-full lg:flex" onClick={() => startReview()}>
               Start review
@@ -1395,54 +1500,7 @@ function ReviewView({ game, savedAnalysis }: { game: GameRecord; savedAnalysis: 
         {/* Phones: under the tabs, beside the board, rather than below the whole move list. */}
         {(tab === 'moves' || offGame) && (
         <div className="border-t border-black/5 p-3 max-lg:-order-1 max-lg:max-h-[55%] max-lg:shrink-0 max-lg:overflow-y-auto max-lg:border-t-0 max-lg:border-b dark:border-white/5">
-          <div className="mb-1 flex items-center justify-between">
-            <label className="flex items-center gap-2 text-xs font-medium">
-              <input type="checkbox" checked={liveOn} onChange={(e) => setLiveOn(e.target.checked)} />
-              Live engine
-            </label>
-            {storedEval && !live.lines.length && (
-              <span className="text-xs text-muted">
-                review eval {formatEval(storedEval.lines[0])} ({storedEval.source})
-              </span>
-            )}
-          </div>
-          {liveOn && !reviewing && (retry === null || offGame) && (
-            <EngineLines fen={fen} lines={live.lines} depth={live.depth} running={live.running} onPlayLine={pickLine} />
-          )}
-          {live.error && <div className="text-xs text-[var(--ink-blunder)]">{live.error}</div>}
-          {reviewing && <div className="text-xs text-muted">Live engine pauses while the review runs.</div>}
-          {tab === 'moves' && (
-            <>
-              <label className="mt-2 flex items-center gap-2 text-xs font-medium" title="Maia-3 predicts what players of a given rating would play">
-                <input type="checkbox" checked={settings.humanMoves} onChange={(e) => settings.set({ humanMoves: e.target.checked })} />
-                Human moves (Maia)
-              </label>
-              {showHuman && (
-                <div className="mt-1">
-                  <HumanMoves
-                    fen={fen}
-                    ratings={{ w: game.white.rating, b: game.black.rating }}
-                    engineBest={(!variation ? positions[ply]?.lines[0]?.move : undefined) || live.lines[0]?.pv[0]}
-                    nextPlayed={!variation && parsed.moves[ply] ? moveToUci(parsed.moves[ply]) : undefined}
-                    last={
-                      mainMove
-                        ? {
-                            fenBefore: mainMove.before,
-                            uci: moveToUci(mainMove),
-                            san: mainMove.san,
-                            cls: review?.cls,
-                            bestUci: review?.bestUci,
-                            bestSan: review?.bestSan,
-                          }
-                        : undefined
-                    }
-                    selected={hoverHuman}
-                    onHover={(uci) => setHumanPick(uci ? { fen, uci } : null)}
-                  />
-                </div>
-              )}
-            </>
-          )}
+          {engineBox}
         </div>
         )}
       </div>
