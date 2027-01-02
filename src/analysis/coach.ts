@@ -82,20 +82,24 @@ function bestWas(c: CoachInput, wins?: string): string {
   return ` Best was ${c.bestSan}${idea ? `, which ${idea}` : ''}.`
 }
 
-/** What a played move does: "develops the knight". Null when nothing simple stands out. */
-function whatItDoes(c: CoachInput): Idea | null {
-  const played = c.replyPv ? moveOf(c) : null
-  if (!played) return null
+/** What a played move does to the enemy pieces: takes, trades or forks. */
+function gains(c: CoachInput, played: string): Idea | null {
   // What a capture does is on its own square: nothing to draw.
   const takes = agreed(c, ({ reply }) => captureDoes(c.fenBefore, [played, ...reply], !!c.takesBack))
   if (takes) return { says: takes, arrows: [] }
   const forks = (reply: string[]) => {
     const line = [played, ...reply]
-    return winsInLine(c.fenBefore, line, c.color) ? forkIdea(c.fenBefore, line) : null
+    const fork = forkIdea(c.fenBefore, line)
+    return fork && winsInLine(c.fenBefore, line, c.color) ? fork : null
   }
   const fork = agreed(c, ({ reply }) => forks(reply)?.says ?? null)
-  if (fork) return { says: `forks ${fork}`, arrows: forks(c.replyPv!)!.arrows }
-  return ideaOf(c.fenBefore, played, null, [played, ...c.replyPv!])
+  return fork ? { says: `forks ${fork}`, arrows: forks(c.replyPv!)!.arrows } : null
+}
+
+/** What a played move does: "develops the knight". Null when nothing simple stands out. */
+function whatItDoes(c: CoachInput): Idea | null {
+  const played = c.replyPv ? moveOf(c) : null
+  return played ? (gains(c, played) ?? ideaOf(c.fenBefore, played, null, [played, ...c.replyPv!])) : null
 }
 
 /** The same as a note: "Nf3 develops the knight." */
@@ -233,6 +237,37 @@ export function noteFor(m: MoveReview, before: PositionEval, after: PositionEval
  */
 export function pointArrows(m: MoveReview, before: PositionEval, after: PositionEval, prev?: MoveReview): Arrow[] {
   return whatItDoes({ ...inputFor(m, before, after, prev), look: m.look ?? NOTHING })?.arrows ?? []
+}
+
+/**
+ * What a good move wins, when it forks two pieces or takes one for good: "forks the king and
+ * rook", "wins a knight". Null for anything less than {@link TACTIC_WINS}. Like a note, it
+ * needs the second look to agree.
+ */
+export function winningIdea(m: MoveReview, before: PositionEval, after: PositionEval, prev?: MoveReview): Idea | null {
+  // A fork needs the second look; only a capture can show on the board alone. Saves reading every quiet move.
+  if (!m.look && !m.san.includes('x')) return null
+  const c = { ...inputFor(m, before, after, prev), look: m.look ?? NOTHING }
+  const idea = gains(c, m.uci)
+  if (!idea || !/^(forks|wins) /.test(idea.says) || JUST_PAWNS.test(idea.says)) return null
+  return agreed(c, ({ reply }) => (winsAPiece([m.uci, ...reply], m, prev) ? 'wins' : null)) ? idea : null
+}
+
+/** Nothing but pawns, in an idea or a note: "wins two pawns", but not "wins a knight and a pawn". */
+export const JUST_PAWNS = /\b(wins?|loses|hangs|leaves) (a pawn|(the|your) pawn|(two|three) pawns)\b(?! (and|for) )/
+/** What a tactic has to win, in pawns: a rook for a knight counts, two rooks for a queen don't. */
+const TACTIC_WINS = 2
+
+/**
+ * Whether the mover wins that much in a line from the position before `m`. What the opponent took
+ * or queened the move before counts against it: evening up a trade on another square wins nothing.
+ */
+export function winsAPiece(line: string[], m: MoveReview, prev?: MoveReview): boolean {
+  return winsInLine(m.fenBefore, line, m.color, TACTIC_WINS) && (!prev || !/[x=]/.test(prev.san) || winsInLine(prev.fenBefore, [prev.uci, ...line], m.color, TACTIC_WINS))
+}
+/** Whether the opponent wins that much after `m`. */
+export function losesAPiece(reply: string[], m: MoveReview): boolean {
+  return winsInLine(m.fenBefore, [m.uci, ...reply], m.color === 'w' ? 'b' : 'w', TACTIC_WINS)
 }
 
 /** Whether a second look could let the note say more than it does. */

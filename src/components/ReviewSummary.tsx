@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { formatGameRating, phaseAccuracy, phaseGrade, playedLike } from '../analysis/accuracy'
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import { TACTIC_KINDS, tacticsIn, type TacticKind } from '../analysis/tactics'
 import { CLASS_ORDER, type MoveClass, type MoveReview, type ReviewSummary as Summary } from '../analysis/types'
 import type { GameRecord, Player } from '../db/db'
 import type { PositionEval } from '../engine/types'
 import { PHASES, type Phase } from '../lib/chess'
-import { formatDate, formatTime } from '../lib/format'
+import { capital, formatDate, formatTime } from '../lib/format'
 import { ClassIcon } from './ClassIcon'
 import { CLASS_META } from './classMeta'
 import { playerPlatform, usePlayerProfile } from '../import/useProfile'
@@ -17,6 +18,8 @@ import { CAUSES, lossOf } from '../stats/losses'
 const COLS = 'grid grid-cols-[1fr_9rem_1fr] items-center'
 
 const TOP_MOMENTS = 3
+
+const TACTIC_LABEL: Record<TacticKind, string> = { found: 'Found', missed: 'Missed', allowed: 'Allowed', hanging: 'Left hanging' }
 
 const PHASE_LABEL: Record<Phase, string> = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' }
 
@@ -87,6 +90,7 @@ export function ReviewSummary(props: {
               <ul className="divide-y divide-black/5 dark:divide-white/5">{moments.slice(TOP_MOMENTS).map(momentRow)}</ul>
             </section>
           )}
+          <Tactics moves={moves} positions={positions} onPick={props.onKeyMoment} />
           <section className={RULE}>
             <h3 className="mb-1 text-base">By phase</h3>
             {PHASES.map((p) => (
@@ -108,6 +112,54 @@ export function ReviewSummary(props: {
         </>
       )}
     </div>
+  )
+}
+
+/** How many tactics each side found, missed and allowed. A count opens its moves, and a move goes to the board. */
+function Tactics(props: { moves: MoveReview[]; positions: PositionEval[]; onPick: (ply: number) => void }) {
+  const { moves, positions } = props
+  const tactics = useMemo(() => tacticsIn(moves, positions), [moves, positions])
+  const [shown, setShown] = useState<`${'w' | 'b'} ${TacticKind}` | null>(null)
+  return (
+    <section className={RULE}>
+      <h3 className="text-base">Tactics</h3>
+      <p className="mb-1 text-xs text-muted">Clear ones only: forks, pieces won, sacrifices, short mates.</p>
+      {TACTIC_KINDS.map((kind) => {
+        const of = (side: 'w' | 'b') => tactics.filter((t) => t.kind === kind && t.move.color === side)
+        const figure = (side: 'w' | 'b') => {
+          const n = of(side).length
+          const key = `${side} ${kind}` as const
+          if (!n) return <span className="text-center text-base font-bold tabular-nums opacity-25">0</span>
+          return (
+            <button
+              className={`mx-auto h-8 w-12 rounded-md text-base font-bold tabular-nums hover:bg-black/10 dark:hover:bg-white/10 ${shown === key ? 'bg-black/10 dark:bg-white/10' : 'bg-black/5 dark:bg-white/5'}`}
+              onClick={() => setShown(shown === key ? null : key)}
+              aria-expanded={shown === key}
+              aria-label={`${side === 'w' ? 'White' : 'Black'}, ${TACTIC_LABEL[kind].toLowerCase()}: ${n}`}
+            >
+              {n}
+            </button>
+          )
+        }
+        const open = shown === `w ${kind}` ? of('w') : shown === `b ${kind}` ? of('b') : []
+        return (
+          <div key={kind}>
+            <div className={`${COLS} min-h-9 text-sm`}>
+              {figure('w')}
+              <span className="text-center">{TACTIC_LABEL[kind]}</span>
+              {figure('b')}
+            </div>
+            {open.length > 0 && (
+              <ul className="my-1 divide-y divide-black/5 dark:divide-white/5">
+                {open.map(({ move, what }) => (
+                  <Moment key={move.ply} move={move} detail={capital(what)} onClick={() => props.onPick(move.ply)} />
+                ))}
+              </ul>
+            )}
+          </div>
+        )
+      })}
+    </section>
   )
 }
 

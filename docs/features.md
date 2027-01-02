@@ -12,6 +12,7 @@
     such note says the label alone (41% did on 106 club and low-rated games).
   - Orange arrows for the idea behind each move of the game: what it threatens, forks, protects or looks at. They come from the same checks as the notes.
   - **Playback speed**: Slow, Normal or Fast, in Settings. Until you choose, it's fast on a phone and normal on a computer.
+  - **Tactics** under More detail: how many each side found, missed and allowed, and the pieces left hanging. It counts forks, pieces won, sacrifices and mates in 5 or fewer, each one once, and only when two searches agree. Each count opens its moves.
   - Key moments, **Retry mistakes**, live multi-line engine, and exploring variations on the board with undo and redo (Ctrl or Cmd+Z). A hint in a retry marks the piece to move.
 - **Engines**:
   - Stockfish 19 Lite (multi- or single-threaded) or Full NNUE.

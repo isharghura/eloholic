@@ -147,9 +147,9 @@ export function materialReason(
   return null
 }
 
-/** Whether a side comes out of a line at least a pawn up, and stays so to the end of it. */
-export function winsInLine(fen: string, line: string[], side: Color): boolean {
-  return [SOON, ...CHECKPOINTS].every((plies) => (lineOutcome(fen, line, side, plies)?.net ?? 0) >= 1)
+/** Whether a side comes out of a line at least a pawn (or `least`) up, and stays so to the end of it. */
+export function winsInLine(fen: string, line: string[], side: Color, least = 1): boolean {
+  return [SOON, ...CHECKPOINTS].every((plies) => (lineOutcome(fen, line, side, plies)?.net ?? 0) >= least)
 }
 
 function list(pieces: PieceSymbol[]): string | null {
